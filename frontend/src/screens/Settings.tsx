@@ -396,7 +396,7 @@ function StopOrDelete({
       {asking === 'delete' && (
         <ConfirmDialog
           title={`Delete ${item.name}?`}
-          text="It has never been given, so no records go with it."
+          text="Nothing was logged for it, so no records go with it."
           confirmLabel="Delete"
           onConfirm={remove}
           onCancel={() => setAsking(null)}

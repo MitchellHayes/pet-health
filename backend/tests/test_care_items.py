@@ -1,6 +1,7 @@
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
+from fastapi.testclient import TestClient
 
 from pet_health import care
 from pet_health.db import writing
@@ -94,6 +95,99 @@ def test_no_date(shot):
 
 def test_far_date_never_given(api, dog):
     assert add_item(api, dog, initial_next_due="2027-09-01")["status"] == "not_given"
+
+
+def test_last_given_is_the_first_record(api, dog):
+    item = add_item(api, dog, initial_next_due="2027-08-02", last_given_on="2026-08-02")
+    [event] = api.get("/api/care-events").json()
+    assert event == {
+        "id": event["id"],
+        "care_item_id": item["id"],
+        "given_on": "2026-08-02",
+        "next_due_as_printed": "2027-08-02",
+        "product": None,
+        "lot_number": None,
+        "tag_number": None,
+        "duration_label": None,
+        "clinic": None,
+        "notes": None,
+        "document_id": None,
+        "created_by": "a@example.com",
+        "created_at": "2027-03-10T17:00:00Z",
+    }
+    assert item == new_item(dog) | {
+        "id": item["id"],
+        "initial_next_due": "2027-08-02",
+        "next_due": "2027-08-02",
+        "repeat_every": None,
+        "repeat_unit": None,
+        "is_rabies": False,
+        "active": True,
+        "status": "current",
+        "latest_events": [event],
+    }
+    assert api.get(f"/api/care-items/{item['id']}").json() == item
+
+    # What was entered is kept for when that record turns out to be a mistake.
+    assert api.delete(f"/api/care-events/{event['id']}").status_code == 204
+    without = api.get(f"/api/care-items/{item['id']}").json()
+    assert (without["next_due"], without["status"]) == ("2027-08-02", "not_given")
+
+
+@pytest.mark.parametrize(
+    ("kind", "repeat"),
+    [("shot", {}), ("med", {}), ("med", {"repeat_every": 1, "repeat_unit": "month"})],
+)
+def test_last_given_without_a_due_date_guesses_none(api, dog, kind, repeat):
+    item = add_item(api, dog, kind, last_given_on="2027-03-01", **repeat)
+    assert (item["initial_next_due"], item["next_due"]) == (None, None)
+    assert item["status"] == "date_needed"
+    [event] = item["latest_events"]
+    assert (event["given_on"], event["next_due_as_printed"]) == ("2027-03-01", None)
+
+
+def test_last_given_left_blank(api, dog):
+    item = add_item(api, dog, initial_next_due="2027-09-01", last_given_on=None)
+    assert (item["status"], item["latest_events"]) == ("not_given", [])
+    assert api.get("/api/care-events").json() == []
+
+
+@pytest.mark.parametrize(
+    ("fields", "field", "message"),
+    [
+        ({"last_given_on": "2027-03-11"}, "last_given_on",
+         "Enter a date from 1990-01-01 to 2027-03-10"),
+        ({"last_given_on": "1989-12-31"}, "last_given_on",
+         "Enter a date from 1990-01-01 to 2027-03-10"),
+        ({"last_given_on": "2027-02-30"}, "last_given_on", "That date doesn't exist"),
+        ({"last_given_on": "2027-03-01", "initial_next_due": "2027-03-01"},
+         "initial_next_due", "Must be after the date it was last given"),
+        ({"last_given_on": "2027-03-01", "initial_next_due": "2027-02-01"},
+         "initial_next_due", "Must be after the date it was last given"),
+    ],
+)
+def test_bad_last_given(api, dog, fields, field, message):
+    response = api.post("/api/care-items", json=new_item(dog, **fields))
+    assert response.status_code == 422
+    [error] = response.json()["detail"]
+    assert (error["loc"][-1], error["msg"]) == (field, message)
+    assert api.get("/api/care-items").json() == api.get("/api/care-events").json() == []
+
+
+def test_the_latest_last_given_is_today(api, dog):
+    item = add_item(api, dog, last_given_on="2027-03-10", initial_next_due="2027-03-11")
+    assert item["status"] == "due_soon"
+
+
+def test_an_item_and_its_first_record_are_saved_together(app, api, dog, monkeypatch):
+    def fail(session, item):
+        raise RuntimeError("recalculate broke")
+
+    monkeypatch.setattr("pet_health.api.care_items.recalculate", fail)
+    client = TestClient(app, raise_server_exceptions=False, headers=api.headers)
+    response = client.post("/api/care-items", json=new_item(dog, last_given_on="2027-03-01"))
+    assert response.status_code == 500
+    assert api.get("/api/care-items").json() == api.get("/api/care-events").json() == []
 
 
 def test_changing_the_first_due_date(app, api, dog):
@@ -238,7 +332,7 @@ def test_bad_fields(api, dog, field, value):
 @pytest.mark.parametrize(
     ("field", "value"),
     [("kind", "shot"), ("dog_id", 1), ("next_due", "2027-04-01"),
-     ("initial_next_due", "2127-03-10")],
+     ("initial_next_due", "2127-03-10"), ("last_given_on", "2027-03-01")],
 )
 def test_bad_fields_in_a_change(api, shot, field, value):
     url = f"/api/care-items/{shot['id']}"

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 
+import { longDay } from '../src/dates.ts'
 import type { Today } from '../src/types.ts'
 import { addDog, addItem, expect, list, reset, shift, test, today } from './helpers.ts'
 import { long, seedLong, wordy } from './longNames.ts'
@@ -219,6 +220,86 @@ test('on a phone 360 wide, a repeat fits beside its unit in a card', async ({ pa
     expect(unit!.y, `at ${width}px`).toBe(every!.y)
   }
 })
+
+test('a name is never squeezed until a word breaks', async ({ page, request }) => {
+  await reset(request)
+  const day = await today(request)
+  const { id: dog_id } = await addDog(request)
+  const add = (name: string, days?: number, fields = {}) =>
+    addItem(request, { dog_id, name, initial_next_due: days ? shift(day, days) : null, ...fields })
+  const med = { kind: 'med', repeat_every: 1, repeat_unit: 'month' }
+  await add('Leptospirosis 4-way', 217)
+  await add('Leptospirosis', 217)
+  await add('Lyme', 217)
+  await add('Leptospirosis late', -400)
+  await add('Leptospirosis soon', 14)
+  await add('Leptospirosis undated')
+  await add('Leptospirosis stopped', 14, { active: false })
+  await add('Methylprednisolone', -3, med)
+  await add('Methylprednisolone acetate', 4, med)
+  await add('Methylprednisolone tablets', undefined, med)
+  await add('Methylprednisolone stopped', 4, { ...med, active: false })
+
+  for (const path of [`/dogs/${dog_id}`, '/', '/settings', `/setup?dog=${dog_id}`]) {
+    await page.goto(path)
+    await expect(page.locator('main li strong', { hasText: 'Leptospirosis' }).first()).toBeVisible()
+    for (const width of [320, 390]) {
+      for (const size of [100, 200]) {
+        await page.setViewportSize({ width, height: 844 })
+        await page.evaluate((size) => (document.documentElement.style.fontSize = `${size}%`), size)
+        expect.soft(await page.evaluate(brokenWords), `${path} at ${width}px, ${size}%`).toEqual([])
+      }
+    }
+    await page.evaluate(() => document.documentElement.style.removeProperty('font-size'))
+  }
+
+  // The status goes under a name when it doesn't fit beside it, and starts where the name does.
+  await page.goto(`/dogs/${dog_id}`)
+  const status = `No record yet, due ${longDay(shift(day, 217))}`
+  for (const [name, width, isUnder] of [
+    ['Leptospirosis 4-way', 320, true],
+    ['Leptospirosis 4-way', 390, true],
+    ['Lyme', 390, false],
+  ] as const) {
+    await page.setViewportSize({ width, height: 844 })
+    const row = page.getByRole('listitem').filter({ has: page.getByText(name, { exact: true }) })
+    const [nameBox, statusBox] = await Promise.all(
+      [name, status].map((text) => row.getByText(text, { exact: true }).boundingBox()),
+    )
+    expect(statusBox!.y >= nameBox!.y + nameBox!.height, `${name} at ${width}px`).toBe(isUnder)
+    if (isUnder) expect(statusBox!.x).toBe(nameBox!.x)
+  }
+})
+
+/**
+ * Runs in the page. The words of names in lists that are broken, though a line would hold them.
+ * A hyphen is a fair place to break.
+ */
+function brokenWords(): string[] {
+  const broken: string[] = []
+  for (const name of document.querySelectorAll<HTMLElement>('main li strong')) {
+    const text = [...name.childNodes].find((node) => node instanceof Text)
+    if (!text || name.closest('.entry-day')) continue
+    const row = name.closest('li')!
+    const { paddingLeft, paddingRight } = getComputedStyle(row)
+    const line = row.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)
+    for (const { index, 0: word } of text.data.matchAll(/[^\s-]+/g)) {
+      const range = document.createRange()
+      range.setStart(text, index)
+      range.setEnd(text, index + word.length)
+      const isBroken = new Set([...range.getClientRects()].map((part) => part.top)).size > 1
+      if (!isBroken) continue
+      const whole = name.cloneNode() as HTMLElement
+      whole.textContent = word
+      whole.style.cssText = 'position: absolute; white-space: nowrap'
+      name.after(whole)
+      const fits = whole.getBoundingClientRect().width <= line
+      whole.remove()
+      if (fits) broken.push(`${word} in "${text.data}"`)
+    }
+  }
+  return broken
+}
 
 test('the message after saving a record', async ({ page, request }) => {
   const { second } = await seedLong(request)

@@ -120,7 +120,7 @@ Send `Cache-Control: private, no-store` on every API, document and calendar resp
 
 - Tab bar for phase 1: Today, Dogs, Add, Proof. Settings opens from Today.
 - "Mark given" on Today logs a med in one tap, then offers Undo. For two dogs, it logs one event each.
-- First run opens a short setup for adding dogs and their due dates.
+- First run opens a short setup for adding dogs and their due dates, with an optional last given date for what was given before the app.
 - On wide screens, cap the content width and keep it readable. No separate desktop layout.
 
 ### Vaccine proof

@@ -175,23 +175,25 @@ function Items({
           {shown.map((item) => (
             <li key={item.id} className="status-row">
               <StatusMark status={item.status} size={18} />
-              <div>
-                <strong>{item.name}</strong>
-                {item.repeat_every && item.repeat_unit && (
-                  <span className="muted">{repeatText(item.repeat_every, item.repeat_unit)}</span>
+              <div className="name-and-status">
+                <div>
+                  <strong>{item.name}</strong>
+                  {item.repeat_every && item.repeat_unit && (
+                    <span className="muted">{repeatText(item.repeat_every, item.repeat_unit)}</span>
+                  )}
+                </div>
+                {item.status === 'date_needed' ? (
+                  <Link
+                    {...dueDateLink(item.id, item.latest_events.at(-1)?.id ?? null)}
+                    className="status-words date-link"
+                    aria-label={`${statusText(item, today)}, add it for ${item.name}`}
+                  >
+                    {statusText(item, today)}
+                  </Link>
+                ) : (
+                  <span className={`status-words ${item.status}`}>{statusText(item, today)}</span>
                 )}
               </div>
-              {item.status === 'date_needed' ? (
-                <Link
-                  {...dueDateLink(item.id, item.latest_events.at(-1)?.id ?? null)}
-                  className="status-words date-link"
-                  aria-label={`${statusText(item, today)}, add it for ${item.name}`}
-                >
-                  {statusText(item, today)}
-                </Link>
-              ) : (
-                <span className={`status-words ${item.status}`}>{statusText(item, today)}</span>
-              )}
             </li>
           ))}
         </ul>

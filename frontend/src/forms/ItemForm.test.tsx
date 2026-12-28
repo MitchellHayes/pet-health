@@ -22,6 +22,14 @@ test('the short form for a med asks for its name and repeat', async () => {
   expect(labels()).toEqual(['Name', 'Repeats every', 'Unit'])
 })
 
+test.each([
+  ['shot', ['Name', 'This is the rabies vaccine', 'Last given', 'Next due']],
+  ['med', ['Name', 'Repeats every', 'Unit', 'Last given', 'Next due']],
+] as const)('the full form for a new %s also asks when it was last given', async (kind, expected) => {
+  await render(<ItemForm dogId={1} kind={kind} onSaved={() => {}} />)
+  expect(labels()).toEqual(expected)
+})
+
 // The Add screen puts it inside its own form, so it must not be a form itself.
 test('the short form saves on Enter without being a form', async () => {
   const fetch = vi.fn(async (_url: string, init?: RequestInit) =>

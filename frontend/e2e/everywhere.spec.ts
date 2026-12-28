@@ -45,7 +45,15 @@ const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) 
   ['a new visit', () => '/add?type=visit', (page) => expect(page.getByLabel('Reason')).toBeVisible()],
   ['a new weight', () => '/add?type=weight', (page) => expect(page.getByLabel('Weight (lb)')).toBeVisible()],
   ['a dog with records', ({ dog }) => `/dogs/${dog.id}`, (page) => page.getByText('All weights').click()],
-  ['Dogs, opened from the tab bar', () => '/dogs', (page) => expect(page).toHaveURL(/\/dogs\/\d+$/)],
+  [
+    'Dogs, opened from the tab bar',
+    () => '/dogs',
+    async (page) => {
+      await expect(page).toHaveURL(/\/dogs\/\d+$/)
+      // The cards come after the address, and all at once.
+      await expect(page.getByRole('heading', { name: 'History' })).toBeVisible()
+    },
+  ],
   [
     'a dog without records',
     ({ empty }) => `/dogs/${empty.id}`,

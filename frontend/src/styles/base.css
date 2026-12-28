@@ -465,9 +465,12 @@ a.button {
   text-decoration: none;
 }
 
-/* A button beside it moves below before the words are squeezed. */
+/* A button beside it moves below before the words are squeezed, or a long one would break. */
 .with-button .row-link {
-  flex: 1 1 9rem;
+  flex: 1 1 min-content;
+  min-width: min(9rem, 100%);
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
 
 .row-link strong {
@@ -719,9 +722,16 @@ dialog::backdrop {
   font-size: 1.375rem;
 }
 
+/* At least as wide as its longest word: before that breaks, the action moves below it, and then
+   it moves below the day. Otherwise it stays beside the day, which takes up less than 64px. */
 .entry-words {
-  flex: 1 1 8rem;
-  min-width: 0;
+  flex: 1 1 min-content;
+  min-width: min(8rem, 100% - 64px);
+  max-width: 100%;
+}
+
+.entry-words p {
+  overflow-wrap: break-word;
 }
 
 .entry-when {
@@ -1120,12 +1130,26 @@ details[open] summary {
   align-items: center;
   gap: 4px 10px;
   min-height: 46px;
+  overflow-wrap: break-word;
 }
 
-.status-row > div {
+/* The status goes under the name when there isn't room for both on one line. Both go under the
+   mark only if a word would have to break beside it. */
+.name-and-status {
   display: flex;
-  flex: 1 1 4rem;
+  flex: 1 1 min-content;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.name-and-status > div {
+  display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
+  min-width: 0;
 }
 
 .status-row strong {

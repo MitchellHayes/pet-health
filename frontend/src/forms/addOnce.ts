@@ -13,12 +13,20 @@ export function isUnresolved(tries: Tries, name: string): boolean {
   return tries.tries().some((tried) => isSameName(tried, name))
 }
 
+type Row = {
+  id: number
+  name: string
+  kind?: string
+  active?: boolean
+  latest_events?: { given_on: string }[]
+}
+
 /**
  * Adds a dog or care item, unless there is one by that name already, however it got there. `path`
  * lists what is there, and adds to it. If this form's own try, which got no answer, turns out to
  * have worked, that is what it gives. Otherwise `taken` says where the one with the name is.
  */
-export async function addOnce<T extends { id: number; name: string; kind?: string; active?: boolean }>(
+export async function addOnce<T extends Row>(
   path: string,
   typed: { name: string; kind?: string } & Record<string, unknown>,
   tries: Tries,
@@ -32,6 +40,8 @@ export async function addOnce<T extends { id: number; name: string; kind?: strin
     ]),
   )
   const name = typed.name.trim()
+  // A row has no such field. It shows as the item's first event.
+  const { last_given_on: given, ...fields } = body
 
   /** The one that is there already, if it is what this form added. Any other is refused. */
   async function find(): Promise<T | undefined> {
@@ -47,8 +57,10 @@ export async function addOnce<T extends { id: number; name: string; kind?: strin
     // A shot and a med may share a name. Dogs have no kind.
     const named = rows.filter((row) => isSameName(row.name, name) && row.kind === typed.kind)
     if (named.length === 0) return undefined
-    const same = named.find((row) =>
-      Object.entries(body).every(([key, value]) => row[key as keyof T] === value),
+    const same = named.find(
+      (row) =>
+        Object.entries(fields).every(([key, value]) => row[key as keyof T] === value) &&
+        row.latest_events?.[0]?.given_on === given,
     )
     if (same && isUnresolved(tries, name)) return same
     // The screen may not show it yet.

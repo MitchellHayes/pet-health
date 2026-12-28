@@ -324,7 +324,7 @@ test('deleting a never-given item asks first', async ({ page, request }) => {
 
   await button(page, 'Delete').click()
   const dialog = page.getByRole('dialog', { name: 'Delete Heartworm?' })
-  await expect(dialog).toBeVisible()
+  await expect(dialog).toContainText('Nothing was logged for it, so no records go with it.')
   await expectAccessible(page)
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
@@ -387,6 +387,137 @@ test('stopping asks first when there are unsaved edits', async ({ page, request 
   ])
 })
 
+/** Where an item is added with everything about it. `open` leaves its form showing. */
+const FULL_FORMS = [
+  { path: '/setup', open: (page: Page, dog: Dog) => page.goto(`/setup?dog=${dog.id}`) },
+  {
+    path: '/settings',
+    async open(page: Page) {
+      await page.goto('/settings')
+      await button(page, 'Add a vaccine or med for Takumi').click()
+    },
+  },
+]
+
+for (const { path, open } of FULL_FORMS) {
+  test(`a vaccine given before the app is added on ${path} with its record`, async ({ page, request }) => {
+    const day = await today(request)
+    const dog = await addDog(request)
+    await open(page, dog)
+    await expect(field(page, 'Last given')).toHaveAccessibleDescription(
+      'Leave Last given blank if it was never given.',
+    )
+    await field(page, 'Name').fill('Leptospirosis')
+    await field(page, 'Last given').fill(shift(day, -148))
+    await field(page, 'Next due').fill(shift(day, 217))
+    await button(page, 'Add vaccine').click()
+    await expect(page.getByRole('status')).toHaveText('Added Leptospirosis')
+
+    expect(await list(request, '/care-events')).toMatchObject([
+      { given_on: shift(day, -148), next_due_as_printed: shift(day, 217) },
+    ])
+    await page.goto(`/dogs/${dog.id}`)
+    await expect(page.getByRole('region', { name: 'Vaccines' }).getByRole('listitem')).toHaveText(
+      /^LeptospirosisUntil /,
+    )
+    await expect(page.getByRole('region', { name: 'History' })).toContainText('Leptospirosis')
+    await page.goto('/')
+    await expect(page.getByRole('link', { name: 'Takumi, 1 of 1 vaccine current' })).toBeVisible()
+  })
+
+  test(`wrong dates are explained at their fields on ${path}`, async ({ page, request }) => {
+    const day = await today(request)
+    await open(page, await addDog(request))
+    const given = field(page, 'Last given')
+    const due = field(page, 'Next due')
+    await field(page, 'Name').fill('Lepto')
+
+    await given.fill(shift(day, 1))
+    await button(page, 'Add vaccine').click()
+    await expect(given).toBeFocused()
+    await expect(given).toHaveAccessibleDescription(/Enter a date from .* to /)
+
+    await given.fill(day)
+    await due.fill(day)
+    await button(page, 'Add vaccine').click()
+    await expect(due).toBeFocused()
+    await expect(due).toHaveAccessibleDescription(/Must be after the date it was last given/)
+    await expect(page.getByRole('alert')).toHaveCount(1)
+
+    // It is about both dates, so either can put it right.
+    await given.fill(shift(day, -300))
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await button(page, 'Add vaccine').click()
+    await expect(page.getByRole('status')).toHaveText('Added Lepto')
+    expect(await list(request, '/care-events')).toHaveLength(1)
+  })
+
+  test(`a lost answer on ${path} adds one item and one record`, async ({ page, request }) => {
+    const day = await today(request)
+    const dog = await addDog(request)
+    const { restore } = await loseAnswer(page, 'care-items', true)
+    await open(page, dog)
+    await field(page, 'Name').fill('Lepto')
+    await field(page, 'Last given').fill(shift(day, -148))
+    await field(page, 'Next due').fill(shift(day, 217))
+    await button(page, 'Add vaccine').click()
+    await expect(page.locator('[data-problem]')).toHaveText(/^Couldn't confirm Lepto was added/)
+    restore()
+
+    // Another date is not what was saved, so it can't count as added.
+    await field(page, 'Last given').fill(shift(day, -140))
+    await button(page, 'Add vaccine').click()
+    await expect(field(page, 'Name')).toHaveAccessibleDescription(/^Lepto is already in the list/)
+    await field(page, 'Last given').fill('')
+    await button(page, 'Add vaccine').click()
+    await expect(field(page, 'Name')).toHaveAccessibleDescription(/^Lepto is already in the list/)
+
+    await field(page, 'Last given').fill(shift(day, -148))
+    await button(page, 'Add vaccine').click()
+    await expect(page.getByRole('status')).toHaveText('Added Lepto')
+    expect(await list(request, '/care-items')).toHaveLength(1)
+    expect(await list(request, '/care-events')).toHaveLength(1)
+  })
+
+  test(`last given comes back on ${path} after signing in`, async ({ page, request }) => {
+    const day = await today(request)
+    await open(page, await addDog(request))
+    await field(page, 'Last given').fill(shift(day, -148))
+    await page.route('**/api/care-items*', (route) => route.fulfill({ status: 401, json: {} }))
+    await button(page, 'Add vaccine').click()
+    await expect(button(page, 'Sign in again')).toBeVisible()
+    await page.unrouteAll()
+    await button(page, 'Sign in again').click()
+
+    await expect(page.getByRole('status')).toHaveText('We kept what you typed')
+    await expect(field(page, 'Last given')).toHaveValue(shift(day, -148))
+  })
+}
+
+test('a repeating med with no due date gets none filled in', async ({ page, request }) => {
+  const day = await today(request)
+  const dog = await addDog(request)
+  await page.goto(`/setup?dog=${dog.id}`)
+  await page.getByRole('radio', { name: 'Med' }).check()
+  await field(page, 'Name').fill('Chew')
+  await field(page, 'Repeats every').fill('1')
+  await field(page, 'Unit').selectOption('month')
+  await field(page, 'Last given').fill(shift(day, -10))
+  await expect(field(page, 'Next due')).toHaveValue('')
+  await button(page, 'Add med').click()
+  await expect(page.getByRole('status')).toHaveText('Added Chew')
+
+  await page.goto(`/dogs/${dog.id}`)
+  await expect(page.getByRole('link', { name: 'Date needed, add it for Chew' })).toBeVisible()
+})
+
+test('an item that is there already is not asked when it was last given', async ({ page, request }) => {
+  const { item } = await seedMed(request)
+  await page.goto(`/settings/items/${item.id}`)
+  await expect(field(page, 'Next due')).toBeVisible()
+  await expect(field(page, 'Last given')).toHaveCount(0)
+})
+
 /** Setup for a new dog, with its shots and meds still to add. */
 async function startItems(page: Page, request: Parameters<typeof today>[0]): Promise<Dog> {
   const dog = await addDog(request)
@@ -437,6 +568,22 @@ for (const leave of ['Done', 'Add another dog']) {
       page.getByRole('dialog', { name: 'Leave without adding this vaccine or med?' }),
     ).toBeVisible()
   })
+
+  for (const [how, type] of [
+    ['typed', (page: Page) => field(page, 'Last given').fill('2025-08-02')],
+    ['half typed', (page: Page) => field(page, 'Last given').pressSequentially('03')],
+  ] as const) {
+    test(`${leave} asks before dropping a ${how} last given date`, async ({ page, request }) => {
+      await startItems(page, request)
+      await type(page)
+
+      await button(page, leave).click()
+
+      await expect(
+        page.getByRole('dialog', { name: 'Leave without adding this vaccine or med?' }),
+      ).toBeVisible()
+    })
+  }
 
   test(`${leave} leaves an untouched form at once`, async ({ page, request }) => {
     await startItems(page, request)

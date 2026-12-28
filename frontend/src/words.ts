@@ -18,7 +18,7 @@ export function statusText(item: Pick<CareItem, 'status' | 'next_due'>, today: s
   if (status === 'overdue' || days < 0) return `Overdue ${count(-days, 'day')}`
   if (status === 'due_soon') return `Due ${inDays(days)}`
   if (status === 'current') return `Until ${longDay(due)}`
-  return `Not given yet, due ${longDay(due)}`
+  return `No record yet, due ${longDay(due)}`
 }
 
 /** `Every month` or `Every 3 months`. */

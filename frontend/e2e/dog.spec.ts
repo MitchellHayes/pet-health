@@ -141,13 +141,13 @@ test('every status appears with its words', async ({ page, request }) => {
   await expect(rows(page, 'Vaccines')).toHaveText([
     'BordetellaOverdue 6 days',
     'LymeDue in 9 days',
-    `DHPPNot given yet, due ${longDay(shift(day, 60))}`,
+    `DHPPNo record yet, due ${longDay(shift(day, 60))}`,
     'LeptoDate needed',
     `RabiesUntil ${longDay(shift(day, 400))}`,
   ])
   await expect(rows(page, 'Meds')).toHaveText([
     'ChewEvery 3 monthsDue today',
-    `PillNot given yet, due ${longDay(shift(day, 60))}`,
+    `PillNo record yet, due ${longDay(shift(day, 60))}`,
   ])
   await expect(section(page, 'Vaccines').locator('li svg.status-mark')).toHaveCount(5)
   await expect(section(page, 'Meds').locator('li svg.status-mark')).toHaveCount(2)

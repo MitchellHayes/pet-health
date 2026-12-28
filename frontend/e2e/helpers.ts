@@ -61,7 +61,7 @@ type ItemFields = Omit<CareItem, 'id' | 'next_due' | 'status' | 'latest_events'>
 /** A shot with no due date, unless `fields` says otherwise. */
 export function addItem(
   request: APIRequestContext,
-  fields: Pick<ItemFields, 'dog_id' | 'name'> & Partial<ItemFields>,
+  fields: Pick<ItemFields, 'dog_id' | 'name'> & Partial<ItemFields & { last_given_on: string }>,
 ): Promise<CareItem> {
   return call(request, 'POST', '/care-items', { kind: 'shot', ...fields })
 }

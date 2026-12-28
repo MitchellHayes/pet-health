@@ -26,7 +26,7 @@ describe('statusText', () => {
     ['due_soon', '2027-01-29', 'Due in 14 days'],
     ['current', '2029-10-14', 'Until Oct 14, 2029'],
     ['date_needed', null, 'Date needed'],
-    ['not_given', '2027-03-03', 'Not given yet, due Mar 3, 2027'],
+    ['not_given', '2027-03-03', 'No record yet, due Mar 3, 2027'],
   ])('for %s with %s is "%s"', (status, next_due, words) => {
     expect(statusText({ status, next_due }, '2027-01-15')).toBe(words)
   })

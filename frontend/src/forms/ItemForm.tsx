@@ -2,6 +2,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type Ref,
+  useId,
   useImperativeHandle,
   useRef,
 } from 'react'
@@ -28,6 +29,8 @@ const valuesOf = (item?: CareItem, kind?: Kind) => ({
   every: String(item?.repeat_every ?? ''),
   unit: item?.repeat_unit ?? '',
   due: item?.initial_next_due ?? '',
+  // Only asked about a new one. After that, its records say.
+  given: '',
 })
 
 /** What saving sends, apart from what the form has no control for. */
@@ -89,13 +92,17 @@ export function ItemForm({
   // Once it has been given, the due date comes from that, and this one isn't asked for.
   const latest = item?.latest_events[0]
   const asksDue = !short && !latest
+  const asksGiven = !short && !item
   const fields = [
     'name',
     ...(kind === 'shot' ? ['is_rabies'] : ['repeat_every', 'repeat_unit']),
+    ...(asksGiven ? ['last_given_on'] : []),
     ...(asksDue ? ['initial_next_due'] : []),
   ]
 
   const dueField = useDueDateFocus()
+  const givenHint = useId()
+  const dueHint = useId()
   const values = toBody(typed)
   const element = useRef<HTMLElement | null>(null)
 
@@ -104,6 +111,7 @@ export function ItemForm({
       const start = toBody(saved)
       const changed =
         (Object.keys(start) as (keyof typeof start)[]).some((key) => values[key] !== start[key]) ||
+        typed.given !== '' ||
         // A date typed partway has no value yet.
         [...(element.current?.querySelectorAll('input') ?? [])].some((i) => i.validity.badInput)
       return changed ? { name: name.trim() } : null
@@ -126,7 +134,13 @@ export function ItemForm({
             }))
           : addOnce<CareItem>(
               `/care-items?dog_id=${dogId}`,
-              { ...values, active: true, dog_id: dogId, kind },
+              {
+                ...values,
+                active: true,
+                dog_id: dogId,
+                kind,
+                ...(typed.given && { last_given_on: typed.given }),
+              },
               draft,
               taken,
             ))
@@ -175,6 +189,8 @@ export function ItemForm({
         if (['repeat_every', 'repeat_unit', 'kind'].includes(changed)) {
           submit.clear('repeat_every', 'repeat_unit')
         }
+        // That the next due date has to be later is about both dates.
+        if (changed === 'last_given_on') submit.clear('initial_next_due')
       }}
       {...(short
         ? {
@@ -233,23 +249,45 @@ export function ItemForm({
         </div>
       )}
       {asksDue && (
-        <Field
-          label="Next due"
-          name="initial_next_due"
-          error={errors.initial_next_due}
-          hint={
-            kind === 'shot'
-              ? 'Copy the due date from the paperwork. If none is printed, leave it blank and ask the vet.'
-              : "Leave it blank if you don't know it."
-          }
-        >
-          <input
-            ref={dueField}
-            type="date"
-            value={typed.due}
-            onChange={(e) => change({ due: e.target.value })}
-          />
-        </Field>
+        <>
+          <div className="pair">
+            {asksGiven && (
+              <Field
+                label="Last given"
+                name="last_given_on"
+                error={errors.last_given_on}
+                describedBy={givenHint}
+              >
+                <input
+                  type="date"
+                  value={typed.given}
+                  onChange={(e) => change({ given: e.target.value })}
+                />
+              </Field>
+            )}
+            <Field
+              label="Next due"
+              name="initial_next_due"
+              error={errors.initial_next_due}
+              describedBy={dueHint}
+            >
+              <input
+                ref={dueField}
+                type="date"
+                value={typed.due}
+                onChange={(e) => change({ due: e.target.value })}
+              />
+            </Field>
+          </div>
+          <div className="hint under-pair">
+            {asksGiven && <p id={givenHint}>Leave Last given blank if it was never given.</p>}
+            <p id={dueHint}>
+              {kind === 'shot'
+                ? 'Copy the due date from the paperwork. If none is printed, leave it blank and ask the vet.'
+                : "Leave Next due blank if you don't know it."}
+            </p>
+          </div>
+        </>
       )}
       {!short && latest && (
         <p>

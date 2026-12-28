@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -27,7 +27,7 @@ from pet_health.api.common import (
 )
 from pet_health.care import latest_events, recalculate
 from pet_health.db import reading, writing
-from pet_health.models import CareItem
+from pet_health.models import CareEvent, CareItem
 from pet_health.rules import Status, status_of, suggest_next_due
 
 router = APIRouter(prefix="/api/care-items")
@@ -59,6 +59,8 @@ class ItemIn(ItemFields):
 
     dog_id: Id
     kind: Kind
+    # When it was given before it was added here, if it was. Saved as its first event.
+    last_given_on: Day | None = None
 
 
 class EventOut(Output):
@@ -133,13 +135,28 @@ def list_items(
 
 
 @router.post("", status_code=201)
-def add_item(body: ItemIn, sessions: Sessions, today: Today) -> ItemOut:
+def add_item(body: ItemIn, request: Request, sessions: Sessions, today: Today) -> ItemOut:
     _check(body, body.kind, today)
+    given, due = body.last_given_on, body.initial_next_due
+    check_past("last_given_on", given, today)
+    if given is not None and due is not None and due <= given:
+        raise invalid("initial_next_due", "Must be after the date it was last given")
     with writing(sessions) as session:
         find_dog(session, body.dog_id)
-        item = CareItem(**body.model_dump())
+        item = CareItem(**body.model_dump(exclude={"last_given_on"}))
         session.add(item)
         session.flush()
+        if given is not None:
+            event = CareEvent(
+                care_item_id=item.id,
+                given_on=given,
+                # Null if none was entered: it is never worked out, not even for a repeat.
+                next_due_as_printed=due,
+                created_by=request.state.user_email,
+                created_at=request.app.state.now(),
+            )
+            session.add(event)
+            session.flush()
         recalculate(session, item)
         session.flush()
         return _out(session, item, today)
