@@ -127,3 +127,46 @@ def test_team_domain_is_lowercased(settings_values):
 def test_team_domain_must_be_a_bare_hostname(settings_values, bad):
     with pytest.raises(ValidationError, match="such as team.cloudflareaccess.com"):
         Settings(_env_file=None, **settings_values | {"cf_team_domain": bad})
+
+
+@pytest.mark.parametrize("bad", [
+    "https://pets .example.com", "https://pets.example.com ", " https://pets.example.com",
+    "https://pets.example.com\n", "https://pets\u00a0.example.com",
+])
+def test_origin_with_whitespace_is_refused(settings_values, bad):
+    with pytest.raises(ValidationError, match="APP_ORIGIN must look like"):
+        Settings(_env_file=None, **settings_values | {"app_origin": bad})
+
+
+@pytest.mark.parametrize("bad", [
+    "https://p\u00e9ts.example.com", "https://pets.ex\u00e4mple.com:8443",
+    "https://\u212aennel.example.com",  # the Kelvin sign lowercases to an ASCII k
+])
+def test_non_ascii_origin_host_is_refused(settings_values, bad):
+    with pytest.raises(ValidationError, match="punycode \\(xn--\\)") as error:
+        Settings(_env_file=None, **settings_values | {"app_origin": bad})
+    assert bad not in str(error.value)
+
+
+def test_punycode_origin_is_accepted(settings_values):
+    origin = "https://xn--pts-bma.example.com"
+    s = Settings(_env_file=None, **settings_values | {"app_origin": origin})
+    assert s.app_origin == origin
+
+
+@pytest.mark.parametrize("mode, origin", [
+    ("cloudflare", "http://localhost"),
+    ("dev", "http://pets.example.com"),
+])
+def test_http_is_only_for_local_origins_in_dev_mode(settings_values, mode, origin):
+    with pytest.raises(ValidationError, match="must use https"):
+        Settings(_env_file=None,
+                 **settings_values | {"auth_mode": mode, "app_origin": origin})
+
+
+@pytest.mark.parametrize("mode", ["cloudflare", "dev"])
+def test_non_ascii_ha_token_is_refused(settings_values, mode):
+    token = "\u00e9" + "hunter2" * 5
+    with pytest.raises(ValidationError, match="HA_TOKEN must be ASCII") as error:
+        Settings(_env_file=None, **settings_values | {"auth_mode": mode, "ha_token": token})
+    assert "hunter2" not in str(error.value)

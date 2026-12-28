@@ -46,12 +46,22 @@ class Settings(BaseSettings):
             raise ValueError("TZ is not a known time zone")
         return value
 
+    @field_validator("ha_token")
+    @classmethod
+    def _ascii_token(cls, value: str) -> str:
+        # Home Assistant sends it in a header, where other characters don't survive.
+        if not value.isascii():
+            raise ValueError("HA_TOKEN must be ASCII")
+        return value
+
     @field_validator("app_origin")
     @classmethod
     def _bare_origin(cls, value: str) -> str:
         """Checks the origin and writes it as browsers send it in the Origin header."""
         value = value.removesuffix("/")
         malformed = "APP_ORIGIN must look like https://pets.example.com, with no path"
+        if any(character.isspace() for character in value):
+            raise ValueError(malformed)
         try:
             parts = urlsplit(value)
             port = parts.port
@@ -65,6 +75,12 @@ class Settings(BaseSettings):
             or value.lower() != f"{parts.scheme}://{parts.netloc}".lower()
         ):
             raise ValueError(malformed)
+        # Browsers send such names in punycode, so the Origin header would never match.
+        if not parts.netloc.isascii():
+            raise ValueError(
+                "APP_ORIGIN's host must be ASCII; "
+                "write an international domain name in its punycode (xn--) form"
+            )
         # urlsplit lowercases the scheme and hostname, and strips IPv6 brackets.
         host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
         if port is None or port == DEFAULT_PORTS[parts.scheme]:

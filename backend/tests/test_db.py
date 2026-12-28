@@ -341,7 +341,8 @@ def test_dangling_reference_is_rolled_back(engine, add_revision):
         "VALUES (999, '2030-01-02', 1)\")",
     )
 
-    with pytest.raises(RuntimeError, match="foreign key.*weights"):
+    message = r"^The database has broken references in: weights\. Nothing was changed\.$"
+    with pytest.raises(RuntimeError, match=message):
         migrate(engine)
 
     assert "first" not in inspect(engine).get_table_names()

@@ -66,14 +66,21 @@ def _check_foreign_keys(connection: Connection) -> None:
     broken = connection.exec_driver_sql("PRAGMA foreign_key_check").all()
     if broken:
         tables = ", ".join(sorted({row[0] for row in broken}))
-        raise RuntimeError(
-            f"Migration would leave broken foreign key references in: {tables}. "
-            "Nothing was changed."
-        )
+        raise RuntimeError(f"The database has broken references in: {tables}. Nothing was changed.")
 
 
 def is_current(engine: Engine) -> bool:
     heads = ScriptDirectory.from_config(_alembic_config()).get_heads()
+    return set(_revisions_of(engine)) == set(heads)
+
+
+def is_from_newer_version(engine: Engine) -> bool:
+    """Whether the database is at a revision this code doesn't have."""
+    scripts = ScriptDirectory.from_config(_alembic_config())
+    known = {script.revision for script in scripts.walk_revisions()}
+    return not known.issuperset(_revisions_of(engine))
+
+
+def _revisions_of(engine: Engine) -> tuple[str, ...]:
     with engine.connect() as connection:
-        current = MigrationContext.configure(connection).get_current_heads()
-    return set(current) == set(heads)
+        return MigrationContext.configure(connection).get_current_heads()

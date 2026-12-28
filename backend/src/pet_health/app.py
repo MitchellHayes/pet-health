@@ -20,13 +20,23 @@ def create_app(
 ) -> FastAPI:
     """Builds the app. `fetch` replaces the download of Cloudflare's keys."""
     # The docs pages are off because they load scripts from a CDN.
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url="/api/openapi.json")
+    app = FastAPI(
+        docs_url=None,
+        redoc_url=None,
+        openapi_url="/api/openapi.json",
+        redirect_slashes=False,
+        # The calendar secret is in the path, which telemetry would record.
+        telemetry={"tracing": False, "metrics": False, "logs": False},
+    )
     app.state.settings = settings
     app.state.engine = make_engine(settings.data_dir)
     app.state.sessions = sessionmaker(app.state.engine)
 
     keys = KeyCache(fetch or partial(fetch_keys, settings.issuer))
     # The last middleware added is the outermost, so add any others above this one.
+    # FastAPI's body size limiter still sits outside them all, so a limit set on the
+    # app would answer without the access check or the no-store header. Set limits
+    # per route instead.
     app.add_middleware(
         AccessMiddleware,
         settings=settings,

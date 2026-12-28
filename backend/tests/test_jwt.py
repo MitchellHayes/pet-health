@@ -231,3 +231,30 @@ def test_fetch_keys_needs_a_200(cloudflare, response):
     with pytest.raises(ValueError, match=str(response.status_code)):
         fetch()
     assert len(cloudflare.requests) == 1  # a redirect is not followed
+
+
+def test_invalid_json_keeps_cached_keys(cloudflare, fake_keys, clock, settings, make_token):
+    cache = KeyCache(functools.partial(fetch_keys, settings.issuer), now=clock)
+    verifier = JwtVerifier(cache, settings.issuer, settings.cf_access_aud)
+    cloudflare.response = httpx2.Response(200, json=fake_keys.body)
+    asyncio.run(verifier.verify(make_token()))
+
+    cloudflare.response = httpx2.Response(200, content=b"<html>Sign in</html>")
+    clock.time += 3601
+
+    assert asyncio.run(verifier.verify(make_token())) == "a@example.com"
+    assert len(cloudflare.requests) == 2
+
+
+def test_each_unloadable_key_is_logged(verify, make_token, fake_keys, caplog):
+    [good] = fake_keys.body["keys"]
+    bad = {"kty": "nope", "kid": "broken-key", "n": "key-material"}
+    fake_keys.body = {"keys": [bad, "junk", good]}
+
+    assert verify(make_token()) == "a@example.com"
+
+    assert [record.getMessage() for record in caplog.records] == [
+        "Could not load Cloudflare Access key 'broken-key': InvalidKeyError",
+        "Could not load Cloudflare Access key None: AttributeError",
+    ]
+    assert {record.levelname for record in caplog.records} == {"WARNING"}

@@ -121,7 +121,7 @@ def test_no_feed_secret_yet(app, client, path):
     assert client.get(path).status_code == 404
 
 
-def get_status_of_exact_path(app, path: str, headers: dict) -> int:
+def get_status_of_exact_path(app, path: str, headers: dict | list) -> int:
     """Calls the app directly, because HTTP clients tidy up unusual paths."""
     scope = {
         "type": "http",
@@ -133,7 +133,10 @@ def get_status_of_exact_path(app, path: str, headers: dict) -> int:
         "raw_path": path.encode(),
         "root_path": "",
         "query_string": b"",
-        "headers": [(name.lower().encode(), value.encode()) for name, value in headers.items()],
+        "headers": [
+            (name.lower().encode(), value.encode())
+            for name, value in (headers.items() if isinstance(headers, dict) else headers)
+        ],
         "client": ("127.0.0.1", 50000),
         "server": ("127.0.0.1", 8000),
     }
@@ -310,3 +313,38 @@ def test_keys_come_from_the_team_domain(settings, jwt_headers, fake_keys, monkey
     assert client.get("/api/me", headers=jwt_headers).status_code == 200
     # Once, because the app keeps one key cache.
     assert issuers == ["https://team.cloudflareaccess.com"]
+
+
+@pytest.mark.parametrize(
+    ("host", "status"),
+    [
+        ("localhost:5173", 200),
+        ("LocalHost", 200),
+        ("127.0.0.1:8000", 200),
+        ("[::1]:8000", 200),
+        ("[::1]", 200),
+        ("evil.example:8000", 403),
+        ("evil.example", 403),
+        ("localhost.evil.example", 403),
+        ("[::1].evil.example", 403),
+        ("localhost:8000@evil.example", 403),
+        ("::1", 403),
+        ("", 403),
+    ],
+)
+def test_dev_mode_checks_the_host_header(dev_app, host, status):
+    # The connection is from this computer, so only the Host header differs.
+    assert get_status_of_exact_path(dev_app, "/api/me", [("Host", host)]) == status
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        [],
+        [("Host", "localhost"), ("Host", "localhost")],
+        [("Host", "localhost"), ("Host", "evil.example")],
+    ],
+    ids=["missing", "twice", "two names"],
+)
+def test_dev_mode_needs_exactly_one_host_header(dev_app, headers):
+    assert get_status_of_exact_path(dev_app, "/api/me", headers) == 403

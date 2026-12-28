@@ -39,7 +39,12 @@ def _load_keys(body: object) -> dict[str, PyJWK]:
     for entry in entries:
         try:
             key = PyJWK(entry)
-        except Exception:  # not only PyJWTError: a non-object raises AttributeError
+        except Exception as error:  # not only PyJWTError: a non-object raises AttributeError
+            # Never the entry or the error's message, which can quote it.
+            kid = entry.get("kid") if isinstance(entry, dict) else None
+            logger.warning(
+                "Could not load Cloudflare Access key %r: %s", kid, type(error).__name__
+            )
             continue
         if isinstance(key.key_id, str):
             keys[key.key_id] = key

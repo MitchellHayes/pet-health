@@ -1,6 +1,7 @@
 """Decides who may reach the app. Every request is refused unless a rule here allows it."""
 
 import ipaddress
+import re
 
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.concurrency import run_in_threadpool
@@ -11,11 +12,13 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from pet_health.access.jwt import AccessDenied, JwtVerifier
 from pet_health.access.keys import KeysUnavailable
 from pet_health.access.secrets import calendar_secret_ok, matches
-from pet_health.config import Settings
+from pet_health.config import LOCAL_HOSTS, Settings
 
 # Methods that change nothing, so another site can't do harm with them.
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 DEV_EMAIL = "dev@localhost"
+# LOCAL_HOSTS as a Host header writes them: IPv6 addresses go in brackets.
+LOCAL_HOST_NAMES = frozenset(f"[{host}]" if ":" in host else host for host in LOCAL_HOSTS)
 NO_STORE = "private, no-store"
 POLICY_VIOLATION = 1008  # WebSocket close code
 
@@ -86,7 +89,9 @@ class AccessMiddleware:
             return None
 
         if self._settings.auth_mode == "dev":
-            if not _is_loopback(scope.get("server")):
+            # The Host check stops another site reaching us under a name of its own
+            # that it has pointed at this computer.
+            if not _is_loopback(scope.get("server")) or not _names_this_computer(headers):
                 return _refuse(403, "Dev mode only works on this computer")
             email = DEV_EMAIL
         else:
@@ -125,6 +130,14 @@ def _is_loopback(server: tuple[str, int | None] | None) -> bool:
         return ipaddress.ip_address(server[0]).is_loopback
     except (TypeError, ValueError):  # no address, or not an IP address
         return False
+
+
+def _names_this_computer(headers: Headers) -> bool:
+    """Whether there is exactly one Host header and it names this computer, on any port."""
+    hosts = headers.getlist("host")
+    if len(hosts) != 1:
+        return False
+    return re.sub(r":[0-9]*$", "", hosts[0]).lower() in LOCAL_HOST_NAMES
 
 
 def _refuse(status: int, detail: str) -> JSONResponse:

@@ -11,7 +11,15 @@ from pydantic import ValidationError
 
 from pet_health.app import create_app
 from pet_health.config import Settings
-from pet_health.db import is_current, make_engine, migrate, prepare_data_dir
+from pet_health.db import (
+    DATABASE_NAME,
+    is_current,
+    is_from_newer_version,
+    make_engine,
+    migrate,
+    prepare_data_dir,
+)
+from pet_health.frontend import PAGE
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -33,7 +41,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return run(settings)
     except Exception as error:
-        return _fail(f"{command} failed: {_first_line(error)}")
+        name, message = type(error).__name__, _first_line(error)
+        detail = name if message == name else f"{name}: {message}"
+        return _fail(f"{command} failed: {detail}")
 
 
 def _serve(settings: Settings) -> int:
@@ -41,10 +51,22 @@ def _serve(settings: Settings) -> int:
     engine = make_engine(settings.data_dir)
     try:
         current = is_current(engine)
+        newer = not current and is_from_newer_version(engine)
     finally:
         engine.dispose()
+    database = settings.data_dir / DATABASE_NAME
+    if newer:
+        return _fail(
+            f"The database {database} was made by a newer version of the app. "
+            "Update the app to use it."
+        )
     if not current:
-        return _fail("The database is not up to date. Run `pet-health migrate` first.")
+        return _fail(f"The database {database} is not up to date. Run `pet-health migrate` first.")
+    if not (settings.frontend_dir / PAGE).is_file():
+        print(
+            f"Warning: no {PAGE} in {settings.frontend_dir}, so there are no web pages to serve.",
+            file=sys.stderr,
+        )
 
     # The access log would write the calendar secret to the journal. Proxy headers
     # are off so that a request can't change the client address or scheme.
@@ -54,6 +76,8 @@ def _serve(settings: Settings) -> int:
         port=settings.port,
         access_log=False,
         proxy_headers=False,
+        # The app has no WebSockets.
+        ws="none",
     )
     return 0
 

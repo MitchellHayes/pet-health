@@ -44,5 +44,5 @@ def add_frontend(app: FastAPI, frontend_dir: Path) -> None:
         await response(scope, receive, send)
 
     # The router calls this only after every route has had its chance, so routes
-    # keep their 405s and redirects, including ones added later.
+    # keep their 405s, including ones added later.
     app.router.default = serve

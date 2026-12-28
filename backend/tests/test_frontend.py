@@ -117,3 +117,17 @@ def test_app_starts_without_a_build(settings, fake_keys, make_token, tmp_path):
     assert response.status_code == 404
     assert response.json() == {"detail": "Not Found"}
     app.state.engine.dispose()
+
+
+@pytest.mark.parametrize("built", [True, False], ids=["build", "no build"])
+def test_no_slash_redirects(settings, fake_keys, make_token, tmp_path, built):
+    if not built:
+        settings.frontend_dir = tmp_path / "not-built"
+    app = create_app(settings, fetch=fake_keys)
+    client = TestClient(app, headers={"cf-access-jwt-assertion": make_token()})
+
+    response = client.get("/api/me/", follow_redirects=False)
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Not Found"}
+    app.state.engine.dispose()
