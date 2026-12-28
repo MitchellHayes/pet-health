@@ -79,6 +79,7 @@ export function ItemForm({
   const { values: typed, over, change, draft } = useEdits(
     item ? `item:${item.id}` : newItemKey(dogId, fixedKind),
     saved,
+    [['every', 'unit']],
   )
   const { kind, name } = typed
   const submit = useSubmit(onSaving)

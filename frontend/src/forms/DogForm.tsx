@@ -38,7 +38,11 @@ export function DogForm({
   onSaved(dog: Dog): void
   onCancel?(): void
 }) {
-  const { values, over, change, draft } = useEdits(dog ? `dog:${dog.id}` : NEW_DOG, valuesOf(dog))
+  const { values, over, change, draft } = useEdits(
+    dog ? `dog:${dog.id}` : NEW_DOG,
+    valuesOf(dog),
+    [['birth_date', 'birth_date_is_estimate']],
+  )
   const submit = useSubmit()
   const message = useMessage()
   const { errors } = submit

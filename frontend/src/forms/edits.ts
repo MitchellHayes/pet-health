@@ -5,10 +5,38 @@ import { reloadShown } from '../useLoad'
 import { useDraft } from './useDraft'
 
 /**
- * What is typed into a form, kept as only the fields that were changed from `saved`. A field that
- * wasn't goes on showing what is saved, when that loads again.
+ * The edits with `part` added. `pairs` are fields that only mean something together, such as
+ * 3 and months: changing one keeps the other as it was shown then, so that it is never combined
+ * with a half that someone else saves. Typing something and taking it back changes nothing.
  */
-export function useEdits<Values extends object>(key: string, saved: Values) {
+export function withEdit<Values extends object>(
+  edits: Partial<Values>,
+  part: Partial<Values>,
+  saved: Values,
+  pairs: (keyof Values)[][],
+): Partial<Values> {
+  const next = { ...edits, ...part }
+  const shown = { ...saved, ...next }
+  for (const name of Object.keys(part) as (keyof Values)[]) {
+    const together = pairs.find((pair) => pair.includes(name)) ?? [name]
+    const isBack = together.every((each) => shown[each] === saved[each])
+    for (const each of together) {
+      if (isBack) delete next[each]
+      else next[each] = shown[each]
+    }
+  }
+  return next
+}
+
+/**
+ * What is typed into a form, kept as only the fields that were changed from `saved`. A field that
+ * wasn't goes on showing what is saved, when that loads again. `pairs` are as in `withEdit`.
+ */
+export function useEdits<Values extends object>(
+  key: string,
+  saved: Values,
+  pairs: (keyof Values)[][] = [],
+) {
   const [edits, setEdits, draft] = useDraft<Partial<Values>>(key, {})
   /** These values, with what the person changed in place of theirs. */
   const over = (values: Values): Values => ({ ...values, ...edits })
@@ -16,12 +44,7 @@ export function useEdits<Values extends object>(key: string, saved: Values) {
     values: over(saved),
     over,
     change(part: Partial<Values>) {
-      const next = { ...edits, ...part }
-      // Typing something and taking it back changes nothing.
-      for (const name of Object.keys(part) as (keyof Values)[]) {
-        if (next[name] === saved[name]) delete next[name]
-      }
-      setEdits(next)
+      setEdits(withEdit(edits, part, saved, pairs))
     },
     draft,
   }

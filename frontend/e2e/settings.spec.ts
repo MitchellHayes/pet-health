@@ -948,3 +948,77 @@ test('stopping and tracking again keep what the other person changed', async ({ 
   await expect(page.getByRole('status')).toHaveText('Tracking Heartworm again')
   expect(await list(request, '/care-items')).toMatchObject([{ repeat_every: 2, active: true }])
 })
+
+/** As when the person comes back to the app. */
+async function comeBack(page: Page, path: string): Promise<void> {
+  const loaded = page.waitForResponse(`**/api${path}`)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await loaded
+}
+
+for (const reloads of [false, true]) {
+  const when = reloads ? 'after the form has loaded again' : 'when the form has not loaded again'
+
+  test(`half a repeat is not mixed with the other person's, ${when}`, async ({ page, request }) => {
+    const { item } = await seedMed(request)
+    await page.goto(`/settings/items/${item.id}`)
+    await field(page, 'Repeats every').fill('2')
+    await replace(request, `/care-items/${item.id}`, {
+      ...itemBody(item),
+      name: 'Chew',
+      repeat_every: 6,
+      repeat_unit: 'week',
+    })
+    if (reloads) {
+      await comeBack(page, `/care-items/${item.id}`)
+      await expect(field(page, 'Name')).toHaveValue('Chew')
+      await expect(field(page, 'Repeats every')).toHaveValue('2')
+      await expect(field(page, 'Unit')).toHaveValue('month')
+    }
+    await button(page, 'Save').click()
+    await expect(page.getByRole('status')).toHaveText('Saved Chew')
+    expect(await list(request, '/care-items')).toMatchObject([{ repeat_every: 2, repeat_unit: 'month' }])
+  })
+
+  test(`a guessed birth date is not marked exact, ${when}`, async ({ page, request }) => {
+    const day = await today(request)
+    const fields = { name: 'Takumi', sex: 'male', breed: 'Mixed' } as const
+    const guess = { birth_date: shift(day, -500), birth_date_is_estimate: true }
+    const dog = await addDog(request, { ...fields, ...guess })
+    await page.goto(`/settings/dogs/${dog.id}`)
+    await field(page, 'Birth date (if known)').fill(shift(day, -400))
+    await replace(request, `/dogs/${dog.id}`, {
+      ...fields,
+      breed: 'Shiba Inu',
+      birth_date: shift(day, -450),
+      birth_date_is_estimate: false,
+    })
+    if (reloads) {
+      await comeBack(page, `/dogs/${dog.id}`)
+      await expect(field(page, 'Breed')).toHaveValue('Shiba Inu')
+      await expect(field(page, 'Birth date (if known)')).toHaveValue(shift(day, -400))
+      await expect(field(page, 'The birth date is a guess')).toBeChecked()
+    }
+    await button(page, 'Save').click()
+    await expect(page.getByRole('status')).toHaveText('Saved Takumi')
+    expect(await list(request, '/dogs')).toMatchObject([
+      { breed: 'Shiba Inu', birth_date: shift(day, -400), birth_date_is_estimate: true },
+    ])
+  })
+}
+
+test("a pair that was typed and taken back stays the other person's", async ({ page, request }) => {
+  const { item } = await seedMed(request)
+  await page.goto(`/settings/items/${item.id}`)
+  await field(page, 'Name').fill('Chew')
+  await field(page, 'Repeats every').fill('2')
+  await field(page, 'Unit').selectOption('week')
+  await field(page, 'Repeats every').fill('3')
+  await field(page, 'Unit').selectOption('month')
+  await replace(request, `/care-items/${item.id}`, { ...itemBody(item), repeat_every: 6, repeat_unit: 'week' })
+  await button(page, 'Save').click()
+  await expect(page.getByRole('status')).toHaveText('Saved Chew')
+  expect(await list(request, '/care-items')).toMatchObject([
+    { name: 'Chew', repeat_every: 6, repeat_unit: 'week' },
+  ])
+})
