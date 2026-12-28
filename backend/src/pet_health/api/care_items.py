@@ -1,15 +1,15 @@
 """The care items: the shots and meds each dog needs on a schedule."""
 
 from datetime import date, datetime
-from typing import Annotated, Literal
+from typing import Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pet_health.api.common import (
-    MAX_ID,
     Day,
+    FilterId,
     Id,
     Input,
     Name,
@@ -17,6 +17,7 @@ from pet_health.api.common import (
     PathId,
     Sessions,
     Today,
+    all_required,
     check_due,
     check_past,
     delete,
@@ -38,8 +39,8 @@ Unit = Literal["day", "week", "month", "year"]
 LONGEST_REPEAT: dict[Unit, int] = {"day": 3650, "week": 520, "month": 120, "year": 10}
 
 
-class ItemChange(Input):
-    """What can be changed. `next_due` isn't here: it is worked out, never sent."""
+class ItemFields(Input):
+    """What can be set at any time. `next_due` isn't here: it is worked out, never sent."""
 
     name: Name
     initial_next_due: Day | None = None
@@ -49,7 +50,11 @@ class ItemChange(Input):
     active: bool = True
 
 
-class ItemIn(ItemChange):
+class ItemChange(all_required(ItemFields)):
+    """What can be changed."""
+
+
+class ItemIn(ItemFields):
     """A new item. Its dog and kind are set once and can't be changed."""
 
     dog_id: Id
@@ -91,7 +96,7 @@ class SuggestionOut(Output):
     next_due: date | None
 
 
-def _check(body: ItemChange, kind: str, today: date) -> None:
+def _check(body: ItemFields, kind: str, today: date) -> None:
     """The checks that depend on more than one field, or on today."""
     check_due("initial_next_due", body.initial_next_due, today)
     every, unit = body.repeat_every, body.repeat_unit
@@ -118,7 +123,7 @@ def _out(session: Session, item: CareItem, today: date) -> ItemOut:
 def list_items(
     sessions: Sessions,
     today: Today,
-    dog_id: Annotated[int | None, Query(ge=1, le=MAX_ID)] = None,
+    dog_id: FilterId = None,
 ) -> list[ItemOut]:
     query = select(CareItem).order_by(CareItem.id)
     if dog_id is not None:

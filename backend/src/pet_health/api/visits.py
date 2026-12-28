@@ -1,14 +1,13 @@
 """The visits to a vet."""
 
 from datetime import date
-from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter
 from sqlalchemy import select
 
 from pet_health.api.common import (
-    MAX_ID,
     Day,
+    FilterId,
     Id,
     Input,
     Notes,
@@ -17,6 +16,7 @@ from pet_health.api.common import (
     Sessions,
     ShortText,
     Today,
+    all_required,
     check_past,
     find,
     find_dog,
@@ -27,8 +27,8 @@ from pet_health.models import Visit
 router = APIRouter(prefix="/api/visits")
 
 
-class VisitChange(Input):
-    """What can be changed."""
+class VisitFields(Input):
+    """What can be set at any time."""
 
     visited_on: Day
     clinic: ShortText = None
@@ -36,7 +36,11 @@ class VisitChange(Input):
     notes: Notes = None
 
 
-class VisitIn(VisitChange):
+class VisitChange(all_required(VisitFields)):
+    """What can be changed."""
+
+
+class VisitIn(VisitFields):
     """A new visit. Its dog is set once and can't be changed."""
 
     dog_id: Id
@@ -56,7 +60,7 @@ class VisitOut(Output):
 @router.get("")
 def list_visits(
     sessions: Sessions,
-    dog_id: Annotated[int | None, Query(ge=1, le=MAX_ID)] = None,
+    dog_id: FilterId = None,
 ) -> list[VisitOut]:
     """Newest first."""
     query = select(Visit).order_by(Visit.visited_on.desc(), Visit.id.desc())

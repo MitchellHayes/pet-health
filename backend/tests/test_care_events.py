@@ -11,13 +11,15 @@ def new_event(item: dict, given_on: str = "2027-03-01", **fields) -> dict:
     return {"care_item_id": item["id"], "given_on": given_on} | fields
 
 
+CHANGEABLE = (
+    "given_on", "next_due_as_printed", "product", "lot_number", "tag_number",
+    "duration_label", "clinic", "notes",
+)
+
+
 def change_of(event: dict, **fields) -> dict:
     """The body of a PUT that keeps the event as it is, apart from `fields`."""
-    names = (
-        "given_on", "next_due_as_printed", "product", "lot_number", "tag_number",
-        "duration_label", "clinic", "notes",
-    )
-    return {name: event[name] for name in names} | fields
+    return {name: event[name] for name in CHANGEABLE} | fields
 
 
 def add_event(api, item: dict, given_on: str = "2027-03-01", **fields) -> dict:
@@ -122,6 +124,15 @@ def test_two_events_on_one_day(api, shot):
     assert item["next_due"] == "2030-03-01"
 
 
+@pytest.mark.parametrize("dates", [("2028-03-01", None), (None, "2028-03-01")])
+def test_two_events_on_one_day_with_one_date(api, shot, dates):
+    events = [add_event(api, shot, next_due_as_printed=due) for due in dates]
+    assert [event["next_due_as_printed"] for event in events] == list(dates)
+    item = read_item(api, shot)
+    assert item["latest_events"] == events
+    assert item["next_due"] == "2028-03-01"
+
+
 def test_editing_dates_moves_the_due_date(api, shot):
     january = add_event(api, shot, "2027-01-05", next_due_as_printed="2028-01-05")
     add_event(api, shot, "2027-02-05", next_due_as_printed="2028-02-05")
@@ -177,6 +188,35 @@ def test_bad_fields_in_a_change(api, shot, field, value):
     assert_invalid(api.put(url, json=change_of(event) | {field: value}), field)
     assert api.get(url).json() == event
     assert read_item(api, shot) == item
+
+
+@pytest.mark.parametrize("field", CHANGEABLE)
+def test_a_change_needs_every_field(api, shot, field):
+    event = add_event(
+        api, shot, next_due_as_printed="2028-03-01", product="Vanguard", lot_number="L1",
+        tag_number="T1", duration_label="1 year", clinic="North", notes="Sore leg",
+    )
+    item = read_item(api, shot)
+    url = f"/api/care-events/{event['id']}"
+    body = change_of(event, given_on="2027-03-02", next_due_as_printed="2028-03-02")
+    del body[field]
+    response = api.put(url, json=body)
+    assert response.status_code == 422
+    [error] = response.json()["detail"]
+    assert (error["type"], error["loc"][-1]) == ("missing", field)
+    assert api.get(url).json() == event
+    # A due date lost here would mean a missed dose.
+    assert item["next_due"] == "2028-03-01"
+    assert read_item(api, shot) == item
+
+
+def test_a_change_can_clear_the_optional_fields(api, shot):
+    event = add_event(api, shot, next_due_as_printed="2028-03-01", clinic="North")
+    cleared = dict.fromkeys(CHANGEABLE[1:])
+    changed = api.put(f"/api/care-events/{event['id']}", json=change_of(event, **cleared))
+    assert changed.status_code == 200
+    assert changed.json() == event | cleared
+    assert read_item(api, shot)["next_due"] is None
 
 
 @pytest.mark.parametrize(

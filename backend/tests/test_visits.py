@@ -7,10 +7,12 @@ def new_visit(dog: dict, visited_on: str = "2027-03-01", **fields) -> dict:
     return {"dog_id": dog["id"], "visited_on": visited_on} | fields
 
 
+CHANGEABLE = ("visited_on", "clinic", "reason", "notes")
+
+
 def change_of(visit: dict, **fields) -> dict:
     """The body of a PUT that keeps the visit as it is, apart from `fields`."""
-    names = ("visited_on", "clinic", "reason", "notes")
-    return {name: visit[name] for name in names} | fields
+    return {name: visit[name] for name in CHANGEABLE} | fields
 
 
 def add_visit(api, dog: dict, visited_on: str = "2027-03-01", **fields) -> dict:
@@ -97,6 +99,19 @@ def test_bad_fields_in_a_change(api, dog, field, value):
     visit = add_visit(api, dog)
     url = f"/api/visits/{visit['id']}"
     assert_invalid(api.put(url, json=change_of(visit) | {field: value}), field)
+    assert api.get(url).json() == visit
+
+
+@pytest.mark.parametrize("field", CHANGEABLE)
+def test_a_change_needs_every_field(api, dog, field):
+    visit = add_visit(api, dog, clinic="North", reason="Limping", notes="Rest for a week")
+    url = f"/api/visits/{visit['id']}"
+    body = change_of(visit, visited_on="2027-03-02", clinic="South")
+    del body[field]
+    response = api.put(url, json=body)
+    assert response.status_code == 422
+    [error] = response.json()["detail"]
+    assert (error["type"], error["loc"][-1]) == ("missing", field)
     assert api.get(url).json() == visit
 
 

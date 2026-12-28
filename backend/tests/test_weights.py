@@ -7,9 +7,12 @@ def new_weight(dog: dict, weighed_on: str = "2027-03-01", weight_lb: float = 42.
     return {"dog_id": dog["id"], "weighed_on": weighed_on, "weight_lb": weight_lb}
 
 
+CHANGEABLE = ("weighed_on", "weight_lb")
+
+
 def change_of(weight: dict, **fields) -> dict:
     """The body of a PUT that keeps the weight as it is, apart from `fields`."""
-    return {name: weight[name] for name in ("weighed_on", "weight_lb")} | fields
+    return {name: weight[name] for name in CHANGEABLE} | fields
 
 
 def add_weight(api, dog: dict, weighed_on: str = "2027-03-01", weight_lb: float = 42.5) -> dict:
@@ -98,6 +101,19 @@ def test_bad_fields_in_a_change(api, dog, field, value):
     weight = add_weight(api, dog)
     url = f"/api/weights/{weight['id']}"
     assert_invalid(api.put(url, json=change_of(weight) | {field: value}), field)
+    assert api.get(url).json() == weight
+
+
+@pytest.mark.parametrize("field", CHANGEABLE)
+def test_a_change_needs_every_field(api, dog, field):
+    weight = add_weight(api, dog)
+    url = f"/api/weights/{weight['id']}"
+    body = change_of(weight, weighed_on="2027-03-02", weight_lb=43.0)
+    del body[field]
+    response = api.put(url, json=body)
+    assert response.status_code == 422
+    [error] = response.json()["detail"]
+    assert (error["type"], error["loc"][-1]) == ("missing", field)
     assert api.get(url).json() == weight
 
 

@@ -14,10 +14,12 @@ def new_item(dog: dict, kind: str = "shot", **fields) -> dict:
     return {"dog_id": dog["id"], "kind": kind, "name": "Bordetella"} | fields
 
 
+CHANGEABLE = ("name", "initial_next_due", "repeat_every", "repeat_unit", "is_rabies", "active")
+
+
 def change_of(item: dict, **fields) -> dict:
     """The body of a PUT that keeps the item as it is, apart from `fields`."""
-    names = ("name", "initial_next_due", "repeat_every", "repeat_unit", "is_rabies", "active")
-    return {name: item[name] for name in names} | fields
+    return {name: item[name] for name in CHANGEABLE} | fields
 
 
 def add_item(api, dog: dict, kind: str = "shot", **fields) -> dict:
@@ -242,6 +244,31 @@ def test_bad_fields_in_a_change(api, shot, field, value):
     url = f"/api/care-items/{shot['id']}"
     assert_invalid(api.put(url, json=change_of(shot) | {field: value}), field)
     assert api.get(url).json() == shot
+
+
+@pytest.mark.parametrize("field", CHANGEABLE)
+def test_a_change_needs_every_field(api, dog, field):
+    item = add_item(
+        api, dog, "med", initial_next_due="2027-04-01", repeat_every=1, repeat_unit="month"
+    )
+    url = f"/api/care-items/{item['id']}"
+    body = change_of(item, name="Heartworm", initial_next_due="2027-05-01")
+    del body[field]
+    response = api.put(url, json=body)
+    assert response.status_code == 422
+    [error] = response.json()["detail"]
+    assert (error["type"], error["loc"][-1]) == ("missing", field)
+    assert api.get(url).json() == item
+
+
+def test_a_change_can_clear_the_optional_fields(api, dog):
+    cleared = {"initial_next_due": None, "repeat_every": None, "repeat_unit": None}
+    item = add_item(
+        api, dog, "med", initial_next_due="2027-04-01", repeat_every=1, repeat_unit="month"
+    )
+    changed = api.put(f"/api/care-items/{item['id']}", json=change_of(item, **cleared))
+    assert changed.status_code == 200
+    assert changed.json() == item | cleared | {"next_due": None, "status": "date_needed"}
 
 
 def test_an_overdue_first_date_is_accepted(api, dog):

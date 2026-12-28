@@ -14,6 +14,7 @@ from pet_health.api.common import (
     PathId,
     Sessions,
     Today,
+    all_required,
     check_past,
     delete,
     find,
@@ -32,6 +33,10 @@ class DogIn(Input):
     breed: Name
     birth_date: Day | None = None
     birth_date_is_estimate: bool = False
+
+
+class DogChange(all_required(DogIn)):
+    """What can be changed, which is all of it."""
 
 
 class DogOut(Output):
@@ -68,7 +73,7 @@ def read_dog(id: PathId, sessions: Sessions) -> DogOut:
 
 
 @router.put("/{id}")
-def change_dog(id: PathId, body: DogIn, sessions: Sessions, today: Today) -> DogOut:
+def change_dog(id: PathId, body: DogChange, sessions: Sessions, today: Today) -> DogOut:
     check_past("birth_date", body.birth_date, today)
     with writing(sessions) as session:
         dog = find(session, Dog, id, "dog")

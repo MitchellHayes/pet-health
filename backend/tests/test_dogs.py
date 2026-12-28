@@ -6,11 +6,13 @@ import pytest
 from pet_health.models import Weight
 
 REX = {"name": "Rex", "sex": "male", "breed": "Mixed"}
+# Everything a PUT must send.
+WHOLE_REX = REX | {"birth_date": "2020-05-01", "birth_date_is_estimate": True}
 GONE = {"detail": "That dog no longer exists"}
 
 
 def test_crud(api):
-    new = REX | {"birth_date": "2020-05-01", "birth_date_is_estimate": True}
+    new = WHOLE_REX
     created = api.post("/api/dogs", json=new)
     assert created.status_code == 201
     dog = created.json()
@@ -64,11 +66,31 @@ def test_bad_fields(api, dog, field, value):
     url = f"/api/dogs/{dog['id']}"
     for response in (
         api.post("/api/dogs", json=REX | {field: value}),
-        api.put(url, json=REX | {field: value}),
+        api.put(url, json=WHOLE_REX | {field: value}),
     ):
         assert response.status_code == 422
         assert response.json()["detail"][0]["loc"][-1] == field
     assert api.get("/api/dogs").json() == [dog]
+
+
+@pytest.mark.parametrize("field", WHOLE_REX)
+def test_a_change_needs_every_field(api, field):
+    dog = api.post("/api/dogs", json=WHOLE_REX).json()
+    url = f"/api/dogs/{dog['id']}"
+    body = WHOLE_REX | {"name": "Max"}
+    del body[field]
+    response = api.put(url, json=body)
+    assert response.status_code == 422
+    [error] = response.json()["detail"]
+    assert (error["type"], error["loc"][-1]) == ("missing", field)
+    assert api.get(url).json() == dog
+
+
+def test_a_change_can_clear_the_birth_date(api):
+    dog = api.post("/api/dogs", json=WHOLE_REX).json()
+    changed = api.put(f"/api/dogs/{dog['id']}", json=WHOLE_REX | {"birth_date": None})
+    assert changed.status_code == 200
+    assert changed.json() == dog | {"birth_date": None}
 
 
 def post_raw(api, body: str):
@@ -102,7 +124,7 @@ def test_errors_do_not_repeat_what_was_sent(api):
 @pytest.mark.parametrize("number", [2**63, 0, -1])
 def test_huge_ids(api, number):
     url = f"/api/dogs/{number}"
-    for response in (api.get(url), api.put(url, json=REX), api.delete(url)):
+    for response in (api.get(url), api.put(url, json=WHOLE_REX), api.delete(url)):
         assert response.status_code in (404, 422)
 
 

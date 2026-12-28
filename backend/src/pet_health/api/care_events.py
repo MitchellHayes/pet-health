@@ -1,16 +1,15 @@
 """The care events: each time a shot or med was given."""
 
 from datetime import date
-from typing import Annotated
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pet_health.api.care_items import EventOut
 from pet_health.api.common import (
-    MAX_ID,
     Day,
+    FilterId,
     Id,
     Input,
     Notes,
@@ -18,6 +17,7 @@ from pet_health.api.common import (
     Sessions,
     ShortText,
     Today,
+    all_required,
     check_due,
     check_past,
     find,
@@ -30,11 +30,12 @@ from pet_health.models import CareEvent, CareItem
 router = APIRouter(prefix="/api/care-events")
 
 
-class EventChange(Input):
-    """What can be changed. Who logged an event, and when, stay as they were."""
+class EventFields(Input):
+    """What can be set at any time."""
 
     given_on: Day
-    # Only ever what the vet or label printed. It is never worked out here.
+    # For a shot, the date printed on its paperwork. For a med, the next date the user
+    # confirmed. The server never fills it in.
     next_due_as_printed: Day | None = None
     product: ShortText = None
     lot_number: ShortText = None
@@ -44,13 +45,17 @@ class EventChange(Input):
     notes: Notes = None
 
 
-class EventIn(EventChange):
+class EventChange(all_required(EventFields)):
+    """What can be changed. Who logged an event, and when, stay as they were."""
+
+
+class EventIn(EventFields):
     """A new event. Its item is set once and can't be changed."""
 
     care_item_id: Id
 
 
-def _check(body: EventChange, today: date) -> None:
+def _check(body: EventFields, today: date) -> None:
     """The checks that depend on more than one field, or on today."""
     check_past("given_on", body.given_on, today)
     check_due("next_due_as_printed", body.next_due_as_printed, today)
@@ -68,8 +73,8 @@ def _recalculate_item(session: Session, item_id: int) -> None:
 @router.get("")
 def list_events(
     sessions: Sessions,
-    dog_id: Annotated[int | None, Query(ge=1, le=MAX_ID)] = None,
-    care_item_id: Annotated[int | None, Query(ge=1, le=MAX_ID)] = None,
+    dog_id: FilterId = None,
+    care_item_id: FilterId = None,
 ) -> list[EventOut]:
     """Newest first."""
     query = select(CareEvent).order_by(CareEvent.given_on.desc(), CareEvent.id.desc())

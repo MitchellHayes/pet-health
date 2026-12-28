@@ -3,13 +3,13 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter
 from pydantic import Field
 from sqlalchemy import select
 
 from pet_health.api.common import (
-    MAX_ID,
     Day,
+    FilterId,
     Id,
     Input,
     Output,
@@ -52,7 +52,7 @@ class WeightOut(Output):
 @router.get("")
 def list_weights(
     sessions: Sessions,
-    dog_id: Annotated[int | None, Query(ge=1, le=MAX_ID)] = None,
+    dog_id: FilterId = None,
 ) -> list[WeightOut]:
     """Newest first."""
     query = select(Weight).order_by(Weight.weighed_on.desc(), Weight.id.desc())

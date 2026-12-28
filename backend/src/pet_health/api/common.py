@@ -2,10 +2,10 @@
 
 import re
 from datetime import date, timedelta
-from typing import Annotated
+from typing import Annotated, get_type_hints
 from zoneinfo import ZoneInfo
 
-from fastapi import Depends, HTTPException, Path, Request
+from fastapi import Depends, HTTPException, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import (
@@ -15,6 +15,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    create_model,
 )
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
@@ -32,6 +33,17 @@ class Input(BaseModel):
     """A request body. Unknown fields are refused, so a misspelt one isn't silently lost."""
 
     model_config = ConfigDict(extra="forbid")
+
+
+def all_required[Body: Input](model: type[Body]) -> type[Body]:
+    """The same fields with no defaults, for a body that replaces a whole record.
+
+    With a default, a field that was left out would quietly wipe what was saved. Null
+    is still taken wherever the field allows it, because that is a choice.
+    """
+    types = get_type_hints(model, include_extras=True)
+    fields = {name: (types[name], ...) for name in model.model_fields}
+    return create_model(f"{model.__name__}Required", __base__=model, **fields)
 
 
 class Output(BaseModel):
@@ -78,9 +90,10 @@ Day = Annotated[date, BeforeValidator(_written_as_a_day)]
 Name = _text(100, min_length=1)
 ShortText = _optional_text(200)
 Notes = _optional_text(5000)
-# An id sent in a body, and one taken from the path.
+# An id sent in a body, one taken from the path, and one that a list can be filtered by.
 Id = Annotated[int, Field(ge=1, le=MAX_ID)]
 PathId = Annotated[int, Path(ge=1, le=MAX_ID)]
+FilterId = Annotated[int | None, Query(ge=1, le=MAX_ID)]
 
 
 def _sessions(request: Request) -> sessionmaker[Session]:
