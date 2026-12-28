@@ -79,3 +79,51 @@ def test_env_example_lists_every_setting():
     names = [line.split("=")[0] for line in lines if line and not line.startswith("#")]
     assert sorted(names) == sorted(name.upper() for name in Settings.model_fields)
     assert all(line.endswith("=") for line in lines if line and not line.startswith("#"))
+
+
+@pytest.mark.parametrize("given, expected", [
+    ("HTTPS://Pets.Example.COM", "https://pets.example.com"),
+    ("https://pets.example.com:443", "https://pets.example.com"),
+    ("https://Pets.Example.com:443/", "https://pets.example.com"),
+    ("https://pets.example.com:8443", "https://pets.example.com:8443"),
+    ("https://pets.example.com:80", "https://pets.example.com:80"),
+    ("https://[2001:DB8::1]:443", "https://[2001:db8::1]"),
+])
+def test_origin_is_written_as_browsers_send_it(settings_values, given, expected):
+    s = Settings(_env_file=None, **settings_values | {"app_origin": given})
+    assert s.app_origin == expected
+
+
+@pytest.mark.parametrize("given, expected", [
+    ("http://LocalHost:80", "http://localhost"),
+    ("http://localhost:443", "http://localhost:443"),
+    ("http://[::1]:5173", "http://[::1]:5173"),
+])
+def test_local_origin_is_written_as_browsers_send_it(settings_values, given, expected):
+    s = Settings(_env_file=None, **settings_values | {"auth_mode": "dev", "app_origin": given})
+    assert s.app_origin == expected
+
+
+@pytest.mark.parametrize("bad", ["abc", "99999", "-1"])
+def test_origin_with_invalid_port_is_refused(settings_values, bad):
+    origin = f"https://pets.example.com:{bad}"
+    with pytest.raises(ValidationError, match="app_origin"):
+        Settings(_env_file=None, **settings_values | {"app_origin": origin})
+
+
+def test_team_domain_is_lowercased(settings_values):
+    s = Settings(_env_file=None,
+                 **settings_values | {"cf_team_domain": "Team.CloudflareAccess.com"})
+    assert s.cf_team_domain == "team.cloudflareaccess.com"
+    assert s.issuer == "https://team.cloudflareaccess.com"
+
+
+@pytest.mark.parametrize("bad", [
+    "https://team.cloudflareaccess.com", "team.cloudflareaccess.com/",
+    "team.cloudflareaccess.com/cdn-cgi", "team.cloudflareaccess.com:443",
+    "team .cloudflareaccess.com", " team.cloudflareaccess.com", "team.cloudflareaccess.com\n",
+    "team", "team.", ".cloudflareaccess.com", "team..com", "me@team.cloudflareaccess.com",
+])
+def test_team_domain_must_be_a_bare_hostname(settings_values, bad):
+    with pytest.raises(ValidationError, match="such as team.cloudflareaccess.com"):
+        Settings(_env_file=None, **settings_values | {"cf_team_domain": bad})

@@ -1,5 +1,6 @@
 """Settings read from the environment, and the rules they must pass."""
 
+import re
 from pathlib import Path
 from typing import Literal, Self
 from urllib.parse import urlsplit
@@ -9,6 +10,9 @@ from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LOCAL_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
+DEFAULT_PORTS = {"http": 80, "https": 443}
+# Two or more dot-separated labels: no scheme, port, path or spaces.
+HOSTNAME = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)+")
 MIN_HA_TOKEN_LENGTH = 32
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -45,16 +49,22 @@ class Settings(BaseSettings):
     @field_validator("app_origin")
     @classmethod
     def _bare_origin(cls, value: str) -> str:
+        """Checks the origin and writes it as browsers send it in the Origin header."""
         value = value.removesuffix("/")
         parts = urlsplit(value)
         if (
-            parts.scheme not in ("http", "https")
+            parts.scheme not in DEFAULT_PORTS
             or not parts.hostname
             or "@" in parts.netloc
-            or value != f"{parts.scheme}://{parts.netloc}"
+            or value.lower() != f"{parts.scheme}://{parts.netloc}".lower()
         ):
             raise ValueError("APP_ORIGIN must look like https://pets.example.com, with no path")
-        return value
+        # urlsplit lowercases the scheme and hostname, and strips IPv6 brackets.
+        host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+        port = parts.port  # raises ValueError if it isn't a valid port number
+        if port is None or port == DEFAULT_PORTS[parts.scheme]:
+            return f"{parts.scheme}://{host}"
+        return f"{parts.scheme}://{host}:{port}"
 
     @model_validator(mode="after")
     def _rules_for_auth_mode(self) -> Self:
@@ -70,6 +80,11 @@ class Settings(BaseSettings):
 
         if not self.cf_team_domain or not self.cf_access_aud:
             raise ValueError("CF_TEAM_DOMAIN and CF_ACCESS_AUD are required")
+        self.cf_team_domain = self.cf_team_domain.lower()
+        if not HOSTNAME.fullmatch(self.cf_team_domain):
+            raise ValueError(
+                "CF_TEAM_DOMAIN must be a bare hostname such as team.cloudflareaccess.com"
+            )
         if len(self.ha_token) < MIN_HA_TOKEN_LENGTH:
             raise ValueError(f"HA_TOKEN must be at least {MIN_HA_TOKEN_LENGTH} characters")
         return self
