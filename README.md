@@ -59,9 +59,6 @@ changes.
 ```bash
 cd backend
 .venv/bin/pytest -W error
-```
-
-```bash
-cd frontend
+cd ../frontend
 npm test
 ```
