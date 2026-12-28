@@ -76,3 +76,8 @@ def next_due_from(
     printed = [next_due for given_on, next_due in rows
                if given_on == latest and next_due is not None]
     return min(printed, default=None)
+
+
+def counts_toward_ring(status: Status, *, ever_given: bool) -> bool:
+    """Whether a shot fills its share of the dog's ring: given, and not past due."""
+    return ever_given and status in (Status.DUE_SOON, Status.CURRENT)

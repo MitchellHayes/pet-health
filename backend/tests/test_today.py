@@ -1,0 +1,159 @@
+from datetime import date, datetime, timedelta
+
+from test_care_items import add_item
+
+TODAY = date(2027, 3, 10)  # where the `now` fixture starts
+
+
+def day(days: int) -> str:
+    return str(TODAY + timedelta(days=days))
+
+
+def read(api) -> dict:
+    response = api.get("/api/today")
+    assert response.status_code == 200
+    return response.json()
+
+
+def names(entries: list[dict]) -> list[str]:
+    return [entry["name"] for entry in entries]
+
+
+def add_dog(api, name: str) -> dict:
+    response = api.post("/api/dogs", json={"name": name, "sex": "female", "breed": "Mixed"})
+    assert response.status_code == 201
+    return response.json()
+
+
+def test_today_empty(api):
+    assert read(api) == {
+        "today": "2027-03-10",
+        "headline": "Nothing to track yet",
+        "dogs": [],
+        "overdue": [],
+        "needs_date": [],
+        "upcoming": [],
+        "next_later": None,
+    }
+
+
+def test_today_lists(api, dog):
+    add_item(api, dog, name="Late", initial_next_due=day(-2))
+    add_item(api, dog, name="Unknown")
+    add_item(api, dog, name="Soon", initial_next_due=day(4))
+    add_item(api, dog, name="Much later", initial_next_due=day(200))
+    given = add_item(api, dog, name="Later")
+    body = {"care_item_id": given["id"], "given_on": day(0), "next_due_as_printed": day(100)}
+    assert api.post("/api/care-events", json=body).status_code == 201
+    add_item(api, dog, name="Stopped", initial_next_due=day(-9), active=False)
+
+    answer = read(api)
+    assert answer["headline"] == "One shot is overdue"
+    assert names(answer["overdue"]) == ["Late"]
+    assert names(answer["needs_date"]) == ["Unknown"]
+    assert names(answer["upcoming"]) == ["Soon"]
+    assert answer["next_later"]["name"] == "Later"
+    assert "Stopped" not in str(answer)
+    # "Later" has been given and is current; "Soon" and "Much later" never have.
+    assert answer["dogs"] == [
+        {"id": dog["id"], "name": "Rex", "breed": "Mixed", "shots_ok": 1, "shots_total": 5}
+    ]
+    [late] = answer["overdue"]
+    assert late == {
+        "kind": "shot",
+        "name": "Late",
+        "due": day(-2),
+        "days": -2,
+        "items": [
+            {"id": late["items"][0]["id"], "dog_id": dog["id"], "dog_name": "Rex",
+             "suggested_next_due": None}
+        ],
+    }
+    [unknown] = answer["needs_date"]
+    assert (unknown["due"], unknown["days"]) == (None, None)
+
+
+def test_one_entry_for_two_dogs(api, dog):
+    other = add_dog(api, "Bo")
+    monthly = {"repeat_every": 1, "repeat_unit": "month", "initial_next_due": day(0)}
+    first = add_item(api, dog, "med", name="Chew", **monthly)
+    second = add_item(api, other, "med", name="chew", **monthly)
+
+    answer = read(api)
+    assert answer["headline"] == "Chew is due today"
+    [entry] = answer["upcoming"]
+    assert entry["items"] == [
+        {"id": first["id"], "dog_id": dog["id"], "dog_name": "Rex",
+         "suggested_next_due": "2027-04-10"},
+        {"id": second["id"], "dog_id": other["id"], "dog_name": "Bo",
+         "suggested_next_due": "2027-04-10"},
+    ]
+    assert [(each["name"], each["shots_ok"], each["shots_total"]) for each in answer["dogs"]] == [
+        ("Rex", 0, 0),
+        ("Bo", 0, 0),
+    ]
+
+
+def test_different_repeats_do_not_share(api, dog):
+    """A week and seven days suggest the same date, but are not the same repeat."""
+    due = {"name": "Chew", "initial_next_due": day(3)}
+    add_item(api, dog, "med", repeat_every=1, repeat_unit="week", **due)
+    add_item(api, add_dog(api, "Bo"), "med", repeat_every=7, repeat_unit="day", **due)
+    assert [len(entry["items"]) for entry in read(api)["upcoming"]] == [1, 1]
+
+
+def test_day_30_and_31(api, dog):
+    add_item(api, dog, name="Thirty-one", initial_next_due=day(31))
+    add_item(api, dog, name="Thirty", initial_next_due=day(30))
+    answer = read(api)
+    assert names(answer["upcoming"]) == ["Thirty"]
+    assert answer["next_later"]["name"] == "Thirty-one"
+    assert answer["next_later"]["days"] == 31
+
+
+def test_two_events_on_one_day(api, shot):
+    for next_due in (day(20), day(10)):
+        body = {"care_item_id": shot["id"], "given_on": day(0), "next_due_as_printed": next_due}
+        assert api.post("/api/care-events", json=body).status_code == 201
+    [entry] = read(api)["upcoming"]
+    assert (entry["due"], entry["days"]) == (day(10), 10)
+
+
+def test_midnight(api, dog, now):
+    add_item(api, dog, initial_next_due="2027-03-10")
+    now.value = datetime.fromisoformat("2027-03-10T23:59:59-05:00")
+    before = read(api)
+    assert before["today"] == "2027-03-10"
+    assert before["overdue"] == []
+    assert before["upcoming"][0]["days"] == 0
+
+    now.value += timedelta(seconds=1)
+    after = read(api)
+    assert after["today"] == "2027-03-11"
+    assert after["upcoming"] == []
+    assert after["overdue"][0]["days"] == -1
+
+
+def test_suggestion_only_for_repeating_meds(api, dog):
+    add_item(api, dog, name="A shot", initial_next_due=day(1))
+    add_item(api, dog, "med", name="B once", initial_next_due=day(2))
+    add_item(
+        api, dog, "med", name="C weekly", initial_next_due=day(3),
+        repeat_every=2, repeat_unit="week",
+    )
+    suggested = [entry["items"][0]["suggested_next_due"] for entry in read(api)["upcoming"]]
+    assert suggested == [None, None, day(14)]
+
+
+def test_no_private_details(api, shot):
+    private = {
+        "clinic": "Private Clinic",
+        "notes": "Private note",
+        "tag_number": "TAG-12345",
+    }
+    body = {"care_item_id": shot["id"], "given_on": day(0), "next_due_as_printed": day(10)}
+    assert api.post("/api/care-events", json=body | private).status_code == 201
+    response = api.get("/api/today")
+    assert names(response.json()["upcoming"]) == ["DHPP"]
+    for detail in (*private, *private.values(), "email", "a@example.com"):
+        assert detail not in response.text
