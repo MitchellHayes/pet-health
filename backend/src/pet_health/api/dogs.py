@@ -18,7 +18,7 @@ from pet_health.api.common import (
     delete,
     find,
 )
-from pet_health.db import writing
+from pet_health.db import reading, writing
 from pet_health.models import Dog
 
 router = APIRouter(prefix="/api/dogs")
@@ -47,7 +47,7 @@ class DogOut(Output):
 
 @router.get("")
 def list_dogs(sessions: Sessions) -> list[DogOut]:
-    with sessions() as session:
+    with reading(sessions) as session:
         return [DogOut.model_validate(dog) for dog in session.scalars(select(Dog).order_by(Dog.id))]
 
 
@@ -63,7 +63,7 @@ def add_dog(body: DogIn, sessions: Sessions, today: Today) -> DogOut:
 
 @router.get("/{id}")
 def read_dog(id: PathId, sessions: Sessions) -> DogOut:
-    with sessions() as session:
+    with reading(sessions) as session:
         return DogOut.model_validate(find(session, Dog, id, "dog"))
 
 

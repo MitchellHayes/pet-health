@@ -2,6 +2,8 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
+from pet_health import care
+from pet_health.db import writing
 from pet_health.models import CareEvent, CareItem
 
 GONE = {"detail": "That care item no longer exists"}
@@ -130,6 +132,43 @@ def test_latest_events_are_every_event_of_the_latest_day(app, api, shot):
         "created_by": "a@example.com",
         "created_at": "2027-03-10T17:00:00Z",
     }
+
+
+@pytest.mark.parametrize("path", ["/api/care-items/{id}", "/api/care-items"])
+def test_an_answer_comes_from_one_moment(app, api, dog, monkeypatch, path):
+    """The other person logs a dose after the item is read, but before its events are."""
+    item = add_item(api, dog, initial_next_due="2027-03-20")
+    logged = []
+
+    def latest_events(session, item_id):
+        if not logged:
+            with writing(app.state.sessions) as other:
+                event = CareEvent(
+                    care_item_id=item["id"],
+                    given_on=date(2027, 3, 10),
+                    next_due_as_printed=date(2028, 3, 10),
+                    created_by="b@example.com",
+                    created_at=datetime(2027, 3, 10, 17, tzinfo=timezone.utc),
+                )
+                other.add(event)
+                other.flush()
+                care.recalculate(other, other.get_one(CareItem, item["id"]))
+                logged.append(event.id)
+        return care.latest_events(session, item_id)
+
+    def read() -> dict:
+        answer = api.get(path.format(id=item["id"])).json()
+        if isinstance(answer, list):
+            [answer] = answer
+        return answer
+
+    monkeypatch.setattr("pet_health.api.care_items.latest_events", latest_events)
+
+    assert read() == item
+    # The dose was saved while the first answer was being read, and the next one has it.
+    after = read()
+    assert [event["id"] for event in after["latest_events"]] == logged
+    assert after["next_due"] == "2028-03-10"
 
 
 def test_status_follows_the_clock(api, dog, now):

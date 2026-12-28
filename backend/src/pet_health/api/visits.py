@@ -21,7 +21,7 @@ from pet_health.api.common import (
     find,
     find_dog,
 )
-from pet_health.db import writing
+from pet_health.db import reading, writing
 from pet_health.models import Visit
 
 router = APIRouter(prefix="/api/visits")
@@ -62,7 +62,7 @@ def list_visits(
     query = select(Visit).order_by(Visit.visited_on.desc(), Visit.id.desc())
     if dog_id is not None:
         query = query.where(Visit.dog_id == dog_id)
-    with sessions() as session:
+    with reading(sessions) as session:
         return [VisitOut.model_validate(visit) for visit in session.scalars(query)]
 
 
@@ -79,7 +79,7 @@ def add_visit(body: VisitIn, sessions: Sessions, today: Today) -> VisitOut:
 
 @router.get("/{id}")
 def read_visit(id: PathId, sessions: Sessions) -> VisitOut:
-    with sessions() as session:
+    with reading(sessions) as session:
         return VisitOut.model_validate(find(session, Visit, id, "visit"))
 
 

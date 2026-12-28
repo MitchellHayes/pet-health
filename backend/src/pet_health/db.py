@@ -47,6 +47,19 @@ def writing(sessions: sessionmaker[Session]) -> Iterator[Session]:
         yield session
 
 
+@contextmanager
+def reading(sessions: sessionmaker[Session]) -> Iterator[Session]:
+    """A transaction for answering a question. Nothing done in it is saved.
+
+    Every query in it sees the same moment, however much is saved meanwhile, so an item
+    can't be paired with events logged after it was read. It holds up no writers.
+    """
+    with sessions() as session:
+        # sqlite3 begins nothing for a SELECT, so each would see its own moment.
+        session.connection().exec_driver_sql("BEGIN")
+        yield session
+
+
 def _alembic_config() -> Config:
     config = Config()
     # "package:folder" finds the migrations wherever the package is installed.

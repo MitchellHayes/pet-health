@@ -20,7 +20,7 @@ from pet_health.api.common import (
     find,
     find_dog,
 )
-from pet_health.db import writing
+from pet_health.db import reading, writing
 from pet_health.models import Weight
 
 router = APIRouter(prefix="/api/weights")
@@ -58,7 +58,7 @@ def list_weights(
     query = select(Weight).order_by(Weight.weighed_on.desc(), Weight.id.desc())
     if dog_id is not None:
         query = query.where(Weight.dog_id == dog_id)
-    with sessions() as session:
+    with reading(sessions) as session:
         return [WeightOut.model_validate(weight) for weight in session.scalars(query)]
 
 
@@ -75,7 +75,7 @@ def add_weight(body: WeightIn, sessions: Sessions, today: Today) -> WeightOut:
 
 @router.get("/{id}")
 def read_weight(id: PathId, sessions: Sessions) -> WeightOut:
-    with sessions() as session:
+    with reading(sessions) as session:
         return WeightOut.model_validate(find(session, Weight, id, "weight"))
 
 

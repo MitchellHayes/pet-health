@@ -25,7 +25,7 @@ from pet_health.api.common import (
     invalid,
 )
 from pet_health.care import latest_events, recalculate
-from pet_health.db import writing
+from pet_health.db import reading, writing
 from pet_health.models import CareItem
 from pet_health.rules import Status, status_of, suggest_next_due
 
@@ -123,7 +123,7 @@ def list_items(
     query = select(CareItem).order_by(CareItem.id)
     if dog_id is not None:
         query = query.where(CareItem.dog_id == dog_id)
-    with sessions() as session:
+    with reading(sessions) as session:
         return [_out(session, item, today) for item in session.scalars(query)]
 
 
@@ -142,7 +142,7 @@ def add_item(body: ItemIn, sessions: Sessions, today: Today) -> ItemOut:
 
 @router.get("/{id}")
 def read_item(id: PathId, sessions: Sessions, today: Today) -> ItemOut:
-    with sessions() as session:
+    with reading(sessions) as session:
         return _out(session, find(session, CareItem, id, "care item"), today)
 
 
@@ -170,7 +170,7 @@ def remove_item(id: PathId, sessions: Sessions) -> None:
 def suggest(id: PathId, given_on: Day, sessions: Sessions, today: Today) -> SuggestionOut:
     """A date to offer when logging a dose. Only a repeating med gets one."""
     check_past("given_on", given_on, today)
-    with sessions() as session:
+    with reading(sessions) as session:
         item = find(session, CareItem, id, "care item")
         # A shot's next date is whatever the vet printed, so it is never calculated.
         if item.kind != "med" or item.repeat_every is None:

@@ -24,7 +24,7 @@ from pet_health.api.common import (
     invalid,
 )
 from pet_health.care import recalculate
-from pet_health.db import writing
+from pet_health.db import reading, writing
 from pet_health.models import CareEvent, CareItem
 
 router = APIRouter(prefix="/api/care-events")
@@ -77,7 +77,7 @@ def list_events(
         query = query.join(CareItem).where(CareItem.dog_id == dog_id)
     if care_item_id is not None:
         query = query.where(CareEvent.care_item_id == care_item_id)
-    with sessions() as session:
+    with reading(sessions) as session:
         return [EventOut.model_validate(event) for event in session.scalars(query)]
 
 
@@ -99,7 +99,7 @@ def add_event(body: EventIn, request: Request, sessions: Sessions, today: Today)
 
 @router.get("/{id}")
 def read_event(id: PathId, sessions: Sessions) -> EventOut:
-    with sessions() as session:
+    with reading(sessions) as session:
         return EventOut.model_validate(find(session, CareEvent, id, "record"))
 
 

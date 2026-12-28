@@ -8,7 +8,7 @@ import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
-from sqlalchemy import delete, insert, inspect, select, update
+from sqlalchemy import delete, func, insert, inspect, select, update
 from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -21,6 +21,7 @@ from pet_health.db import (
     make_engine,
     migrate,
     prepare_data_dir,
+    reading,
     writing,
 )
 from pet_health.models import (
@@ -106,6 +107,32 @@ def test_writing_saves_nothing_after_an_error(engine):
             raise RuntimeError("broke")
 
     with sessions() as session:
+        assert session.scalars(select(Dog)).all() == []
+
+
+def test_reading_sees_one_moment(engine):
+    sessions = sessionmaker(engine)
+    count = select(func.count(Dog.id))
+
+    with reading(sessions) as session:
+        assert session.scalar(count) == 0
+        # Someone else can still save meanwhile: a reader doesn't hold up a writer.
+        with writing(sessions) as other:
+            other.add(Dog(**ROWS[Dog]))
+        assert session.scalar(count) == 0
+
+    with reading(sessions) as session:
+        assert session.scalar(count) == 1
+
+
+def test_reading_saves_nothing(engine):
+    sessions = sessionmaker(engine)
+
+    with reading(sessions) as session:
+        session.add(Dog(**ROWS[Dog]))
+        session.flush()
+
+    with reading(sessions) as session:
         assert session.scalars(select(Dog)).all() == []
 
 
