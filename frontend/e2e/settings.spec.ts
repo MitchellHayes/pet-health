@@ -862,3 +862,89 @@ test('renaming to a name that is there already is allowed', async ({ page, reque
   await button(page, 'Save').click()
   await expect(page.getByRole('status')).toHaveText('Saved Rabies')
 })
+
+/** What a PUT of the item replaces. */
+function itemBody({ name, initial_next_due, repeat_every, repeat_unit, is_rabies, active }: CareItem) {
+  return { name, initial_next_due, repeat_every, repeat_unit, is_rabies, active }
+}
+
+test('saving a dog keeps what the other person changed', async ({ page, request }) => {
+  const dog = await addDog(request)
+  const day = await today(request)
+  await page.goto(`/settings/dogs/${dog.id}`)
+  await field(page, 'Name').fill('Taku')
+  await replace(request, `/dogs/${dog.id}`, {
+    name: 'Takumi',
+    sex: 'female',
+    breed: 'Shiba Inu',
+    birth_date: shift(day, -500),
+    birth_date_is_estimate: true,
+  })
+  await button(page, 'Save').click()
+  await expect(page).toHaveURL('/settings')
+  expect(await list(request, '/dogs')).toMatchObject([
+    {
+      name: 'Taku',
+      sex: 'female',
+      breed: 'Shiba Inu',
+      birth_date: shift(day, -500),
+      birth_date_is_estimate: true,
+    },
+  ])
+})
+
+test('saving an item keeps what the other person changed', async ({ page, request }) => {
+  const { item, day } = await seedMed(request)
+  await page.goto(`/settings/items/${item.id}`)
+  await field(page, 'Name').fill('Heartworm chew')
+  const theirs = {
+    ...itemBody(item),
+    initial_next_due: shift(day, 3),
+    repeat_every: 1,
+    repeat_unit: 'week',
+    active: false,
+  }
+  await replace(request, `/care-items/${item.id}`, theirs)
+  await button(page, 'Save').click()
+  await expect(page).toHaveURL('/settings')
+  expect(await list(request, '/care-items')).toMatchObject([{ ...theirs, name: 'Heartworm chew' }])
+})
+
+test('a dog or item that cannot be read first is not saved', async ({ page, request }) => {
+  const { dog, item } = await seedMed(request)
+  for (const [path, api] of [['dogs', `dogs/${dog.id}`], ['items', `care-items/${item.id}`]]) {
+    await page.goto(`/settings/${path}/${api.split('/')[1]}`)
+    await field(page, 'Name').fill('Other')
+    const sent: string[] = []
+    await page.route(`**/api/${api}`, async (route) => {
+      sent.push(route.request().method())
+      await (route.request().method() === 'GET' ? route.abort() : route.continue())
+    })
+    await button(page, 'Save').click()
+    await expect(page.getByRole('alert')).toHaveText(
+      "Couldn't check for newer changes, so this try saved nothing. Try again.",
+    )
+    await expect(field(page, 'Name')).toHaveValue('Other')
+    expect(sent).toEqual(['GET'])
+  }
+})
+
+test('stopping and tracking again keep what the other person changed', async ({ page, request }) => {
+  const { item, day } = await seedMed(request)
+  await addEvent(request, { care_item_id: item.id, given_on: day })
+  await page.goto(`/settings/items/${item.id}`)
+  await expect(button(page, 'Stop tracking')).toBeVisible()
+  await replace(request, `/care-items/${item.id}`, { ...itemBody(item), repeat_every: 1 })
+  await button(page, 'Stop tracking').click()
+  await expect(button(page, 'Track again')).toBeVisible()
+  expect(await list(request, '/care-items')).toMatchObject([{ repeat_every: 1, active: false }])
+
+  await replace(request, `/care-items/${item.id}`, {
+    ...itemBody(item),
+    repeat_every: 2,
+    active: false,
+  })
+  await button(page, 'Track again').click()
+  await expect(page.getByRole('status')).toHaveText('Tracking Heartworm again')
+  expect(await list(request, '/care-items')).toMatchObject([{ repeat_every: 2, active: true }])
+})

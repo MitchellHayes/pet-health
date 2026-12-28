@@ -8,7 +8,6 @@ import {
   useState,
 } from 'react'
 
-import { send } from '../api'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Field } from '../components/Field'
 import { lastClinic } from '../storage'
@@ -56,19 +55,20 @@ export function EventForm({
   const kind = item?.kind ?? pickedKind
   const form = useRecordForm<CareEvent, Values>({
     draftKey: event ? `event:${event.id}` : `new:${kind}`,
-    initial: {
+    record: event,
+    valuesOf: (from) => ({
       // Null until it is edited, so that a suggestion can still fill it.
-      next_due: event ? (event.next_due_as_printed ?? '') : null,
-      product: event?.product ?? '',
-      lot_number: event?.lot_number ?? '',
-      tag_number: event?.tag_number ?? '',
-      duration_label: event?.duration_label ?? '',
-      clinic: event ? (event.clinic ?? '') : (lastClinic.get() ?? ''),
-      notes: event?.notes ?? '',
+      next_due: from ? (from.next_due_as_printed ?? '') : null,
+      product: from?.product ?? '',
+      lot_number: from?.lot_number ?? '',
+      tag_number: from?.tag_number ?? '',
+      duration_label: from?.duration_label ?? '',
+      clinic: from ? (from.clinic ?? '') : (lastClinic.get() ?? ''),
+      notes: from?.notes ?? '',
       for_dog: null,
       due_for: null,
-    },
-    savedDay: event?.given_on,
+    }),
+    path: '/care-events',
     today,
     what: { name: item?.name ?? '', dogName },
     list: item && `/care-events?care_item_id=${item.id}`,
@@ -160,23 +160,20 @@ export function EventForm({
   }
 
   function post() {
-    // What this kind of form doesn't show stays as it was saved, because a PUT replaces it all.
-    const text = (name: TextField, shown: boolean) => (shown ? values[name] : (event?.[name] ?? null))
-    const body = {
-      given_on: day,
-      next_due_as_printed: due || null,
-      product: values.product,
-      lot_number: text('lot_number', kind === 'shot'),
-      tag_number: text('tag_number', hasTag),
-      duration_label: text('duration_label', kind === 'shot'),
-      clinic: text('clinic', kind === 'shot'),
-      notes: values.notes,
-    }
-    form.save(async () => {
-      if (event) return send<CareEvent>('PUT', `/care-events/${event.id}`, body)
-      const added = await send<CareEvent>('POST', '/care-events', { ...body, care_item_id: item!.id })
-      if (added.clinic) lastClinic.set(added.clinic)
-      return added
+    form.save((values, day, now) => {
+      // What this kind of form doesn't show stays as it is saved, because a PUT replaces it all.
+      const text = (name: TextField, shown: boolean) => (shown ? values[name] : (now?.[name] ?? null))
+      return {
+        given_on: day,
+        next_due_as_printed: (values.next_due ?? suggested) || null,
+        product: values.product,
+        lot_number: text('lot_number', kind === 'shot'),
+        tag_number: text('tag_number', hasTag),
+        duration_label: text('duration_label', kind === 'shot'),
+        clinic: text('clinic', kind === 'shot'),
+        notes: values.notes,
+        ...(now ? {} : { care_item_id: item!.id }),
+      }
     }, onSaved)
   }
 

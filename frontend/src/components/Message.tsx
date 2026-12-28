@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { useLocation } from 'react-router'
+import { useLocation, useNavigationType } from 'react-router'
 
 import { focusHeading } from './Heading'
 
@@ -38,6 +38,7 @@ export function MessageProvider({ children }: { children: ReactNode }) {
   // The screen the message is for.
   const screen = useRef('')
   const { pathname } = useLocation()
+  const isReplaced = useNavigationType() === 'REPLACE'
 
   const message = useMemo<Message>(
     () => ({
@@ -57,7 +58,10 @@ export function MessageProvider({ children }: { children: ReactNode }) {
   )
 
   useEffect(() => {
-    if (pathname !== screen.current) setShown(null)
+    if (pathname === screen.current) return
+    // `/dogs` only leads on to a dog, so a message that came up there is still news.
+    if (screen.current === '/dogs' && isReplaced) screen.current = pathname
+    else setShown(null)
   }, [pathname])
 
   return (

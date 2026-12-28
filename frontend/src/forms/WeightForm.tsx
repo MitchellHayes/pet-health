@@ -1,6 +1,5 @@
 import type { FormEvent } from 'react'
 
-import { send } from '../api'
 import { Field } from '../components/Field'
 import type { Weight } from '../types'
 import { AlreadyLogged, missingDay, useRecordForm } from './useRecordForm'
@@ -26,8 +25,9 @@ export function WeightForm({
 }) {
   const form = useRecordForm<Weight, { weight_lb: string }>({
     draftKey: weight ? `weight:${weight.id}` : 'new:weight',
-    initial: { weight_lb: String(weight?.weight_lb ?? '') },
-    savedDay: weight?.weighed_on,
+    record: weight,
+    valuesOf: (from) => ({ weight_lb: String(from?.weight_lb ?? '') }),
+    path: '/weights',
     today,
     what: { name: 'Weight', dogName },
     list: `/weights?dog_id=${dogId}`,
@@ -40,12 +40,12 @@ export function WeightForm({
   function save(event: FormEvent) {
     event.preventDefault()
     if (!submit.validate(missingDay('weighed_on', day))) return
-    const body = { weighed_on: day, weight_lb: numberOrText(values.weight_lb) }
     form.save(
-      () =>
-        weight
-          ? send<Weight>('PUT', `/weights/${weight.id}`, body)
-          : send<Weight>('POST', '/weights', { ...body, dog_id: dogId }),
+      (values, day, now) => ({
+        weighed_on: day,
+        weight_lb: numberOrText(values.weight_lb),
+        ...(now ? {} : { dog_id: dogId }),
+      }),
       onSaved,
     )
   }

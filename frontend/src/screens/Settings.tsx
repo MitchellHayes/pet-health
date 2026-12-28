@@ -1,13 +1,14 @@
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 
-import { ApiError, apiFetch, send } from '../api'
+import { ApiError, send } from '../api'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { DogFace } from '../components/DogFace'
 import { Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
 import { useMessage } from '../components/Message'
 import { DogForm, NEW_DOG } from '../forms/DogForm'
+import { saveOver } from '../forms/edits'
 import { itemBody, ItemForm, type ItemFormHandle, newItemKey } from '../forms/ItemForm'
 import { hasDraft } from '../forms/useDraft'
 import { FormProblem, useSubmit } from '../forms/useSubmit'
@@ -186,8 +187,7 @@ function NotTracked({
   function trackAgain({ id, name }: CareItem) {
     void submit.run(
       async () => {
-        const item = await apiFetch<CareItem>(`/care-items/${id}`)
-        await send('PUT', `/care-items/${id}`, { ...itemBody(item), active: true })
+        await track(id, true)
         await reload()
       },
       () => {
@@ -224,6 +224,10 @@ function NotTracked({
     </section>
   )
 }
+
+/** Starts or stops tracking an item, which changes nothing else about it. */
+const track = (id: number, active: boolean) =>
+  saveOver<CareItem>(`/care-items/${id}`, (now) => ({ ...itemBody(now), active }))
 
 const THEMES: [Theme, string][] = [
   ['auto', 'Same as phone'],
@@ -350,7 +354,7 @@ function StopOrDelete({
   function stop() {
     setAsking(null)
     void submit.run(
-      () => send('PUT', `/care-items/${item.id}`, { ...itemBody(item), active: false }),
+      () => track(item.id, false),
       () => onDone(`Stopped tracking ${item.name}`),
     )
   }

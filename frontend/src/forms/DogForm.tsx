@@ -1,17 +1,29 @@
 import type { FormEvent } from 'react'
 
-import { send } from '../api'
 import { Field } from '../components/Field'
 import { useMessage } from '../components/Message'
 import type { Dog } from '../types'
 import { addOnce, isUnresolved } from './addOnce'
-import { useDraft } from './useDraft'
+import { saveOver, useEdits } from './edits'
 import { CancelButton, FormProblem, sayAdded, useSubmit } from './useSubmit'
 
 const FIELDS = ['name', 'sex', 'breed', 'birth_date', 'birth_date_is_estimate']
 
 /** What a new dog's form is drafted under. */
 export const NEW_DOG = 'dog:new'
+
+const valuesOf = (dog?: Dog) => ({
+  name: dog?.name ?? '',
+  sex: dog?.sex ?? '',
+  breed: dog?.breed ?? '',
+  birth_date: dog?.birth_date ?? '',
+  birth_date_is_estimate: dog?.birth_date_is_estimate ?? false,
+})
+
+const toBody = (values: ReturnType<typeof valuesOf>) => ({
+  ...values,
+  birth_date: values.birth_date || null,
+})
 
 /** Adds a dog, or changes the one given. With `onCancel` there is a Cancel button too. */
 export function DogForm({
@@ -26,25 +38,18 @@ export function DogForm({
   onSaved(dog: Dog): void
   onCancel?(): void
 }) {
-  const [values, setValues, draft] = useDraft(dog ? `dog:${dog.id}` : NEW_DOG, {
-    name: dog?.name ?? '',
-    sex: dog?.sex ?? '',
-    breed: dog?.breed ?? '',
-    birth_date: dog?.birth_date ?? '',
-    birth_date_is_estimate: dog?.birth_date_is_estimate ?? false,
-  })
-  const change = (part: Partial<typeof values>) => setValues({ ...values, ...part })
+  const { values, over, change, draft } = useEdits(dog ? `dog:${dog.id}` : NEW_DOG, valuesOf(dog))
   const submit = useSubmit()
   const message = useMessage()
   const { errors } = submit
 
   function save(event: FormEvent) {
     event.preventDefault()
-    const body = { ...values, birth_date: values.birth_date || null }
+    const body = toBody(values)
     void submit.run(
       async () => {
         const saved = await (dog
-          ? send<Dog>('PUT', `/dogs/${dog.id}`, body)
+          ? saveOver<Dog>(`/dogs/${dog.id}`, (now) => toBody(over(valuesOf(now))))
           : addOnce<Dog>('/dogs', body, draft, taken))
         draft.clear()
         return saved

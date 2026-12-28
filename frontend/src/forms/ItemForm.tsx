@@ -4,16 +4,14 @@ import {
   type Ref,
   useImperativeHandle,
   useRef,
-  useState,
 } from 'react'
 import { Link } from 'react-router'
 
-import { send } from '../api'
 import { Field } from '../components/Field'
 import { useMessage } from '../components/Message'
 import type { CareItem, Kind } from '../types'
 import { addOnce, isUnresolved } from './addOnce'
-import { useDraft } from './useDraft'
+import { saveOver, useEdits, useFirst } from './edits'
 import { CancelButton, FormProblem, numberOrText, sayAdded, useSubmit } from './useSubmit'
 
 /** Everything a PUT of an item replaces, as it is saved now. */
@@ -21,6 +19,24 @@ export function itemBody(item: CareItem) {
   const { name, initial_next_due, repeat_every, repeat_unit, is_rabies, active } = item
   return { name, initial_next_due, repeat_every, repeat_unit, is_rabies, active }
 }
+
+const valuesOf = (item?: CareItem, kind?: Kind) => ({
+  kind: item?.kind ?? kind ?? 'shot',
+  name: item?.name ?? '',
+  isRabies: item?.is_rabies ?? false,
+  every: String(item?.repeat_every ?? ''),
+  unit: item?.repeat_unit ?? '',
+  due: item?.initial_next_due ?? '',
+})
+
+/** What saving sends, apart from what the form has no control for. */
+const toBody = ({ kind, name, isRabies, every, unit, due }: ReturnType<typeof valuesOf>) => ({
+  name,
+  initial_next_due: due || null,
+  repeat_every: kind === 'med' ? numberOrText(every) : null,
+  repeat_unit: kind === 'med' ? unit || null : null,
+  is_rabies: kind === 'shot' && isRabies,
+})
 
 /** What a new item's form is drafted under. Without a kind, the form asks for it. */
 export const newItemKey = (dogId: number, kind?: Kind) => `item:new:${dogId}:${kind ?? 'any'}`
@@ -58,24 +74,17 @@ export function ItemForm({
   onCancel?(): void
   ref?: Ref<ItemFormHandle>
 }) {
-  const [initial] = useState({
-    kind: item?.kind ?? fixedKind ?? 'shot',
-    name: item?.name ?? '',
-    isRabies: item?.is_rabies ?? false,
-    every: String(item?.repeat_every ?? ''),
-    unit: item?.repeat_unit ?? '',
-    due: item?.initial_next_due ?? '',
-  })
-  const [typed, setTyped, draft] = useDraft(
+  const first = useFirst(valuesOf(item, fixedKind))
+  const saved = item ? valuesOf(item) : first
+  const { values: typed, over, change, draft } = useEdits(
     item ? `item:${item.id}` : newItemKey(dogId, fixedKind),
-    initial,
+    saved,
   )
   const { kind, name } = typed
-  const change = (part: Partial<typeof typed>) => setTyped({ ...typed, ...part })
   const submit = useSubmit(onSaving)
   const { errors } = submit
 
-  // Once it has been given, the due date comes from that, and this one is kept as it was.
+  // Once it has been given, the due date comes from that, and this one isn't asked for.
   const latest = item?.latest_events[0]
   const asksDue = !short && !latest
   const fields = [
@@ -84,21 +93,12 @@ export function ItemForm({
     ...(asksDue ? ['initial_next_due'] : []),
   ]
 
-  // What saving would send, apart from what the form has no control for.
-  const toValues = (from: typeof typed) => ({
-    name: from.name,
-    initial_next_due: latest ? item!.initial_next_due : from.due || null,
-    repeat_every: from.kind === 'med' ? numberOrText(from.every) : null,
-    repeat_unit: from.kind === 'med' ? from.unit || null : null,
-    is_rabies: from.kind === 'shot' && from.isRabies,
-  })
-  const values = toValues(typed)
-  // As the item was before anything was typed, even if it has been reloaded since.
-  const [start] = useState(() => toValues(initial))
+  const values = toBody(typed)
   const element = useRef<HTMLElement | null>(null)
 
   useImperativeHandle(ref, () => ({
     unsaved() {
+      const start = toBody(saved)
       const changed =
         (Object.keys(start) as (keyof typeof start)[]).some((key) => values[key] !== start[key]) ||
         // A date typed partway has no value yet.
@@ -108,24 +108,26 @@ export function ItemForm({
   }))
 
   // Until the caller replaces the form, another tap must not add the item again.
-  const saved = useRef(false)
+  const done = useRef(false)
   const message = useMessage()
 
   function save(event: FormEvent | KeyboardEvent) {
     event.preventDefault()
-    if (saved.current) return
-    const body = { ...values, active: item?.active ?? true }
+    if (done.current) return
     void submit.run(
       async () => {
         const result = await (item
-          ? send<CareItem>('PUT', `/care-items/${item.id}`, body)
+          ? saveOver<CareItem>(`/care-items/${item.id}`, (now) => ({
+              ...toBody(over(valuesOf(now))),
+              active: now.active,
+            }))
           : addOnce<CareItem>(
               `/care-items?dog_id=${dogId}`,
-              { ...body, dog_id: dogId, kind },
+              { ...values, active: true, dog_id: dogId, kind },
               draft,
               taken,
             ))
-        saved.current = true
+        done.current = true
         draft.clear()
         return result
       },

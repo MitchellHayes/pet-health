@@ -1,11 +1,13 @@
-import { type ReactNode, useRef, useState } from 'react'
+import { type ReactNode, useRef } from 'react'
 
-import { apiFetch, SessionExpiredError } from '../api'
+import { apiFetch, send, SessionExpiredError } from '../api'
 import { useMessage } from '../components/Message'
 import { shortDay } from '../dates'
 import { mayHaveHappened } from '../markGiven'
+import { lastClinic } from '../storage'
 import { useLoad } from '../useLoad'
 import { who } from '../words'
+import { saveOver, useEdits, useFirst } from './edits'
 import { useDraft } from './useDraft'
 import { useSubmit } from './useSubmit'
 
@@ -15,8 +17,9 @@ import { useSubmit } from './useSubmit'
  */
 export function useRecordForm<T extends { id: number }, Values extends object>({
   draftKey,
-  initial,
-  savedDay,
+  record,
+  valuesOf,
+  path,
   today,
   what,
   list,
@@ -24,24 +27,25 @@ export function useRecordForm<T extends { id: number }, Values extends object>({
   onSaving,
 }: {
   draftKey: string
-  initial: Values
-  /** The day of the record being changed. Without one, a new record is being added. */
-  savedDay?: string
+  /** The record being changed. Without one, a new record is being added. */
+  record?: T
+  /** What a record has in the form's fields, or what a new one starts with. */
+  valuesOf(record?: T): Values
+  /** Where records like this one are in the API. */
+  path: string
   today: string
   /** What to call the record in a message. */
   what: { name: string; dogName?: string }
-  /** Where the records like this one are listed. Null if it isn't known yet. */
+  /** Where those for the same item or dog are listed. Null if it isn't known yet. */
   list: string | null
   dayOf(record: T): string
   /** Hears when a save starts and ends. */
   onSaving?(saving: boolean): void
 }) {
-  const isNew = savedDay === undefined
-  // Only what the person changed is kept. The rest of a saved record goes on following it when it
-  // loads again, so that an old value isn't saved over what the other person entered since.
-  const [changes, setChanges, draft] = useDraft<Partial<Values>>(draftKey, {})
-  const [first] = useState(initial)
-  const values = { ...(isNew ? first : initial), ...changes }
+  const isNew = record === undefined
+  const savedDay = record && dayOf(record)
+  const first = useFirst(valuesOf(record))
+  const { values, over, change, draft } = useEdits(draftKey, isNew ? first : valuesOf(record))
   // New records share it, so that switching tab keeps the date. Null until it is chosen.
   const [chosenDay, setDay, dayDraft] = useDraft<string | null>(
     isNew ? 'new:day' : `${draftKey}:day`,
@@ -103,16 +107,20 @@ export function useRecordForm<T extends { id: number }, Values extends object>({
     submit,
     values,
     change(part: Partial<Values>) {
-      setChanges({ ...changes, ...part })
+      change(part)
       // From here on the date shown is part of what was typed, even past midnight.
       if (isNew) setDay(day)
     },
     day,
-    setDay,
+    setDay: (next: string) => setDay(next === savedDay ? null : next),
     /** The records already logged for the day. */
     sameDay,
-    /** Does `work`, then `onSaved`, once. The form is finished then, and has to be replaced. */
-    save(work: () => Promise<T>, onSaved: (record: T) => void) {
+    /**
+     * Saves what `toBody` makes of the values and the day, then calls `onSaved`, once. The form is
+     * finished then, and has to be replaced. For a saved record, everything the person didn't
+     * change comes from `now`, which is how it is saved at that moment.
+     */
+    save(toBody: (values: Values, day: string, now?: T) => object, onSaved: (record: T) => void) {
       if (saved.current) return
       // It stays the date that was meant, however long signing in again takes.
       if (isNew) setDay(day)
@@ -121,15 +129,23 @@ export function useRecordForm<T extends { id: number }, Values extends object>({
           if (isNew) await checkDay()
           const before = draft.tries()
           // Noted first, because signing in again can cut the save off before it is answered.
-          if (isNew) draft.setTries([...before, list!])
-          const record = await work().catch((error: unknown) => {
+          draft.setTries([...before, list!])
+          const work = isNew
+            ? send<T>('POST', path, toBody(values, day))
+            : saveOver<T>(`${path}/${record.id}`, (now) =>
+                toBody(over(valuesOf(now)), chosenDay ?? dayOf(now), now),
+              )
+          const result = await work.catch((error: unknown) => {
             if (!mayHaveHappened(error)) draft.setTries(before)
             throw error
           })
           saved.current = true
+          if (isNew && 'clinic' in result && typeof result.clinic === 'string') {
+            lastClinic.set(result.clinic)
+          }
           draft.clear()
           dayDraft.clear()
-          return record
+          return result
         },
         onSaved,
         { unclear, gone },

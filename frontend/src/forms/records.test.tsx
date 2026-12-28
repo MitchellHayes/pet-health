@@ -52,6 +52,8 @@ const weight: Weight = { id: 5, dog_id: 1, weighed_on: '2027-01-02', weight_lb: 
 
 let requests: { method: string; url: string; body: unknown }[]
 let respond: () => Response
+/** What the server has now, which is read right before it is changed. */
+const savedAs = (url: string) => [event, visit, weight].find(({ id }) => url.endsWith(`/${id}`))
 let unmount: () => Promise<void>
 
 beforeEach(() => {
@@ -64,7 +66,7 @@ beforeEach(() => {
       url,
       body: init?.body ? JSON.parse(init.body as string) : undefined,
     })
-    return respond()
+    return (init?.method ?? 'GET') === 'GET' ? Response.json(savedAs(url)) : respond()
   })
 })
 
@@ -112,6 +114,7 @@ test('changing a dose replaces the whole record, and keeps what the form does no
   await save()
 
   expect(requests).toEqual([
+    { method: 'GET', url: '/api/care-events/9', body: undefined },
     {
       method: 'PUT',
       url: '/api/care-events/9',
@@ -136,7 +139,7 @@ test('a tag number on a shot that is no longer the rabies shot can still be chan
   await show(<EventForm item={shot} event={event} today="2027-02-01" onSaved={() => {}} />)
   await type('Tag number', 'T-2')
   await save()
-  expect(requests[0].body).toMatchObject({ tag_number: 'T-2' })
+  expect(requests[1].body).toMatchObject({ tag_number: 'T-2' })
 })
 
 test('removing the next due date of a repeating med asks first', async () => {
@@ -159,7 +162,7 @@ test('a dose that had no next due date can be changed without being asked', asyn
   await show(<EventForm item={item} event={undated} today="2027-02-01" onSaved={() => {}} />)
   await type('Notes', 'Late')
   await save()
-  expect(requests).toMatchObject([{ method: 'PUT', body: { next_due_as_printed: null, notes: 'Late' } }])
+  expect(requests).toMatchObject([{ method: 'GET' }, { method: 'PUT', body: { next_due_as_printed: null, notes: 'Late' } }])
 })
 
 test('changing a visit replaces the whole record', async () => {
@@ -168,6 +171,7 @@ test('changing a visit replaces the whole record', async () => {
   await type('Reason', 'Limping')
   await save()
   expect(requests).toEqual([
+    { method: 'GET', url: '/api/visits/4', body: undefined },
     {
       method: 'PUT',
       url: '/api/visits/4',
@@ -183,6 +187,7 @@ test('changing a weight replaces the whole record', async () => {
   await type('Weight (lb)', '18.6')
   await save()
   expect(requests).toEqual([
+    { method: 'GET', url: '/api/weights/5', body: undefined },
     { method: 'PUT', url: '/api/weights/5', body: { weighed_on: '2027-01-02', weight_lb: 18.6 } },
   ])
 })

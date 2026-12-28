@@ -1,6 +1,5 @@
 import type { FormEvent } from 'react'
 
-import { send } from '../api'
 import { Field } from '../components/Field'
 import { lastClinic } from '../storage'
 import type { Visit } from '../types'
@@ -27,12 +26,13 @@ export function VisitForm({
 }) {
   const form = useRecordForm<Visit, { clinic: string; reason: string; notes: string }>({
     draftKey: visit ? `visit:${visit.id}` : 'new:visit',
-    initial: {
-      clinic: visit ? (visit.clinic ?? '') : (lastClinic.get() ?? ''),
-      reason: visit?.reason ?? '',
-      notes: visit?.notes ?? '',
-    },
-    savedDay: visit?.visited_on,
+    record: visit,
+    valuesOf: (from) => ({
+      clinic: from ? (from.clinic ?? '') : (lastClinic.get() ?? ''),
+      reason: from?.reason ?? '',
+      notes: from?.notes ?? '',
+    }),
+    path: '/visits',
     today,
     what: { name: 'Visit', dogName },
     list: `/visits?dog_id=${dogId}`,
@@ -45,13 +45,10 @@ export function VisitForm({
   function save(event: FormEvent) {
     event.preventDefault()
     if (!submit.validate(missingDay('visited_on', day))) return
-    const body = { visited_on: day, ...values }
-    form.save(async () => {
-      if (visit) return send<Visit>('PUT', `/visits/${visit.id}`, body)
-      const added = await send<Visit>('POST', '/visits', { ...body, dog_id: dogId })
-      if (added.clinic) lastClinic.set(added.clinic)
-      return added
-    }, onSaved)
+    form.save(
+      (values, day, now) => ({ visited_on: day, ...values, ...(now ? {} : { dog_id: dogId }) }),
+      onSaved,
+    )
   }
 
   return (

@@ -558,3 +558,207 @@ test('profiles and edit screens are accessible', async ({ page, request }) => {
   await expect(heading(page)).toHaveText('That record no longer exists')
   await expectAccessible(page)
 })
+
+const NOTHING_SENT = "Couldn't check for newer changes, so this try saved nothing. Try again."
+
+for (const how of ['the reload on coming back failed', 'Save comes before the reload', 'the app was never left']) {
+  test(`saving keeps what the other person changed when ${how}`, async ({ page, request }) => {
+    const { late } = await seedTwice(request)
+    const path = `**/api/care-events/${late.id}`
+    await page.goto(`/events/${late.id}`)
+    await field(page, 'Clinic').fill('Oak Street')
+    await replace(request, `/care-events/${late.id}`, { ...eventBody(late), tag_number: 'T-9' })
+
+    let release = () => {}
+    if (how.startsWith('the reload')) {
+      await page.route(path, (route) => route.abort())
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+      await expect(page.getByRole('alert')).toBeVisible()
+      await page.unroute(path)
+    } else if (how.startsWith('Save')) {
+      const held = new Promise<void>((resolve) => (release = resolve))
+      let first = true
+      await page.route(path, async (route) => {
+        const isReload = first
+        first = false
+        if (isReload) await held
+        // The page may have gone on without it.
+        await route.continue().catch(() => {})
+      })
+      const asked = page.waitForRequest(path)
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+      await asked
+    }
+    await button(page, 'Save').click()
+
+    await expect(message(page)).toHaveText('Rabies saved for Takumi')
+    release()
+    expect((await events(request)).find(({ id }) => id === late.id)).toMatchObject({
+      tag_number: 'T-9',
+      clinic: 'Oak Street',
+    })
+  })
+}
+
+test('what the form does not show is not put back either', async ({ page, request }) => {
+  const day = await today(request)
+  const dog = await addDog(request)
+  const med = await addItem(request, { dog_id: dog.id, name: 'Chew', kind: 'med' })
+  const event = await addEvent(request, { care_item_id: med.id, given_on: day, clinic: 'Elm Street', notes: 'x' })
+  await page.goto(`/events/${event.id}`)
+  await field(page, 'Notes').fill('With food')
+  await replace(request, `/care-events/${event.id}`, { ...eventBody(event), clinic: 'Pine Street' })
+  await button(page, 'Save').click()
+  await expect(message(page)).toHaveText('Chew saved for Takumi')
+  expect(await events(request)).toMatchObject([{ clinic: 'Pine Street', notes: 'With food' }])
+})
+
+test('typing something and taking it back leaves the field to the other person', async ({ page, request }) => {
+  const { day, late } = await seedTwice(request)
+  await page.goto(`/events/${late.id}`)
+  await field(page, 'Clinic').fill('Oak Street')
+  await field(page, 'Clinic').fill('Elm Street')
+  await field(page, 'Date given').fill(shift(day, -1))
+  await field(page, 'Date given').fill(day)
+  await field(page, 'Tag number').fill('T-9')
+  await replace(request, `/care-events/${late.id}`, {
+    ...eventBody(late),
+    given_on: shift(day, -2),
+    clinic: 'Pine Street',
+  })
+  await button(page, 'Save').click()
+  await expect(message(page)).toHaveText('Rabies saved for Takumi')
+  expect((await events(request)).find(({ id }) => id === late.id)).toMatchObject({
+    given_on: shift(day, -2),
+    clinic: 'Pine Street',
+    tag_number: 'T-9',
+  })
+})
+
+test('saving a visit or weight keeps what the other person changed', async ({ page, request }) => {
+  const day = await today(request)
+  const dog = await addDog(request)
+  const visit = await add<Visit>(request, '/visits', { dog_id: dog.id, visited_on: day, reason: 'Checkup' })
+  await page.goto(`/visits/${visit.id}`)
+  await field(page, 'Clinic').fill('Elm Street')
+  await replace(request, `/visits/${visit.id}`, {
+    visited_on: shift(day, -1),
+    clinic: null,
+    reason: 'Limping',
+    notes: 'Rest',
+  })
+  await button(page, 'Save').click()
+  await expect(message(page)).toHaveText('Visit saved for Takumi')
+  expect(await list(request, '/visits')).toMatchObject([
+    { visited_on: shift(day, -1), clinic: 'Elm Street', reason: 'Limping', notes: 'Rest' },
+  ])
+
+  const weight = await add<Weight>(request, '/weights', { dog_id: dog.id, weighed_on: day, weight_lb: 18 })
+  await page.goto(`/weights/${weight.id}`)
+  await field(page, 'Weight (lb)').fill('18.6')
+  await replace(request, `/weights/${weight.id}`, { weighed_on: shift(day, -1), weight_lb: 18 })
+  await button(page, 'Save').click()
+  await expect(message(page)).toHaveText('Weight saved for Takumi')
+  expect(await list(request, '/weights')).toMatchObject([
+    { weighed_on: shift(day, -1), weight_lb: 18.6 },
+  ])
+})
+
+test('nothing is saved when the record cannot be read first', async ({ page, request }) => {
+  const { late } = await seedTwice(request)
+  await page.goto(`/events/${late.id}`)
+  await field(page, 'Clinic').fill('Oak Street')
+  const sent: string[] = []
+  const path = `**/api/care-events/${late.id}`
+  await page.route(path, async (route) => {
+    sent.push(route.request().method())
+    if (route.request().method() === 'GET') return route.abort()
+    await route.continue()
+  })
+  await button(page, 'Save').click()
+  await expect(problem(page)).toHaveText(NOTHING_SENT)
+  await expect(field(page, 'Clinic')).toHaveValue('Oak Street')
+  expect(sent).toEqual(['GET'])
+
+  await page.unroute(path)
+  await remove(request, `/care-events/${late.id}`)
+  await button(page, 'Save').click()
+  await expect(problem(page)).toHaveText('That record no longer exists')
+  await expect(field(page, 'Clinic')).toHaveValue('Oak Street')
+})
+
+test('a refusal because of the other person\'s change shows that change', async ({ page, request }) => {
+  const { day, late } = await seedTwice(request)
+  await replace(request, `/care-events/${late.id}`, { ...eventBody(late), given_on: shift(day, -20) })
+  await page.goto(`/events/${late.id}`)
+  await field(page, 'Next due').fill(shift(day, -5))
+  await replace(request, `/care-events/${late.id}`, { ...eventBody(late), given_on: day })
+  await button(page, 'Save').click()
+  await expect(page.getByText('Must be after the date it was given')).toBeVisible()
+  await expect(field(page, 'Date given')).toHaveValue(day)
+  await expect(field(page, 'Next due')).toHaveValue(shift(day, -5))
+})
+
+test('after a lost answer, a failed read and leaving never say it was not saved', async ({ page, request }) => {
+  const { late } = await seedTwice(request)
+  await page.goto(`/events/${late.id}`)
+  await field(page, 'Clinic').fill('Oak Street')
+  const path = `**/api/care-events/${late.id}`
+  await page.route(path, async (route) => {
+    if (route.request().method() === 'PUT') await route.fetch()
+    await (route.request().method() === 'PUT' ? route.abort() : route.continue())
+  })
+  await button(page, 'Save').click()
+  await expect(problem(page)).toHaveText("Couldn't confirm it saved. Save again to make sure.")
+
+  await page.unroute(path)
+  let release!: () => void
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route(path, async (route) => {
+    await held
+    await route.abort()
+  })
+  const asked = page.waitForRequest(path)
+  await button(page, 'Save').click()
+  await asked
+  await page.getByRole('link', { name: 'Back to Takumi' }).click()
+  await expect(rows(page, 'History')).toHaveCount(2)
+  release()
+  await expect(message(page)).toHaveText("Couldn't confirm Rabies for Takumi was saved")
+})
+
+for (const where of ['Add', 'Edit']) {
+  test(`${where}: a save that fails while Dogs is opening is still told`, async ({ page, request }) => {
+    const { dog, late } = await seedTwice(request)
+    await page.goto(where === 'Add' ? `/add?type=weight&dog=${dog.id}` : `/events/${late.id}`)
+    await field(page, where === 'Add' ? 'Weight (lb)' : 'Clinic').fill('20')
+    let fail!: () => void
+    const failed = new Promise<void>((resolve) => (fail = resolve))
+    await page.route(/\/api\/(weights|care-events\/\d+)$/, async (route) => {
+      if (route.request().method() === 'GET') return route.continue()
+      await failed
+      await route.fulfill({ status: 409, json: { detail: 'No' } })
+    })
+    let list!: () => void
+    const listed = new Promise<void>((resolve) => (list = resolve))
+    const sent = page.waitForRequest((each) => ['POST', 'PUT'].includes(each.method()))
+    await button(page, where === 'Add' ? 'Save weight' : 'Save').click()
+    await sent
+    await page.route('**/api/dogs', async (route) => {
+      await listed
+      await route.continue()
+    })
+    await page.getByRole('link', { name: 'Dogs', exact: true }).click()
+    await expect(page).toHaveURL('/dogs')
+    const text = `${where === 'Add' ? 'Weight' : 'Rabies'} for Takumi wasn't saved`
+    fail()
+    await expect(message(page)).toHaveText(text)
+    list()
+    await expect(page).toHaveURL(`/dogs/${dog.id}`)
+    await expect(section(page, 'History')).toBeVisible()
+    await expect(message(page)).toHaveText(text)
+
+    await page.getByRole('link', { name: 'Today', exact: true }).click()
+    await expect(message(page)).toHaveText('')
+  })
+}
