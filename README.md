@@ -84,5 +84,13 @@ npx playwright install chromium
 sudo env "PATH=$PATH" npx playwright install-deps chromium
 ```
 
-`npm run e2e:only` skips the build. To run test files side by side, give each its
-own port: `E2E_PORT=8021 npm run e2e:only -- shell`.
+`npm run e2e:only` skips the build. The tests run two at a time, each against its own
+server on port 8020 or 8021, so only one run can be going at once.
+
+Nothing is recorded by default, to keep the run fast. To get a trace of each test that
+fails, then open one:
+
+```bash
+npm run e2e:only -- --trace retain-on-failure
+npx playwright show-trace test-results/<folder of the test>/trace.zip
+```

@@ -1,31 +1,36 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const DEFAULT_PORT = 8020
-const port = Number(process.env.E2E_PORT ?? DEFAULT_PORT)
+// Each worker has a server to itself, so tests running at once never share records.
+const WORKERS = 2
+const FIRST_PORT = 8020
 
-/** The address the browser uses, which is also the only origin the server takes changes from. */
-export const origin = `http://localhost:${port}`
+/** Which of the servers this process uses. Playwright sets it in workers, from 0. */
+const worker = Number(process.env.TEST_PARALLEL_INDEX ?? 0)
+if (worker >= WORKERS) throw new Error(`There are servers for only ${WORKERS} workers.`)
+
+const address = (index: number) => `http://localhost:${FIRST_PORT + index}`
+
+/** The address the browser uses, which is also the only origin its server takes changes from. */
+export const origin = address(worker)
 
 export default defineConfig({
   testDir: 'e2e',
-  // A run empties its folder first, so runs side by side can't share one.
-  outputDir: port === DEFAULT_PORT ? 'test-results' : `test-results-${port}`,
-  // The tests of a run share one server and its database.
-  workers: 1,
+  workers: WORKERS,
+  // A file's tests may be split between the workers: each test sets up the records it needs.
+  fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   reporter: 'list',
+  // No traces unless asked for: recording them slows every test. See the README.
   use: {
     ...devices['Desktop Chrome'],
     baseURL: origin,
     viewport: { width: 390, height: 844 },
-    trace: 'retain-on-failure',
   },
-  webServer: {
-    command: 'node e2e/server.mjs',
-    env: { E2E_PORT: String(port) },
-    url: `${origin}/healthz`,
+  webServer: Array.from({ length: WORKERS }, (_, index) => ({
+    command: `node e2e/server.mjs ${FIRST_PORT + index}`,
+    url: `${address(index)}/healthz`,
     reuseExistingServer: false,
     // Playwright kills the server outright by default, which would leave its folder behind.
-    gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
-  },
+    gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 10_000 },
+  })),
 })

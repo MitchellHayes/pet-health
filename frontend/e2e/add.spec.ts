@@ -341,6 +341,7 @@ test('focus goes to the error that was just found, past one left in the new vacc
   await field(page, 'Date given').fill('')
   await field(page, 'Vaccine').selectOption(ADD_NEW)
   await button(page, 'Add vaccine').click()
+  await expect(field(page, 'Name')).toBeFocused()
   await field(page, 'Date given').fill(await today(request))
   // Typed partway, so that the date is what the outer form complains about too.
   await field(page, 'Next due').pressSequentially('12')
@@ -495,6 +496,8 @@ test('signing in twice in a row still keeps the form', async ({ page, request })
   // Still signed out, so the form never appears.
   await expect(page).toHaveURL(/\/add\?/)
   await expect(field(page, 'Clinic')).toHaveCount(0)
+  // Both of those can pass while the page is still loading. This says it has been refused again.
+  await expect(button(page, 'Sign in again')).toBeVisible()
 
   await page.unroute(/\/api\/(?!sign-in)/)
   await button(page, 'Sign in again').click()

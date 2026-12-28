@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const command = fileURLToPath(new URL('../../backend/.venv/bin/pet-health', import.meta.url))
-const port = process.env.E2E_PORT ?? '8020'
+const port = process.argv[2]
+if (!port) throw new Error('Usage: node e2e/server.mjs <port>')
 const folder = mkdtempSync(join(tmpdir(), 'pet-health-e2e-'))
 process.on('exit', () => rmSync(folder, { recursive: true, force: true }))
 
