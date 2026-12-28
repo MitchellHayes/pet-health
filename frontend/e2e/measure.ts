@@ -80,7 +80,8 @@ function measure(): string[] {
   }
 
   // The column: no wider than it may be, and in the middle.
-  for (const element of root.querySelectorAll('#root *, dialog, dialog *')) {
+  const isDialog = root !== document.body
+  for (const element of [...(isDialog ? [root] : []), ...root.querySelectorAll('#root *, dialog *')]) {
     // What is inside a drawing is the drawing's own business.
     if (!isShown(element) || element.parentElement?.closest('svg')) continue
     const box = element.getBoundingClientRect()
@@ -89,8 +90,10 @@ function measure(): string[] {
       problems.push(`outside the column: ${name(element)} from ${box.left} to ${box.right}`)
     }
   }
-  const main = document.querySelector('main')!.getBoundingClientRect()
-  if (Math.abs(main.left + main.right - wide) > 1) problems.push('not centered')
+  for (const element of [document.querySelector('main')!, ...(isDialog ? [root] : [])]) {
+    const { left, right } = element.getBoundingClientRect()
+    if (Math.abs(left + right - wide) > 1) problems.push(`not centered: ${name(element)}`)
+  }
 
   // Text
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)

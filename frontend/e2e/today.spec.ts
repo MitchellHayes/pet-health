@@ -1,4 +1,4 @@
-import type { APIRequestContext, Page } from '@playwright/test'
+import type { APIRequestContext, Page, Route } from '@playwright/test'
 
 import { shortDay } from '../src/dates.ts'
 import type { CareEvent, CareItem, Today } from '../src/types.ts'
@@ -266,6 +266,27 @@ test('claims nothing when nothing could be saved', async ({ page, request }) => 
   await expect(markButton(page)).toContainText('Mark given')
   await expect(markButton(page)).not.toHaveAttribute('aria-disabled', 'true')
 })
+
+for (const [how, fail] of [
+  ['out of reach', (route: Route) => route.abort()],
+  ['signed out', (route: Route) => route.fulfill({ status: 401, json: {} })],
+] as const) {
+  test(`nothing is sent when ${how} from the start, and it says so`, async ({ page, request }) => {
+    await seedPair(request)
+    await page.goto('/')
+    await expect(markButton(page)).toBeVisible()
+    await page.route('**/api/today', fail)
+
+    await markButton(page).click()
+
+    await expect(message(page)).toHaveText('Nothing was logged.')
+    await expect(undo(page)).toHaveCount(0)
+    const notice = page.getByRole('region', { name: 'Your session has expired' })
+    await expect(notice).toHaveCount(how === 'signed out' ? 1 : 0)
+    if (how === 'signed out') await expect(notice).toBeFocused()
+    expect(await events(request)).toEqual([])
+  })
+}
 
 test('an expired session still reports, and can undo, what was saved', async ({ page, request }) => {
   const { second } = await seedPair(request)
@@ -560,6 +581,94 @@ test('an item with no date is listed as needing one', async ({ page, request }) 
     `/add?type=shot&dog=${dog.id}&item=${item.id}`,
   )
   await expect(page.getByText('Nothing due in the next 30 days')).toHaveCount(0)
+})
+
+const addDue = (page: Page) => page.getByRole('link', { name: /^Add due date/ })
+
+test('a due date that comes later goes on the shot that was given', async ({ page, request }) => {
+  const day = await today(request)
+  const dog = await addDog(request)
+  const item = await addItem(request, { dog_id: dog.id, name: 'Rabies', is_rabies: true })
+  const event = await addEvent(request, { care_item_id: item.id, given_on: shift(day, -10) })
+  await page.goto('/')
+
+  // It leads, and logging another is still there.
+  await expect(rows(page, 'Needs a due date').getByRole('link')).toHaveText([/^Add due date/, /^Log it/])
+  await expect(page.getByText(/finished/i)).toHaveCount(0)
+  await addDue(page).click()
+
+  await expect(page).toHaveURL(`/events/${event.id}`)
+  const due = page.getByLabel('Next due', { exact: true })
+  await expect(due).toBeFocused()
+  await expect(due).toBeInViewport()
+  await due.fill(shift(day, 355))
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page).toHaveURL(`/dogs/${dog.id}`)
+
+  expect(await events(request)).toMatchObject([
+    { id: event.id, given_on: shift(day, -10), next_due_as_printed: shift(day, 355) },
+  ])
+  await page.goto('/')
+  await expect(page.getByText('Nothing due in the next 30 days')).toBeVisible()
+})
+
+test('a due date for what was never given goes on the item', async ({ page, request }) => {
+  const day = await today(request)
+  const dog = await addDog(request)
+  const item = await addItem(request, { dog_id: dog.id, name: 'Rabies' })
+  await page.goto('/')
+
+  await addDue(page).click()
+
+  await expect(page).toHaveURL(`/settings/items/${item.id}`)
+  const due = page.getByLabel('Next due', { exact: true })
+  await expect(due).toBeFocused()
+  await due.fill(shift(day, 9))
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(message(page)).toHaveText('Saved Rabies')
+  expect(await dues(request)).toEqual([shift(day, 9)])
+  expect(await events(request)).toEqual([])
+})
+
+test('each dog in a row gets its own way to a due date', async ({ page, request }) => {
+  const { day, first, second } = await seedPair(request, {
+    initial_next_due: null,
+    repeat_every: 1,
+    repeat_unit: 'month',
+  })
+  const event = await addEvent(request, { care_item_id: second.id, given_on: shift(day, -10) })
+  await page.goto('/')
+
+  await expect(rows(page, 'Needs a due date')).toHaveCount(1)
+  await expect(addDue(page)).toHaveText(['Add due date for Takumi Chew', 'Add due date for Enzo Chew'])
+  await expect(addDue(page).first()).toHaveAttribute('href', `/settings/items/${first.id}`)
+  await expect(addDue(page).last()).toHaveAttribute('href', `/events/${event.id}`)
+  // It repeats, so it can still be marked given, and is never called finished.
+  await expect(markButton(page)).toHaveCount(1)
+  await expect(page.getByText(/finished/i)).toHaveCount(0)
+})
+
+test('a finished med can be stopped, and no longer blocks the all-clear', async ({ page, request }) => {
+  const day = await today(request)
+  const dog = await addDog(request)
+  const med = { dog_id: dog.id, kind: 'med' } as const
+  const pills = await addItem(request, { ...med, name: 'Antibiotic' })
+  await addEvent(request, { care_item_id: pills.id, given_on: shift(day, -10) })
+  // Never given, so it can't be finished.
+  await addItem(request, { ...med, name: 'Ear drops', initial_next_due: null })
+  await page.goto('/')
+
+  const finished = page.getByRole('link', { name: /^Finished\?/ })
+  await expect(finished).toHaveCount(1)
+  await expect(rows(page, 'Needs a due date').filter({ hasText: 'Antibiotic' })).toContainText('Finished?')
+  await finished.click()
+  await expect(page).toHaveURL(`/settings/items/${pills.id}`)
+  await page.getByRole('button', { name: 'Stop tracking' }).click()
+  await expect(message(page)).toHaveText('Stopped tracking Antibiotic')
+
+  await page.goto('/')
+  await expect(rows(page, 'Needs a due date')).toHaveCount(1)
+  await expect(rows(page, 'Needs a due date')).toContainText('Ear drops')
 })
 
 test('all clear, with what comes next', async ({ page, request }) => {

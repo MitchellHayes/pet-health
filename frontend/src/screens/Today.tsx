@@ -9,6 +9,7 @@ import { useMessage } from '../components/Message'
 import { Ring } from '../components/Ring'
 import { StatusMark } from '../components/StatusMark'
 import { fullDay, longDay, shortDay } from '../dates'
+import { dueDateLink } from '../forms/dueDate'
 import { markGiven, mayHaveHappened } from '../markGiven'
 import { useSession } from '../session'
 import type { CareEvent, CareItem, Entry, Today as Answer } from '../types'
@@ -64,7 +65,8 @@ export function Today() {
 
       // The button may be about to go away, and focus with it.
       const focused = document.activeElement
-      if (outcome.result !== 'failed' && (focused === button || focused === document.body)) {
+      const isSame = outcome.result === 'failed' || outcome.result === 'unsent'
+      if (!isSame && (focused === button || focused === document.body)) {
         focusHeading()
       }
       const saved = outcome.events.map((each) => dogName(entry, each))
@@ -78,6 +80,7 @@ export function Today() {
             ? `Saved for ${join(saved)}, but couldn't confirm ${join(unconfirmed)}.${notSaved} Check the list before trying again.`
             : `Saved for ${join(saved)}, but not for ${join(failed)}. Try again for ${join(failed)}.`,
         failed: "Couldn't confirm it saved. Check the list before trying again.",
+        unsent: 'Nothing was logged.',
       }[outcome.result]
       message.show(
         text,
@@ -225,7 +228,15 @@ function EntryRow({
   // Only a med that repeats has a next date to suggest.
   const repeats = entry.items.every((item) => item.suggested_next_due !== null)
   const forWhom = whom(entry, dogs)
-  const look = overdue ? 'button danger' : 'button secondary'
+  const needsDate = due === null
+  // Logging it again is not what a missing date asks for, so there it is the quieter choice.
+  const look = overdue ? 'button danger' : needsDate ? 'button quiet' : 'button secondary'
+  const several = entry.items.length > 1
+  // With no next date and no repeat, it may just be over. Until it is stopped it stays here.
+  const finished =
+    needsDate && kind === 'med' && !repeats
+      ? entry.items.filter((item) => item.latest_event_id !== null)
+      : []
 
   return (
     <li className={overdue ? 'entry overdue-card' : 'entry'}>
@@ -258,6 +269,20 @@ function EntryRow({
         </p>
       </div>
       <div className="entry-actions">
+        {needsDate &&
+          entry.items.map((item) => (
+            <Link
+              key={item.id}
+              {...dueDateLink(item.id, item.latest_event_id)}
+              className="button secondary"
+            >
+              {several ? `Add due date for ${item.dog_name}` : 'Add due date'}
+              <span className="visually-hidden">
+                {' '}
+                {several ? name : `${name} for ${item.dog_name}`}
+              </span>
+            </Link>
+          ))}
         {given && (
           <p className="given-today">
             <StatusMark status="current" size={16} />
@@ -268,7 +293,7 @@ function EntryRow({
           // `aria-disabled`, because a disabled button would lose focus.
           <button
             type="button"
-            className={look}
+            className={needsDate ? 'button secondary' : look}
             aria-disabled={busy !== null}
             onClick={(event) => onGive(entry, event)}
           >
@@ -286,15 +311,21 @@ function EntryRow({
               to={`/add?type=${kind}&dog=${item.dog_id}&item=${item.id}`}
               className={look}
             >
-              {entry.items.length > 1 ? `Log it for ${item.dog_name}` : 'Log it'}
+              {several ? `Log it for ${item.dog_name}` : 'Log it'}
               <span className="visually-hidden">
                 {' '}
-                {entry.items.length > 1 ? name : `${name} for ${item.dog_name}`}
+                {several ? name : `${name} for ${item.dog_name}`}
               </span>
             </Link>
           ))
         )}
       </div>
+      {finished.map((item) => (
+        <Link key={item.id} to={`/settings/items/${item.id}`} className="finished">
+          Finished? You can stop tracking it{several && ` for ${item.dog_name}`}
+          <span className="visually-hidden"> {several ? name : `${name} for ${item.dog_name}`}</span>
+        </Link>
+      ))}
     </li>
   )
 }

@@ -47,12 +47,15 @@ export async function seedLong(request: APIRequestContext) {
   const drops = await addItem(request, { ...daily, dog_id: dog.id, name: long('Drops') })
   await addEvent(request, { care_item_id: drops.id, given_on: day, next_due_as_printed: shift(day, 1) })
   // What two dogs share: overdue, coming up, and with no repeat, so with a link for each dog.
+  // The last has no next date either, so it may be finished.
   for (const dog_id of [dog.id, second.id]) {
     const med = { kind: 'med', dog_id } as const
     const monthly = { ...med, repeat_every: 1, repeat_unit: 'month' } as const
     await addItem(request, { ...monthly, name: long('Flea'), initial_next_due: shift(day, -1) })
     await addItem(request, { ...monthly, name: names.med, initial_next_due: shift(day, 4) })
     await addItem(request, { ...med, name: long('Ear'), initial_next_due: shift(day, 20) })
+    const pills = await addItem(request, { ...med, name: long('Pills') })
+    await addEvent(request, { care_item_id: pills.id, given_on: shift(day, -10) })
   }
   const visit = await addVisit(request, {
     dog_id: dog.id,

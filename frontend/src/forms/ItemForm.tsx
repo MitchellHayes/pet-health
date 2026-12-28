@@ -11,6 +11,7 @@ import { Field } from '../components/Field'
 import { useMessage } from '../components/Message'
 import type { CareItem, Kind } from '../types'
 import { addOnce, isUnresolved } from './addOnce'
+import { useDueDateFocus } from './dueDate'
 import { saveOver, useEdits, useFirst } from './edits'
 import { CancelButton, FormProblem, numberOrText, sayAdded, useSubmit } from './useSubmit'
 
@@ -94,6 +95,7 @@ export function ItemForm({
     ...(asksDue ? ['initial_next_due'] : []),
   ]
 
+  const dueField = useDueDateFocus()
   const values = toBody(typed)
   const element = useRef<HTMLElement | null>(null)
 
@@ -241,7 +243,12 @@ export function ItemForm({
               : "Leave it blank if you don't know it."
           }
         >
-          <input type="date" value={typed.due} onChange={(e) => change({ due: e.target.value })} />
+          <input
+            ref={dueField}
+            type="date"
+            value={typed.due}
+            onChange={(e) => change({ due: e.target.value })}
+          />
         </Field>
       )}
       {!short && latest && (

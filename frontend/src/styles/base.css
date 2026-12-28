@@ -17,6 +17,16 @@ html:has(.message button) {
   scroll-padding-bottom: 60dvh;
 }
 
+/* What is in there is always in view, so for it the padding is taken back. Otherwise focus in
+   it would scroll the page. */
+.dock * {
+  scroll-margin-bottom: -11rem;
+}
+
+html:has(.message button) .dock * {
+  scroll-margin-bottom: -60dvh;
+}
+
 body {
   margin: 0;
   background: var(--background);
@@ -237,6 +247,12 @@ main {
   color: var(--accent);
 }
 
+.button.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+}
+
 .button.danger {
   border-color: var(--overdue-accent);
   background: var(--overdue-accent);
@@ -365,8 +381,13 @@ a.button {
 /* Side by side, or one above the other when large text leaves no room. */
 .pair {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
   gap: 12px;
+}
+
+/* Any narrower, and the year is cut off. */
+.pair:has(input[type='date']) {
+  grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
 }
 
 .choices {
@@ -732,6 +753,16 @@ dialog::backdrop {
 
 .overdue-card .button {
   padding-inline: 18px;
+}
+
+/* On a line of its own, below the rest. */
+.finished {
+  display: flex;
+  align-items: center;
+  flex: 1 0 100%;
+  min-height: 44px;
+  margin-bottom: -8px;
+  font-size: 0.875rem;
 }
 
 .given-today {
@@ -1104,6 +1135,15 @@ details[open] summary {
 .status-words {
   color: var(--muted);
   font-size: 0.875rem;
+}
+
+/* As tall as a finger needs, in a row that stays as tall as the others. */
+.date-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-block: -6px;
+  color: var(--accent);
 }
 
 .status-words.overdue {

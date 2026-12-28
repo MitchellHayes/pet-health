@@ -2,7 +2,8 @@ import { ApiError, apiFetch, send, SessionExpiredError, UnreachableError } from 
 import type { CareEvent, Entry, Today } from './types'
 
 export type Given = {
-  result: 'logged' | 'changed' | 'partial' | 'failed'
+  /** `unsent` means that nothing was tried, so nothing can have been saved. */
+  result: 'logged' | 'changed' | 'partial' | 'failed' | 'unsent'
   /** What was saved, which is what Undo deletes. */
   events: CareEvent[]
   /** The dogs whose dose was not saved. */
@@ -31,7 +32,7 @@ export async function markGiven(entry: Entry): Promise<Given> {
     now = await apiFetch<Today>('/today')
   } catch (problem) {
     failed.push(...entry.items.map((item) => item.dog_name))
-    return { result: 'failed', events, failed, unconfirmed, error: problem as Error }
+    return { result: 'unsent', events, failed, unconfirmed, error: problem as Error }
   }
 
   const fresh = [...now.overdue, ...now.needs_date, ...now.upcoming].find((other) =>

@@ -26,6 +26,8 @@ class Due:
     repeat: tuple[int, str] | None = None
     # Whether there is an event dated today. An entry never mixes those that have one and not.
     given_today: bool = False
+    # Where a missing due date can be added. None if it was never given.
+    latest_event_id: int | None = None
 
 
 def group(items: Sequence[Due]) -> list[list[Due]]:

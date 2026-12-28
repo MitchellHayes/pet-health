@@ -77,6 +77,8 @@ export type Entry = {
     suggested_next_due: string | null
     /** Whether there is already an event dated today. All of an entry's items agree. */
     given_today: boolean
+    /** The last one added on the latest day it was given, or null if it never was. */
+    latest_event_id: number | null
   }[]
 }
 

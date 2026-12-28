@@ -30,6 +30,7 @@ class EntryItemOut(Output):
     dog_name: str
     suggested_next_due: date | None
     given_today: bool
+    latest_event_id: int | None
 
 
 class EntryOut(Output):
@@ -50,7 +51,9 @@ class TodayOut(Output):
     next_later: EntryOut | None
 
 
-def _due(item: CareItem, dog: Dog, status: Status, today: date, given_today: bool) -> Due:
+def _due(
+    item: CareItem, dog: Dog, status: Status, today: date, latest: CareEvent | None, given_today: bool
+) -> Due:
     repeat = suggested = None
     if item.kind == "med" and item.repeat_every is not None:
         repeat = (item.repeat_every, item.repeat_unit)
@@ -67,6 +70,7 @@ def _due(item: CareItem, dog: Dog, status: Status, today: date, given_today: boo
         suggested_next_due=suggested,
         repeat=repeat,
         given_today=given_today,
+        latest_event_id=None if latest is None else latest.id,
     )
 
 
@@ -89,6 +93,7 @@ def _entry(items: list[Due]) -> EntryOut:
                 dog_name=item.dog_name,
                 suggested_next_due=item.suggested_next_due,
                 given_today=item.given_today,
+                latest_event_id=item.latest_event_id,
             )
             for item in items
         ],
@@ -101,12 +106,15 @@ def _answer(session: Session, today: date) -> TodayOut:
     shots_total = dict.fromkeys(dogs, 0)
     items = []
     for item in session.scalars(select(CareItem).where(CareItem.active).order_by(CareItem.id)):
-        ever_given = bool(latest_events(session, item.id))
+        latest = latest_events(session, item.id)
+        ever_given = bool(latest)
         status = status_of(item.next_due, ever_given=ever_given, today=today)
         if item.kind == "shot":
             shots_total[item.dog_id] += 1
             shots_ok[item.dog_id] += counts_toward_ring(status, ever_given=ever_given)
-        items.append(_due(item, dogs[item.dog_id], status, today, _given_on(session, item, today)))
+        given_today = _given_on(session, item, today)
+        last = latest[-1] if latest else None
+        items.append(_due(item, dogs[item.dog_id], status, today, last, given_today))
 
     def entries(*statuses: Status) -> list[EntryOut]:
         return [_entry(each) for each in group([i for i in items if i.status in statuses])]

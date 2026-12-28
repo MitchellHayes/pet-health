@@ -66,7 +66,7 @@ def test_today_lists(api, dog):
         "days": -2,
         "items": [
             {"id": late["items"][0]["id"], "dog_id": dog["id"], "dog_name": "Rex",
-             "suggested_next_due": None, "given_today": False}
+             "suggested_next_due": None, "given_today": False, "latest_event_id": None}
         ],
     }
     [unknown] = answer["needs_date"]
@@ -84,9 +84,9 @@ def test_one_entry_for_two_dogs(api, dog):
     [entry] = answer["upcoming"]
     assert entry["items"] == [
         {"id": first["id"], "dog_id": dog["id"], "dog_name": "Rex",
-         "suggested_next_due": "2027-04-10", "given_today": False},
+         "suggested_next_due": "2027-04-10", "given_today": False, "latest_event_id": None},
         {"id": second["id"], "dog_id": other["id"], "dog_name": "Bo",
-         "suggested_next_due": "2027-04-10", "given_today": False},
+         "suggested_next_due": "2027-04-10", "given_today": False, "latest_event_id": None},
     ]
     assert [(each["name"], each["shots_ok"], each["shots_total"]) for each in answer["dogs"]] == [
         ("Rex", 0, 0),
@@ -157,11 +157,18 @@ def test_no_private_details(api, shot):
     assert names(response.json()["upcoming"]) == ["DHPP"]
     for detail in (*private, *private.values(), "email", "a@example.com"):
         assert detail not in response.text
+    # Of the event itself, only its id.
+    [item] = response.json()["upcoming"][0]["items"]
+    assert set(item) == {
+        "id", "dog_id", "dog_name", "suggested_next_due", "given_today", "latest_event_id"
+    }
 
 
-def log(api, item: dict, given_on: str, next_due: str) -> None:
+def log(api, item: dict, given_on: str, next_due: str | None) -> int:
     body = {"care_item_id": item["id"], "given_on": given_on, "next_due_as_printed": next_due}
-    assert api.post("/api/care-events", json=body).status_code == 201
+    response = api.post("/api/care-events", json=body)
+    assert response.status_code == 201
+    return response.json()["id"]
 
 
 def given(api) -> list[list[tuple[str, bool]]]:
@@ -195,3 +202,34 @@ def test_given_today_means_an_event_dated_today(api, dog, now):
 
     now.value += timedelta(days=1)
     assert given(api) == [[("Rex", False)]]
+
+
+def test_latest_event_id(api, shot):
+    def latest() -> int | None:
+        [entry] = read(api)["needs_date"]
+        [item] = entry["items"]
+        return item["latest_event_id"]
+
+    assert latest() is None
+    first = log(api, shot, day(-10), None)
+    assert latest() == first
+    # Added later, but given earlier.
+    log(api, shot, day(-20), None)
+    assert latest() == first
+    second = log(api, shot, day(-10), None)
+    assert latest() == second
+
+
+def test_undated_meds_of_two_dogs_share_an_entry(api, dog):
+    other = add_dog(api, "Bo")
+    monthly = {"name": "Chew", "repeat_every": 1, "repeat_unit": "month"}
+    first = add_item(api, dog, "med", **monthly)
+    second = add_item(api, other, "med", **monthly)
+    # That one has been given and the other hasn't doesn't part them.
+    event = log(api, second, day(-10), None)
+
+    [entry] = read(api)["needs_date"]
+    assert [(item["id"], item["latest_event_id"]) for item in entry["items"]] == [
+        (first["id"], None),
+        (second["id"], event),
+    ]

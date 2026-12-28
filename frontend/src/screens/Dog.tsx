@@ -7,6 +7,7 @@ import { LoadError } from '../components/LoadError'
 import { StatusMark } from '../components/StatusMark'
 import { WeightChart } from '../components/WeightChart'
 import { age, longDay } from '../dates'
+import { dueDateLink } from '../forms/dueDate'
 import type { CareEvent, CareItem, Dog as DogRecord, Today, Visit, Weight } from '../types'
 import { useLoad } from '../useLoad'
 import { repeatText, statusText, who } from '../words'
@@ -180,7 +181,17 @@ function Items({
                   <span className="muted">{repeatText(item.repeat_every, item.repeat_unit)}</span>
                 )}
               </div>
-              <span className={`status-words ${item.status}`}>{statusText(item, today)}</span>
+              {item.status === 'date_needed' ? (
+                <Link
+                  {...dueDateLink(item.id, item.latest_events.at(-1)?.id ?? null)}
+                  className="status-words date-link"
+                  aria-label={`${statusText(item, today)}, add it for ${item.name}`}
+                >
+                  {statusText(item, today)}
+                </Link>
+              ) : (
+                <span className={`status-words ${item.status}`}>{statusText(item, today)}</span>
+              )}
             </li>
           ))}
         </ul>

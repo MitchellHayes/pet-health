@@ -16,6 +16,11 @@ const message = (page: Page) => page.getByRole('status')
 async function dismiss(page: Page) {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
+  // A long one is cut short, so the rest has to be in reach without a finger or a mouse.
+  await message(page).focus()
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(() => message(page).evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+
   await button(page, 'Dismiss').click()
   await expect(message(page)).toBeEmpty()
 }
@@ -168,6 +173,51 @@ test('Settings, with both forms open and wrong', async ({ page, request }) => {
   await expect(field(page, 'Breed')).toHaveAttribute('aria-invalid', 'true')
 
   await expectWellBuilt(page)
+})
+
+test('focus in what stays at the bottom does not move the page', async ({ page, request }) => {
+  await seedLong(request)
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Coming up' })).toBeVisible()
+  for (const withMessage of [false, true]) {
+    if (withMessage) {
+      await page.getByRole('button', { name: `Mark given ${long('Heartworm')}` }).click()
+      await expect(button(page, 'Undo')).toBeVisible()
+    }
+    for (const size of ['100%', '200%']) {
+      await page.evaluate((size) => (document.documentElement.style.fontSize = size), size)
+      // From the last control before it, but with the page scrolled elsewhere, as by a finger.
+      await page.evaluate(() => {
+        const last = [...document.querySelectorAll<HTMLElement>('main a, main button')].at(-1)!
+        last.focus({ preventScroll: true })
+        window.scrollTo(0, 300)
+      })
+      for (let press = 0; press < (withMessage ? 6 : 3); press++) {
+        await page.keyboard.press('Tab')
+        const { inDock, scrolled } = await page.evaluate(() => ({
+          inDock: document.activeElement!.closest('.dock') !== null,
+          scrolled: window.scrollY,
+        }))
+        expect({ withMessage, size, press, inDock, scrolled }).toEqual({
+          withMessage, size, press, inDock: true, scrolled: 300,
+        })
+      }
+    }
+  }
+})
+
+test('on a phone 360 wide, a repeat fits beside its unit in a card', async ({ page, request }) => {
+  const { dog } = await seedLong(request)
+  await page.goto('/settings')
+  await button(page, `Add a shot or med for ${dog.name}`).click()
+  await page.getByRole('radio', { name: 'Med', exact: true }).check()
+  for (const width of [360, 375]) {
+    await page.setViewportSize({ width, height: 700 })
+    const [every, unit] = await Promise.all(
+      ['Repeats every', 'Unit'].map((label) => field(page, label).boundingBox()),
+    )
+    expect(unit!.y, `at ${width}px`).toBe(every!.y)
+  }
 })
 
 test('the message after saving a record', async ({ page, request }) => {

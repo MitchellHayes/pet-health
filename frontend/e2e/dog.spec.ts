@@ -153,6 +153,24 @@ test('every status appears with its words', async ({ page, request }) => {
   await expect(section(page, 'Meds').locator('li svg.status-mark')).toHaveCount(2)
 })
 
+test('"Date needed" leads to where the date goes', async ({ page, request }) => {
+  const day = await today(request)
+  const dog = await addDog(request)
+  const given = await addItem(request, { dog_id: dog.id, name: 'Rabies' })
+  const event = await addEvent(request, { care_item_id: given.id, given_on: shift(day, -10) })
+  const never = await addItem(request, { dog_id: dog.id, name: 'Lepto' })
+
+  for (const [name, path] of [['Rabies', `/events/${event.id}`], ['Lepto', `/settings/items/${never.id}`]]) {
+    await page.goto(`/dogs/${dog.id}`)
+    const link = page.getByRole('link', { name: `Date needed, add it for ${name}` })
+    await expect(link).toHaveText('Date needed')
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await link.click()
+    await expect(page).toHaveURL(path)
+    await expect(field(page, 'Next due')).toBeFocused()
+  }
+})
+
 test('statuses go by the date on the server, not on the phone', async ({ page, request }) => {
   const day = await today(request)
   const dog = await addDog(request)

@@ -14,6 +14,7 @@ import { lastClinic } from '../storage'
 import type { CareEvent, CareItem, Kind } from '../types'
 import { useLoad } from '../useLoad'
 import { repeatText } from '../words'
+import { useDueDateFocus } from './dueDate'
 import { AlreadyLogged, missingDay, useRecordForm } from './useRecordForm'
 import { FormProblem } from './useSubmit'
 
@@ -102,6 +103,7 @@ export function EventForm({
           : suggestion.error && "Couldn't suggest a date. Enter the next due date."
         : undefined
 
+  const dueField = useDueDateFocus()
   const [asking, setAsking] = useState(false)
   // The item that going without a date was agreed to for.
   const askedFor = useRef<number | null>(null)
@@ -206,6 +208,7 @@ export function EventForm({
           describedBy={hint ? hintId : undefined}
         >
           <input
+            ref={dueField}
             type="date"
             value={due}
             onChange={(e) => change({ next_due: e.target.value, due_for: itemId ?? null })}

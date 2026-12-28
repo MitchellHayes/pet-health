@@ -18,15 +18,18 @@ const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) 
     async (page) => {
       await expect(page.getByText('Given today')).toBeVisible()
       await expect(page.getByRole('button', { name: /^Mark given/ })).toHaveCount(2)
-      await expect(page.getByRole('link', { name: /^Log it for/ })).toHaveCount(2)
+      await expect(page.getByRole('link', { name: /^Log it for/ })).toHaveCount(4)
+      await expect(page.getByRole('link', { name: /^Finished/ })).toHaveCount(2)
       await expect(page.getByRole('heading', { name: 'Needs a due date' })).toBeVisible()
     },
   ],
+  ['Add, opened from the tab bar', () => '/add', (page) => expect(page.getByLabel('Vaccine')).toBeVisible()],
   ['a new shot', ({ rabies }) => `/add?item=${rabies.id}`, openDetails],
   ['a new dose', ({ drops }) => `/add?item=${drops.id}`, openDetails],
   ['a new visit', () => '/add?type=visit', (page) => expect(page.getByLabel('Reason')).toBeVisible()],
   ['a new weight', () => '/add?type=weight', (page) => expect(page.getByLabel('Weight (lb)')).toBeVisible()],
   ['a dog with records', ({ dog }) => `/dogs/${dog.id}`, (page) => page.getByText('All weights').click()],
+  ['Dogs, opened from the tab bar', () => '/dogs', (page) => expect(page).toHaveURL(/\/dogs\/\d+$/)],
   [
     'a dog without records',
     ({ empty }) => `/dogs/${empty.id}`,

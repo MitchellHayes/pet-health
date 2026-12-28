@@ -10,8 +10,8 @@ const entry: Entry = {
   due: '2030-03-05',
   days: 4,
   items: [
-    { id: 11, dog_id: 1, dog_name: 'Takumi', suggested_next_due: '2030-04-01', given_today: false },
-    { id: 12, dog_id: 2, dog_name: 'Enzo', suggested_next_due: '2030-04-01', given_today: false },
+    { id: 11, dog_id: 1, dog_name: 'Takumi', suggested_next_due: '2030-04-01', given_today: false, latest_event_id: null },
+    { id: 12, dog_id: 2, dog_name: 'Enzo', suggested_next_due: '2030-04-01', given_today: false, latest_event_id: null },
   ],
 }
 
@@ -167,13 +167,16 @@ it('fails when nothing was saved', async () => {
   expect(outcome).toMatchObject({ result: 'failed', events: [], failed: ['Takumi', 'Enzo'] })
 })
 
-it('posts nothing when it cannot ask again', async () => {
-  today = offline
+it.each([
+  ['the server is out of reach', offline, UnreachableError],
+  ['the session has expired', expired, SessionExpiredError],
+] as const)('posts nothing, and knows it, when %s from the start', async (_, how, error) => {
+  today = how
 
   const outcome = await markGiven(entry)
 
-  expect(outcome).toMatchObject({ result: 'failed', events: [], failed: ['Takumi', 'Enzo'] })
-  expect(outcome.error).toBeInstanceOf(UnreachableError)
+  expect(outcome).toMatchObject({ result: 'unsent', events: [], unconfirmed: [] })
+  expect(outcome.error).toBeInstanceOf(error)
   expect(posted).toEqual([])
 })
 
