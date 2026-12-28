@@ -1,12 +1,17 @@
+import shutil
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 from alembic.autogenerate import compare_metadata
+from alembic.config import Config
 from alembic.migration import MigrationContext
-from sqlalchemy import delete, insert, select
+from sqlalchemy import delete, insert, inspect, select, update
 from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.orm import Session
 
+import pet_health
+from pet_health import db
 from pet_health.app import create_app
 from pet_health.db import is_current, make_engine, migrate, prepare_data_dir
 from pet_health.models import (
@@ -225,3 +230,122 @@ def test_deleting_document_clears_links(session):
     assert dog.photo_document_id is None
     assert session.get(CareEvent, event_id).document_id is None
     assert session.get(Visit, visit_id).document_id is None
+
+
+@pytest.fixture
+def add_revision(tmp_path, monkeypatch):
+    """Makes migrate() run a copy of the shipped migrations, to which tests can add revisions."""
+    scripts = tmp_path / "migrations"
+    shutil.copytree(
+        Path(pet_health.__file__).parent / "migrations",
+        scripts,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    config = Config()
+    config.set_main_option("script_location", str(scripts))
+    monkeypatch.setattr(db, "_alembic_config", lambda: config)
+
+    def add_revision(revision: str, down_revision: str, *body: str) -> Path:
+        path = scripts / "versions" / f"{revision}_test.py"
+        lines = [
+            "import sqlalchemy as sa",
+            "from alembic import op",
+            f"revision = {revision!r}",
+            f"down_revision = {down_revision!r}",
+            "def upgrade():",
+            *(f"    {line}" for line in body),
+        ]
+        path.write_text("\n".join(lines) + "\n")
+        return path
+
+    return add_revision
+
+
+def rebuild(table: str) -> tuple[str, str]:
+    """Lines of a revision that makes SQLite drop and recreate a table."""
+    return (
+        f"with op.batch_alter_table({table!r}, recreate='always') as batch:",
+        "    batch.add_column(sa.Column('added_by_test', sa.String()))",
+    )
+
+
+def revision_of(engine) -> str:
+    with engine.connect() as c:
+        return c.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one()
+
+
+def assert_ordinary_connections(engine):
+    with engine.connect() as first, engine.connect() as second:
+        for c in (first, second):
+            assert c.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
+            assert c.connection.dbapi_connection.isolation_level == ""
+
+
+def test_rebuilding_documents_keeps_links(engine, session, add_revision):
+    session.execute(update(Dog).values(photo_document_id=1))
+    event_id = add(session, CareEvent, document_id=1)
+    visit_id = add(session, Visit, document_id=1)
+    session.close()
+    add_revision("0002", "0001", *rebuild("documents"))
+
+    migrate(engine)
+
+    assert revision_of(engine) == "0002"
+    assert session.get(Dog, 1).photo_document_id == 1
+    assert session.get(CareEvent, event_id).document_id == 1
+    assert session.get(Visit, visit_id).document_id == 1
+    assert_ordinary_connections(engine)
+
+
+def test_rebuilding_dogs_with_records_works(engine, session, add_revision):
+    weight_id = add(session, Weight)
+    session.close()
+    add_revision("0002", "0001", *rebuild("dogs"))
+
+    migrate(engine)
+
+    assert revision_of(engine) == "0002"
+    assert session.get(Weight, weight_id).dog_id == 1
+    assert session.get(CareItem, 1).dog_id == 1
+
+
+def test_failed_upgrade_changes_nothing(engine, add_revision):
+    add_revision("0002", "0001", "op.create_table('first', sa.Column('id', sa.Integer()))")
+    failing = add_revision(
+        "0003",
+        "0002",
+        "op.create_table('second', sa.Column('id', sa.Integer()))",
+        "raise RuntimeError('migration broke')",
+    )
+
+    with pytest.raises(RuntimeError, match="migration broke"):
+        migrate(engine)
+
+    assert {"first", "second"}.isdisjoint(inspect(engine).get_table_names())
+    assert revision_of(engine) == "0001"
+    assert_ordinary_connections(engine)
+
+    failing.unlink()
+    migrate(engine)
+
+    assert "first" in inspect(engine).get_table_names()
+    assert revision_of(engine) == "0002"
+
+
+def test_dangling_reference_is_rolled_back(engine, add_revision):
+    add_revision(
+        "0002",
+        "0001",
+        "op.create_table('first', sa.Column('id', sa.Integer()))",
+        'op.execute("INSERT INTO weights (dog_id, weighed_on, weight_lb) '
+        "VALUES (999, '2030-01-02', 1)\")",
+    )
+
+    with pytest.raises(RuntimeError, match="foreign key.*weights"):
+        migrate(engine)
+
+    assert "first" not in inspect(engine).get_table_names()
+    with engine.connect() as c:
+        assert c.exec_driver_sql("SELECT count(*) FROM weights").scalar() == 0
+    assert revision_of(engine) == "0001"
+    assert_ordinary_connections(engine)

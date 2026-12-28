@@ -6,7 +6,7 @@ from alembic import command
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import URL, Engine, create_engine, event
+from sqlalchemy import URL, Connection, Engine, create_engine, event
 
 DATABASE_NAME = "app.db"
 
@@ -40,11 +40,36 @@ def _alembic_config() -> Config:
 
 
 def migrate(engine: Engine) -> None:
-    """Brings the database up to the newest revision."""
+    """Brings the database up to the newest revision, all in one transaction.
+
+    Foreign keys are off meanwhile, because changing a table can mean dropping and
+    recreating it, and a drop with foreign keys on deletes or unlinks other rows.
+    They are checked before committing.
+    """
     config = _alembic_config()
-    with engine.begin() as connection:
-        config.attributes["connection"] = connection
-        command.upgrade(config, "head")
+    with engine.connect() as connection:
+        # The settings below must not reach other users, so never pool this connection.
+        connection.detach()
+        sqlite = connection.connection.dbapi_connection
+        # Stops pysqlite managing transactions; it wouldn't begin one before DDL.
+        sqlite.isolation_level = None
+        # Ignored inside a transaction, so it comes before BEGIN.
+        sqlite.execute("PRAGMA foreign_keys=OFF")
+        with connection.begin():
+            connection.exec_driver_sql("BEGIN IMMEDIATE")
+            config.attributes["connection"] = connection
+            command.upgrade(config, "head")
+            _check_foreign_keys(connection)
+
+
+def _check_foreign_keys(connection: Connection) -> None:
+    broken = connection.exec_driver_sql("PRAGMA foreign_key_check").all()
+    if broken:
+        tables = ", ".join(sorted({row[0] for row in broken}))
+        raise RuntimeError(
+            f"Migration would leave broken foreign key references in: {tables}. "
+            "Nothing was changed."
+        )
 
 
 def is_current(engine: Engine) -> bool:
