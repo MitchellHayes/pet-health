@@ -153,19 +153,21 @@ export function ItemForm({
     )
   }
 
-  /** What to do when the dog has one by that name already. */
+  /** What to do when the dog has one by that name already. Only Add can say when it was given. */
   function taken({ name, active }: CareItem): string {
     if (!active) {
       return `${name} is no longer tracked. ${
         inSettings ? 'Track it again under Not tracked.' : 'You can track it again in Settings.'
-      }`
+      }${typed.given && ' Then log when it was given under Add.'}`
     }
     return `${name} is already in the list. ${
       short
         ? 'Choose it above.'
-        : inSettings
-          ? 'Change it there, or use another name.'
-          : 'You can change it in Settings.'
+        : typed.given
+          ? 'To save when it was given, log it under Add.'
+          : inSettings
+            ? 'Change it there, or use another name.'
+            : 'You can change it in Settings.'
     }`
   }
 

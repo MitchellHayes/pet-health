@@ -1000,6 +1000,33 @@ test('a shot that is there already is not added again', async ({ page, request }
   expect(await list(request, '/care-items')).toHaveLength(2)
 })
 
+test('a last given date for what is there already is sent to Add', async ({ page, request }) => {
+  const given = shift(await today(request), -148)
+  const dog = await addDog(request)
+  await addItem(request, { dog_id: dog.id, name: 'Rabies' })
+  await addItem(request, { dog_id: dog.id, name: 'Lyme', active: false })
+  const inactive = {
+    '/setup': 'Lyme is no longer tracked. You can track it again in Settings.',
+    '/settings': 'Lyme is no longer tracked. Track it again under Not tracked.',
+  }
+  for (const { path, open } of FULL_FORMS) {
+    await open(page, dog)
+    await field(page, 'Last given').fill(given)
+    await field(page, 'Name').fill('Rabies')
+    await button(page, 'Add vaccine').click()
+    await expect(field(page, 'Name')).toHaveAccessibleDescription(
+      'Rabies is already in the list. To save when it was given, log it under Add.',
+    )
+    await field(page, 'Name').fill('Lyme')
+    await button(page, 'Add vaccine').click()
+    await expect(field(page, 'Name')).toHaveAccessibleDescription(
+      `${inactive[path as keyof typeof inactive]} Then log when it was given under Add.`,
+    )
+  }
+  expect(await list(request, '/care-items')).toHaveLength(2)
+  expect(await list(request, '/care-events')).toEqual([])
+})
+
 test('renaming to a name that is there already is allowed', async ({ page, request }) => {
   const dog = await addDog(request)
   await addItem(request, { dog_id: dog.id, name: 'Rabies' })
