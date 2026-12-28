@@ -1,0 +1,241 @@
+# Pet health tracker: phase 1 spec
+
+A self-hosted PWA for two people to track health records for two dogs, Takumi and Enzo.
+It must do three things well: never miss a shot or med, add a record in under a minute, and show vaccine proof on a phone with no signal: rabies first, then every other shot with its dates.
+
+`mockups/` holds the approved screens as HTML. Match their layout and look. All health data in them is fake: never seed it.
+Read them as source for markup, sizes and colors. They use a template syntax and will not render on their own in a browser. `Dark` in a file name means the OLED version. Where a mockup and this spec disagree, the spec wins.
+
+## Scope
+
+**Build now:** dogs, shots, meds, vet visits, weights, PDF and photo uploads, offline vaccine proof, calendar feed, read-only API token, backups.
+
+**Later, do not build:** labs and lab charts (phase 2), the Home Assistant integration (phase 3), PDF autofill (phase 4). Hide the Labs tab, the Lab form and every link to labs until phase 2.
+
+**Never in this app:** Fi collar data. It stays in Home Assistant.
+
+## Stack
+
+- Backend: Python, FastAPI, SQLAlchemy, Alembic, SQLite in WAL mode
+- Frontend: React, TypeScript, Vite, a service worker for the PWA
+- Tests: pytest, Vitest, Playwright
+- Runs natively in an unprivileged Debian LXC on Proxmox, as a systemd service. No Docker.
+- FastAPI serves the built frontend. Build it on the devbox: the LXC never needs Node.
+- All state lives in `DATA_DIR` (`/var/lib/pet-health` in production): `app.db`, `uploads/`, `backups/`
+- Self-host the Figtree font. No third-party requests at runtime except Cloudflare's signing keys.
+
+## Access
+
+There are no user accounts, passwords or login screens. Cloudflare Access sits in front and allows two email addresses.
+
+The app still checks every request itself, so reaching the server directly gets nobody in. A request must carry one of:
+
+| Caller | Credential | Can reach |
+| --- | --- | --- |
+| Browser | Valid Cloudflare Access JWT in `Cf-Access-Jwt-Assertion` | Everything |
+| Home Assistant, over LAN | `Authorization: Bearer <HA_TOKEN>` | `GET /api/summary` only |
+| Calendar apps | Secret in the feed URL | `GET /calendar/<secret>.ics` only |
+
+- Verify the JWT signature, issuer, audience and expiry against `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`. Cache the keys and refetch on an unknown key ID.
+- Never trust the plain email header. Take the email from the verified JWT and store it as `created_by`.
+- Compare secrets in constant time. Return 404 for a bad feed secret.
+- `GET /healthz` is open and returns only `ok`.
+- `AUTH_MODE=dev` skips the check for local work. Refuse to start in that mode unless bound to localhost.
+- Reject cross-site writes by checking `Origin`.
+
+**When the Access session expires,** API calls get redirected to a login page on another domain. Call `fetch` with `redirect: "manual"`, detect that case, and show a "Sign in again" button. A plain reload can be answered by the service worker's cached shell and never reach Cloudflare, so the button must navigate to a URL the service worker always passes to the network. Before leaving, save any half-filled form on the phone, and restore it after sign-in. Load the manifest with `crossorigin="use-credentials"`.
+
+## Data model
+
+Dates with no time are stored as `YYYY-MM-DD`. "Today" uses the `TZ` setting, never UTC.
+
+**dogs:** id, name, sex, breed, birth_date (nullable), birth_date_is_estimate, photo_document_id (nullable)
+
+**care_items:** something a dog needs on a schedule
+- id, dog_id, kind (`shot` or `med`), name
+- initial_next_due (nullable): the due date entered by hand, before any event
+- next_due (nullable): the working due date, set by the rules below
+- repeat_every and repeat_unit (nullable, meds only)
+- is_rabies, active
+
+**care_events:** one time it was given
+- id, care_item_id, given_on, next_due_as_printed (nullable)
+- product, lot_number, tag_number, duration_label (all nullable)
+- clinic, notes, document_id (nullable), created_by, created_at
+
+**visits:** id, dog_id, visited_on, clinic, reason, notes, document_id (nullable)
+
+**weights:** id, dog_id, weighed_on, weight_lb
+
+**documents:** id, dog_id, original_name, stored_name, mime_type, size, sha256, created_at
+
+A care item can have a `next_due` before it has ever been given. That covers a puppy's first rabies shot.
+
+### Rules
+
+1. Status comes from `next_due`: before today is **overdue**, within 30 days is **due soon**, later is **current**. No date is **date needed**. An item never given is never "current".
+2. Saving an event updates its item's `next_due`. An event older than the latest one must not change it.
+3. **Never calculate a shot's next due date.** If the paperwork has none, leave it blank and show "date needed".
+4. Meds with a repeat may suggest a next date, which the user can change before saving. A monthly med given on Jan 31 is next due on the last day of February.
+5. The dog ring counts active shots that have been given and are not past their due date, out of all active shots. "Due soon" counts. "Overdue", "date needed" and never given do not.
+6. Editing, deleting or undoing an event recalculates the item from its remaining events. If none remain, `next_due` goes back to `initial_next_due`. Confirm before deleting; Undo needs no confirmation.
+
+## API
+
+All under `/api`, JSON, with an OpenAPI schema.
+
+- Create, read, update and delete for `dogs`, `care-items`, `care-events`, `visits`, `weights`
+- `POST /documents`, `GET /documents/{id}/file`, `DELETE /documents/{id}`
+- `GET /today`: status headline, dog rings, overdue items, upcoming items
+- `GET /dogs/{id}/vaccine-proof`: dog details, plus the latest event for every active shot with given date, next due, status and document ID. Rabies comes first and includes its tag number.
+- `GET /dogs/{id}/vaccine-summary.pdf`: the same facts as a one-page PDF to share
+- `GET /summary`: per dog, the next due item, days left, overdue flag and latest weight. No clinic, notes, tag numbers or documents.
+- `POST /calendar/rotate`: makes a new feed URL and kills the old one
+
+Send `Cache-Control: private, no-store` on every API, document and calendar response.
+
+### Uploads
+
+- Accept PDF, JPEG, PNG and HEIC, up to 25 MB. Check the file's contents, not its extension.
+- Store under a random name. Send `X-Content-Type-Options: nosniff`.
+- Keep the original file untouched. Make a JPEG copy of HEIC files for display.
+
+### Calendar feed
+
+- One all-day event on each due date, titled like "Enzo: Rabies due"
+- Stable UIDs, so a changed date moves the event instead of adding a second one
+- Include only the dog's name, item name and date
+- Drop an event once the item is logged and has a new date
+
+## Screens
+
+| Screen | Mockup | Notes |
+| --- | --- | --- |
+| Today | `Main` | The headline states the most urgent fact. Design the all-clear state too. |
+| Dog profile | `Takumi` | One shared screen for both dogs, with weight chart, shots, meds and visits. |
+| Vaccine proof | `Certificate` | Rabies on top, all other shots with dates below, and a switch between dogs. Always light mode, for bright front desks. |
+| Add a record | `Add` | Tabs for shot, med, visit and weight. The mockup has no Visit tab yet, so match the others. Remembers the last clinic. |
+| Settings | None | Edit dogs and care items, theme, calendar URL, backup status. |
+
+- Tab bar for phase 1: Today, Dogs, Add, Proof. Settings opens from Today.
+- "Mark given" on Today logs a med in one tap, then offers Undo. For two dogs, it logs one event each.
+- First run opens a short setup for adding dogs and their due dates.
+- On wide screens, cap the content width and keep it readable. No separate desktop layout.
+
+### Vaccine proof
+
+- List every active shot, including expired ones and ones with no record. Never hide a gap.
+- Label the summary PDF "Owner's record" with the date it was made. It must not look like a vet's document. Original paperwork stays one tap away.
+- Leave out notes, meds, weights and home address.
+
+### Offline
+
+- Installable to the Home Screen. The app shell loads with no connection.
+- After every successful sync, save each dog's vaccine proof, summary PDF, and the paperwork for the latest event of each shot. Show when it was last updated.
+- Work out each shot's status from today's date on the phone, so an old saved copy never shows an expired shot as current.
+- Say "Saved offline" only after reading the saved copy back.
+- Offline is read-only. Disable saving and say why. No sync queue.
+- iOS can clear this storage, so offer "Save a copy to Files".
+
+## Look
+
+Font: Figtree 400 to 700. Card radius 20 to 24px. Page gutter 20px. Nothing below 13px.
+
+| Token | Light | Dark (OLED) |
+| --- | --- | --- |
+| Background | `#F1F3F1` | `#000000` |
+| Card | `#FFFFFF` | `#0B1110` |
+| Card outline | none | `#2B3835` |
+| Text | `#14201E` | `#E4EBE9` |
+| Muted text | `#4E5B58` | `#A9B8B4` |
+| Accent | `#0B5B57` | `#5CC9BD` |
+| Text on accent | `#FFFFFF` | `#06201E` |
+| Divider | `#E3E8E5` | `#22302D` |
+| Overdue card | `#FFE3DD` | `#2A0E0A` |
+| Overdue accent | `#A3200F` | `#FF8A75` |
+| Takumi | `#FFB36B` | `#FFB36B` |
+
+The theme follows the phone, with a manual override in Settings.
+
+## Accessibility
+
+- Meet WCAG 2.2 AA in both themes.
+- Status always has words and an icon, never color alone.
+- Touch targets are at least 44px. Keyboard focus is always visible.
+- Every field has a real label. Errors say what to fix and are announced.
+- Charts have a text summary and a list of the same values.
+- Respect Reduce Motion and larger text sizes.
+
+## Backups
+
+- Every night, copy the database with SQLite's backup API and archive it with `uploads/` into `DATA_DIR/backups`.
+- Keep 14 daily and 12 monthly backups.
+- Settings shows the last good backup, and warns if it is over 48 hours old.
+- Include a restore script and a test that restores a backup and opens a document.
+- Copy finished backups to the NAS. The live database never sits on a network share, because SQLite over NFS or SMB can lock up or corrupt.
+- Proxmox also backs up the whole LXC, to storage that is not the Proxmox host's own disk.
+
+## Settings (environment)
+
+`APP_ORIGIN`, `DATA_DIR`, `TZ=America/New_York`, `AUTH_MODE`, `CF_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `HA_TOKEN`
+
+Commit a `.env.example`, never a real `.env`.
+
+## Hosting and deployment
+
+**The LXC:** unprivileged Debian, 1 core, 1 GB RAM, 10 GB on local storage.
+
+**Layout**
+
+- `/opt/pet-health/releases/<version>`: code, virtual environment and built frontend. `/opt/pet-health/current` links to the live one.
+- `/var/lib/pet-health`: all data, owned by the service user
+- `/etc/pet-health/pet-health.env`: settings and secrets, readable only by root and the service
+
+**The service** runs as its own user with no login shell, restarts on failure, logs to the journal, and may write only to its data folder. Use systemd's sandboxing options for that.
+
+**The Ansible role** provisions the LXC and deploys the app. Before writing it, read the existing Ansible repo and follow its conventions for LXC creation, naming, variables and secrets. Ask for the repo path if it isn't given. Keep secrets in whatever that repo already uses, such as Vault.
+
+**Each deploy, in order**
+
+1. Build and test a versioned release on the devbox
+2. Copy it to the LXC and install into a new release folder
+3. Stop the service and take a backup
+4. Run migrations, switch the `current` link and start the service
+5. Check `/healthz`. If it fails, restore the backup, switch the link back and report the error.
+
+Keep the last three releases. Running the role twice with no changes must change nothing.
+
+## Deployment notes for the README
+
+1. Create a Cloudflare Access app for the hostname. Allow the two emails and set the session to one month.
+2. Add a second Access app for the `/calendar/*` path with a Bypass policy.
+3. Turn off Cloudflare caching for this hostname.
+4. Have the reverse proxy accept public traffic for this host only from Cloudflare.
+5. Point Home Assistant at the LAN address with `HA_TOKEN`.
+
+## Build order
+
+Stop for review after each step.
+
+1. Project skeleton, database, access checks and their tests
+2. Dogs, care items, events and the date rules
+3. Today, dog profile and Add screens in both themes
+4. Uploads, vaccine proof and offline
+5. Calendar feed, summary endpoint and backups
+6. Ansible role, systemd service, first deploy and README. **On hold:** do not start until asked.
+
+## Done when
+
+- [ ] A shot can be added on a phone, with its PDF, in under a minute
+- [ ] Vaccine proof, the summary PDF and the rabies certificate open in airplane mode after closing the app, for both dogs
+- [ ] A shot that expires while the phone is offline shows as expired
+- [ ] Requests with no JWT, a forged JWT, an expired JWT or the wrong audience are all refused
+- [ ] The Home Assistant token cannot read records or write anything
+- [ ] The feed works in Apple Calendar and Home Assistant, and rotating it kills the old URL
+- [ ] An expired Access session shows "Sign in again" and keeps the form
+- [ ] A shot with no printed due date shows "date needed", not a guess
+- [ ] Tests cover today, yesterday, 30 days out, month ends, leap years and the hours around midnight
+- [ ] A backup restores onto a fresh LXC
+- [ ] The app comes back by itself after the LXC reboots
+- [ ] A deliberately broken release rolls back with no data lost
+- [ ] Automated accessibility checks pass on every screen, plus one manual VoiceOver pass
