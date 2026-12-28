@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <script>
+      // Here and not in the app, which starts after the page may have been painted. theme.ts
+      // saves the choice, and any other value has no effect.
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem('theme') ?? 'auto'
+      } catch {
+        // Storage is blocked, so follow the phone.
+      }
+    </script>
     <title>Pet health</title>
   </head>
   <body>

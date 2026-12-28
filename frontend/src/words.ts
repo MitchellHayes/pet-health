@@ -13,8 +13,10 @@ export function inDays(days: number): string {
 export function statusText(item: Pick<CareItem, 'status' | 'next_due'>, today: string): string {
   const { status, next_due: due } = item
   if (status === 'date_needed' || due === null) return 'Date needed'
-  if (status === 'overdue') return `Overdue ${count(daysBetween(due, today), 'day')}`
-  if (status === 'due_soon') return `Due ${inDays(daysBetween(today, due))}`
+  const days = daysBetween(today, due)
+  // A status from before midnight can be a day behind.
+  if (status === 'overdue' || days < 0) return `Overdue ${count(-days, 'day')}`
+  if (status === 'due_soon') return `Due ${inDays(days)}`
   if (status === 'current') return `Until ${longDay(due)}`
   return `Not given yet, due ${longDay(due)}`
 }

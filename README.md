@@ -5,7 +5,7 @@ It is still being built and is not ready to use.
 
 ## Local development
 
-You need Python 3.13 or newer and Node 22.22 or newer. Run these from the top
+You need Python 3.13 or newer and Node 22.22.2 or newer. Run these from the top
 of the repo unless a step changes folder.
 
 ### First-time setup

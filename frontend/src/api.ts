@@ -6,7 +6,7 @@ export class SessionExpiredError extends Error {
   }
 }
 
-/** The request got no answer at all, as when the phone is offline. */
+/** The request got no answer, or only part of one, as when the phone goes offline. */
 export class UnreachableError extends Error {
   constructor(cause?: unknown) {
     super("Can't reach the server. Check your connection.", { cause })
@@ -45,7 +45,14 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   if (response.status === 204) {
     return undefined as T
   }
-  return (await response.json()) as T
+  return response.json().catch((error: unknown) => {
+    // Only a complete answer is parsed. Otherwise the connection dropped partway.
+    if (!(error instanceof SyntaxError)) throw new UnreachableError(error)
+    throw new ApiError(
+      response.status,
+      "The server's answer didn't make sense. Try again in a moment.",
+    )
+  }) as Promise<T>
 }
 
 export function send<T>(

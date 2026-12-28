@@ -68,6 +68,33 @@ describe('apiFetch', () => {
     expect(error).toMatchObject({ status: 502, message: 'Request failed (502)' })
   })
 
+  it('says the server is out of reach when the connection drops partway', async () => {
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('{"email":'))
+        controller.error(new TypeError('network error'))
+      },
+    })
+    stubFetch(new Response(body))
+
+    const error = await failure('/me')
+
+    expect(error).toBeInstanceOf(UnreachableError)
+    expect(error).toMatchObject({ message: "Can't reach the server. Check your connection." })
+  })
+
+  it('explains an answer that is not JSON', async () => {
+    stubFetch(new Response('<html>Welcome</html>'))
+
+    const error = await failure('/me')
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({
+      status: 200,
+      message: "The server's answer didn't make sense. Try again in a moment.",
+    })
+  })
+
   it('returns undefined for an empty 204 response', async () => {
     stubFetch(new Response(null, { status: 204 }))
 

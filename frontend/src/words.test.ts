@@ -19,6 +19,8 @@ describe('statusText', () => {
   it.each<[Status, string | null, string]>([
     ['overdue', '2027-01-09', 'Overdue 6 days'],
     ['overdue', '2027-01-14', 'Overdue 1 day'],
+    // Loaded before midnight, so the status is a day behind.
+    ['due_soon', '2027-01-14', 'Overdue 1 day'],
     ['due_soon', '2027-01-15', 'Due today'],
     ['due_soon', '2027-01-16', 'Due tomorrow'],
     ['due_soon', '2027-01-29', 'Due in 14 days'],

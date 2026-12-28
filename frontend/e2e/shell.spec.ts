@@ -37,6 +37,28 @@ test('a new screen sets the title and takes focus to its heading', async ({ page
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
 })
 
+test('going back to the page the app was opened on focuses its heading', async ({ page }) => {
+  await page.goto('/')
+  await tabs(page).nth(2).click()
+  await expect(page).toHaveTitle('Dogs · Pet health')
+
+  await page.goBack()
+
+  await expect(page).toHaveTitle('Today · Pet health')
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
+})
+
+test('a reload leaves focus where the browser puts it', async ({ page }) => {
+  await page.goto('/')
+  await tabs(page).nth(2).click()
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
+
+  await page.reload()
+
+  await expect(page).toHaveTitle('Dogs · Pet health')
+  await expect(page.locator('body')).toBeFocused()
+})
+
 test('uses Figtree, served by the app', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('body')).toHaveCSS('font-family', /^"?Figtree/)
@@ -65,6 +87,17 @@ test('follows the system theme until one is chosen', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await page.reload()
   await expect(body).toHaveCSS('background-color', DARK)
+})
+
+test('a saved theme is there before the app has started', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.addInitScript(() => localStorage.setItem('theme', 'dark'))
+  await page.route('**/assets/*.js', (route) => route.abort())
+
+  await page.goto('/')
+
+  await expect(page.locator('#root')).toBeEmpty()
+  await expect(page.locator('body')).toHaveCSS('background-color', DARK)
 })
 
 test('an expired session offers to sign in again', async ({ page }) => {
