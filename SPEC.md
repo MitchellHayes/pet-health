@@ -59,7 +59,7 @@ Dates with no time are stored as `YYYY-MM-DD`. "Today" uses the `TZ` setting, ne
 - is_rabies, active
 
 **care_events:** one time it was given
-- id, care_item_id, given_on, next_due_as_printed (nullable)
+- id, care_item_id, given_on, next_due_as_printed (nullable): for a med, the next date the user confirmed
 - product, lot_number, tag_number, duration_label (all nullable)
 - clinic, notes, document_id (nullable), created_by, created_at
 
@@ -74,11 +74,12 @@ A care item can have a `next_due` before it has ever been given. That covers a p
 ### Rules
 
 1. Status comes from `next_due`: before today is **overdue**, within 30 days is **due soon**, later is **current**. No date is **date needed**. An item never given is never "current".
-2. Saving an event updates its item's `next_due`. An event older than the latest one must not change it.
+2. Saving an event updates its item's `next_due`. An event older than the latest one must not change it. Rule 7 covers two events on one day.
 3. **Never calculate a shot's next due date.** If the paperwork has none, leave it blank and show "date needed".
 4. Meds with a repeat may suggest a next date, which the user can change before saving. A monthly med given on Jan 31 is next due on the last day of February.
 5. The dog ring counts active shots that have been given and are not past their due date, out of all active shots. "Due soon" counts. "Overdue", "date needed" and never given do not.
 6. Editing, deleting or undoing an event recalculates the item from its remaining events. If none remain, `next_due` goes back to `initial_next_due`. Confirm before deleting; Undo needs no confirmation.
+7. Two events for one item on the same day are both kept and both shown, each with its own details. Neither replaces the other. The item's `next_due` is the earliest date among them, ignoring any with no date, so a reminder can come early but never late.
 
 ## API
 
@@ -87,7 +88,7 @@ All under `/api`, JSON, with an OpenAPI schema.
 - Create, read, update and delete for `dogs`, `care-items`, `care-events`, `visits`, `weights`
 - `POST /documents`, `GET /documents/{id}/file`, `DELETE /documents/{id}`
 - `GET /today`: status headline, dog rings, overdue items, upcoming items
-- `GET /dogs/{id}/vaccine-proof`: dog details, plus the latest event for every active shot with given date, next due, status and document ID. Rabies comes first and includes its tag number.
+- `GET /dogs/{id}/vaccine-proof`: dog details, plus the latest event for every active shot (every event from the latest date, if there are several) with given date, next due, status and document ID. Rabies comes first and includes its tag number.
 - `GET /dogs/{id}/vaccine-summary.pdf`: the same facts as a one-page PDF to share
 - `GET /summary`: per dog, the next due item, days left, overdue flag and latest weight. No clinic, notes, tag numbers or documents.
 - `POST /calendar/rotate`: makes a new feed URL and kills the old one
@@ -112,7 +113,7 @@ Send `Cache-Control: private, no-store` on every API, document and calendar resp
 | Screen | Mockup | Notes |
 | --- | --- | --- |
 | Today | `Main` | The headline states the most urgent fact. Design the all-clear state too. |
-| Dog profile | `Takumi` | One shared screen for both dogs, with weight chart, shots, meds and visits. |
+| Dog profile | `Takumi` | One shared screen for both dogs, with weight chart, shots, meds and visits. Lists every event with who added it, including two on the same day. |
 | Vaccine proof | `Certificate` | Rabies on top, all other shots with dates below, and a switch between dogs. Always light mode, for bright front desks. |
 | Add a record | `Add` | Tabs for shot, med, visit and weight. The mockup has no Visit tab yet, so match the others. Remembers the last clinic. |
 | Settings | None | Edit dogs and care items, theme, calendar URL, backup status. |
@@ -125,13 +126,14 @@ Send `Cache-Control: private, no-store` on every API, document and calendar resp
 ### Vaccine proof
 
 - List every active shot, including expired ones and ones with no record. Never hide a gap.
+- If a shot's latest date has more than one event, show them all, on the screen and in the summary PDF.
 - Label the summary PDF "Owner's record" with the date it was made. It must not look like a vet's document. Original paperwork stays one tap away.
 - Leave out notes, meds, weights and home address.
 
 ### Offline
 
 - Installable to the Home Screen. The app shell loads with no connection.
-- After every successful sync, save each dog's vaccine proof, summary PDF, and the paperwork for the latest event of each shot. Show when it was last updated.
+- After every successful sync, save each dog's vaccine proof, summary PDF, and the paperwork for the latest event of each shot, or for every event from the latest date if there are several. Show when it was last updated.
 - Work out each shot's status from today's date on the phone, so an old saved copy never shows an expired shot as current.
 - Say "Saved offline" only after reading the saved copy back.
 - Offline is read-only. Disable saving and say why. No sync queue.
@@ -218,7 +220,7 @@ Keep the last three releases. Running the role twice with no changes must change
 Stop for review after each step.
 
 1. Project skeleton, database, access checks and their tests
-2. Dogs, care items, events and the date rules
+2. Dogs, care items, events, visits, weights and the date rules
 3. Today, dog profile and Add screens in both themes
 4. Uploads, vaccine proof and offline
 5. Calendar feed, summary endpoint and backups
