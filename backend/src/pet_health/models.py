@@ -1,0 +1,154 @@
+"""The database tables. Migrations must be kept in step with these."""
+
+from datetime import date, datetime, timezone
+
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    MetaData,
+    TypeDecorator,
+    false,
+    true,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+NAMING_CONVENTION = {
+    "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+    "uq": "uq_%(table_name)s_%(column_0_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+    "pk": "pk_%(table_name)s",
+}
+
+
+class UtcDateTime(TypeDecorator):
+    """A moment in time, stored as UTC. SQLite itself keeps no time zone."""
+
+    impl = DateTime
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect) -> datetime | None:
+        if value is None:
+            return None
+        if value.utcoffset() is None:
+            raise ValueError("datetime must have a time zone")
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+
+    def process_result_value(self, value: datetime | None, dialect) -> datetime | None:
+        return None if value is None else value.replace(tzinfo=timezone.utc)
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+def _dog_id() -> Mapped[int]:
+    return mapped_column(ForeignKey("dogs.id", ondelete="RESTRICT"))
+
+
+def _document_id() -> Mapped[int | None]:
+    return mapped_column(ForeignKey("documents.id", ondelete="SET NULL"))
+
+
+class Dog(Base):
+    __tablename__ = "dogs"
+    __table_args__ = (CheckConstraint("sex IN ('female', 'male')", name="sex"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    sex: Mapped[str]
+    breed: Mapped[str]
+    birth_date: Mapped[date | None]
+    birth_date_is_estimate: Mapped[bool] = mapped_column(server_default=false())
+    # dogs and documents refer to each other; use_alter lets SQLAlchemy order the tables.
+    photo_document_id: Mapped[int | None] = mapped_column(
+        ForeignKey("documents.id", ondelete="SET NULL", use_alter=True)
+    )
+
+
+class CareItem(Base):
+    __tablename__ = "care_items"
+    __table_args__ = (
+        CheckConstraint("kind IN ('shot', 'med')", name="kind"),
+        CheckConstraint("repeat_unit IN ('day', 'week', 'month', 'year')", name="repeat_unit"),
+        CheckConstraint("(repeat_every IS NULL) = (repeat_unit IS NULL)", name="repeat_pair"),
+        CheckConstraint("kind = 'med' OR repeat_every IS NULL", name="repeat_meds_only"),
+        CheckConstraint("repeat_every > 0", name="repeat_every_positive"),
+        CheckConstraint("kind = 'shot' OR NOT is_rabies", name="rabies_shots_only"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    dog_id: Mapped[int] = _dog_id()
+    kind: Mapped[str]
+    name: Mapped[str]
+    initial_next_due: Mapped[date | None]
+    next_due: Mapped[date | None]
+    repeat_every: Mapped[int | None]
+    repeat_unit: Mapped[str | None]
+    is_rabies: Mapped[bool] = mapped_column(server_default=false())
+    active: Mapped[bool] = mapped_column(server_default=true())
+
+
+class CareEvent(Base):
+    __tablename__ = "care_events"
+    __table_args__ = (Index(None, "care_item_id", "given_on"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    care_item_id: Mapped[int] = mapped_column(ForeignKey("care_items.id", ondelete="RESTRICT"))
+    given_on: Mapped[date]
+    next_due_as_printed: Mapped[date | None]
+    product: Mapped[str | None]
+    lot_number: Mapped[str | None]
+    tag_number: Mapped[str | None]
+    duration_label: Mapped[str | None]
+    clinic: Mapped[str | None]
+    notes: Mapped[str | None]
+    document_id: Mapped[int | None] = _document_id()
+    created_by: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
+class Visit(Base):
+    __tablename__ = "visits"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    dog_id: Mapped[int] = _dog_id()
+    visited_on: Mapped[date]
+    clinic: Mapped[str | None]
+    reason: Mapped[str | None]
+    notes: Mapped[str | None]
+    document_id: Mapped[int | None] = _document_id()
+
+
+class Weight(Base):
+    __tablename__ = "weights"
+    __table_args__ = (CheckConstraint("weight_lb > 0", name="weight_lb_positive"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    dog_id: Mapped[int] = _dog_id()
+    weighed_on: Mapped[date]
+    weight_lb: Mapped[float]
+
+
+class Document(Base):
+    __tablename__ = "documents"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    dog_id: Mapped[int] = _dog_id()
+    original_name: Mapped[str]
+    stored_name: Mapped[str] = mapped_column(unique=True)
+    mime_type: Mapped[str]
+    size: Mapped[int]
+    sha256: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
+class CalendarFeed(Base):
+    __tablename__ = "calendar_feed"
+    __table_args__ = (CheckConstraint("id = 1", name="single_row"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    secret: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)

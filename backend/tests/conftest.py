@@ -1,6 +1,7 @@
 import pytest
 
 from pet_health.config import Settings
+from pet_health.db import make_engine, migrate
 
 
 @pytest.fixture(autouse=True)
@@ -26,3 +27,11 @@ def settings_values(tmp_path) -> dict:
 @pytest.fixture
 def settings(settings_values) -> Settings:
     return Settings(_env_file=None, **settings_values)
+
+
+@pytest.fixture
+def engine(tmp_path):
+    engine = make_engine(tmp_path)
+    migrate(engine)
+    yield engine
+    engine.dispose()
