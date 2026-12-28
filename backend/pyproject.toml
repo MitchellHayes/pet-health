@@ -10,14 +10,15 @@ requires-python = ">=3.13"
 dependencies = [
     "alembic",
     "fastapi",
+    "httpx2",
     "pydantic-settings",
+    "pyjwt[crypto]",
     "sqlalchemy",
     "tzdata",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "httpx2",
     "pytest",
 ]
 
