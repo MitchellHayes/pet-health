@@ -128,6 +128,7 @@ MESSAGES = {
     "float_type": "Enter a number",
     "float_parsing": "Enter a number",
     "int_parsing": "Enter a number",
+    "int_from_float": "Enter a whole number",
     "finite_number": "Enter a number",
     "greater_than": "Must be more than {gt}",
     "less_than_equal": "Must be {le} or less",

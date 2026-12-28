@@ -5,7 +5,11 @@ import { addDog, addEvent, addItem, expect, expectAccessible, reset, shift, test
 const LIGHT = 'rgb(241, 243, 241)'
 const DARK = 'rgb(0, 0, 0)'
 
-test.beforeEach(({ request }) => reset(request))
+// With no dogs, every screen leads to setup.
+test.beforeEach(async ({ request }) => {
+  await reset(request)
+  await addDog(request)
+})
 
 const tabs = (page: Page) => page.getByRole('navigation', { name: 'Main' }).getByRole('link')
 

@@ -27,10 +27,16 @@ def message(response, field: str) -> str:
         ("weights", {"weight_lb": "heavy"}, "weight_lb", "Enter a number"),
         ("weights", {"weight_lb": 0}, "weight_lb", "Must be more than 0"),
         ("weights", {"weight_lb": 301}, "weight_lb", "Must be 300 or less"),
+        (
+            "care-items",
+            {"kind": "med", "name": "Chew", "repeat_every": 1.5, "repeat_unit": "month"},
+            "repeat_every",
+            "Enter a whole number",
+        ),
     ],
 )
 def test_messages(api, dog, path, body, field, expected):
-    if path == "visits":
+    if path in ("visits", "care-items"):
         body = {"dog_id": dog["id"]} | body
     elif path == "weights":
         body = {"dog_id": dog["id"], "weighed_on": "2027-03-01"} | body

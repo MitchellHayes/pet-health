@@ -27,7 +27,7 @@ export const test = base.extend<{ onlyLocalRequests: void }>({
 
 async function call<T>(
   request: APIRequestContext,
-  method: 'GET' | 'POST' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   data?: unknown,
 ): Promise<T> {
@@ -73,6 +73,16 @@ export function addEvent(
   fields: Pick<EventFields, 'care_item_id' | 'given_on'> & Partial<EventFields>,
 ): Promise<CareEvent> {
   return call(request, 'POST', '/care-events', fields)
+}
+
+/** Replaces a whole record, as the other person's phone might. */
+export function replace(request: APIRequestContext, path: string, data: unknown): Promise<unknown> {
+  return call(request, 'PUT', path, data)
+}
+
+/** Every record of one sort, such as `/dogs`. */
+export function list<T>(request: APIRequestContext, path: string): Promise<T[]> {
+  return call(request, 'GET', path)
 }
 
 /** The server's date, which may not be this machine's. */

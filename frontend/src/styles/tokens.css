@@ -21,6 +21,10 @@
   --chart-fill: light-dark(#d5ebe7, #123a35);
   --takumi: #ffb36b;
   --enzo: #d9b5a2;
+  /* Enzo's drawing. It is lighter in the dark, to stand out from black. */
+  --enzo-face: light-dark(#6e4231, #a06b53);
+  --enzo-ears: light-dark(#47281d, #6f4433);
+  --enzo-muzzle: light-dark(#8b5b46, #c08b72);
 }
 
 :root[data-theme='light'] {

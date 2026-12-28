@@ -1,0 +1,353 @@
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+
+import { apiFetch, send } from '../api'
+import { ConfirmDialog } from '../components/ConfirmDialog'
+import { DogFace } from '../components/DogFace'
+import { Heading } from '../components/Heading'
+import { LoadError } from '../components/LoadError'
+import { useMessage } from '../components/Message'
+import { DogForm } from '../forms/DogForm'
+import { itemBody, ItemForm } from '../forms/ItemForm'
+import { FormProblem, useSubmit } from '../forms/useSubmit'
+import { type Theme, theme } from '../theme'
+import type { CareItem, Dog } from '../types'
+import { useLoad } from '../useLoad'
+import { repeatText } from '../words'
+
+export function Settings() {
+  const dogs = useLoad<Dog[]>('/dogs')
+  const items = useLoad<CareItem[]>('/care-items')
+  const message = useMessage()
+  const error = dogs.error ?? items.error
+  const loaded = dogs.data && items.data
+
+  return (
+    <>
+      <Heading title="Settings" />
+      {error && <LoadError error={error} reload={dogs.error ? dogs.reload : items.reload} />}
+      {loaded && (
+        <>
+          {dogs.data!.map((dog) => (
+            <DogCard
+              key={dog.id}
+              dog={dog}
+              items={items.data!.filter((item) => item.dog_id === dog.id && item.active)}
+              onAdded={(item) => {
+                message.show(`Added ${item.name}`)
+                void items.reload()
+              }}
+            />
+          ))}
+          <Reveal label="Add a dog">
+            {(close) => (
+              <DogForm
+                onSaved={(dog) => {
+                  message.show(`Added ${dog.name}`)
+                  // Closed before the reload, so that there is no form left to send twice.
+                  close()
+                  void dogs.reload()
+                }}
+              />
+            )}
+          </Reveal>
+          <NotTracked dogs={dogs.data!} items={items.data!} reload={items.reload} />
+        </>
+      )}
+      <ThemeChoice />
+    </>
+  )
+}
+
+function ItemLink({ item, children }: { item: CareItem; children?: ReactNode }) {
+  const { kind, repeat_every: every, repeat_unit: unit } = item
+  const about =
+    kind === 'shot' ? 'Shot' : every && unit ? `Med, ${repeatText(every, unit).toLowerCase()}` : 'Med'
+  return (
+    <Link to={`/settings/items/${item.id}`} data-item={item.id} className="row-link">
+      <strong>{item.name}</strong>
+      <span className="muted">{children ?? about}</span>
+    </Link>
+  )
+}
+
+function DogCard({
+  dog,
+  items,
+  onAdded,
+}: {
+  dog: Dog
+  items: CareItem[]
+  onAdded(item: CareItem): void
+}) {
+  return (
+    <section className="card" aria-labelledby={`dog-${dog.id}`}>
+      <div className="dog-title">
+        <DogFace name={dog.name} size={48} />
+        <h2 id={`dog-${dog.id}`}>{dog.name}</h2>
+        <Link to={`/settings/dogs/${dog.id}`} className="button secondary">
+          Edit <span className="visually-hidden">{dog.name}</span>
+        </Link>
+      </div>
+      {items.length > 0 && (
+        <ul className="rows">
+          {items.map((item) => (
+            <li key={item.id}>
+              <ItemLink item={item} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <Reveal
+        label={
+          <>
+            Add a shot or med <span className="visually-hidden">for {dog.name}</span>
+          </>
+        }
+      >
+        {(close) => (
+          <ItemForm
+            dogId={dog.id}
+            onSaved={(item) => {
+              onAdded(item)
+              close()
+            }}
+          />
+        )}
+      </Reveal>
+    </section>
+  )
+}
+
+/** A button that opens a form in its place, and takes focus back when the form closes. */
+function Reveal({ label, children }: { label: ReactNode; children(close: () => void): ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const wasOpen = useRef(false)
+
+  useEffect(() => {
+    if (open) panel.current?.querySelector<HTMLElement>('input:not([type=radio])')?.focus()
+    else if (wasOpen.current) button.current?.focus()
+    wasOpen.current = open
+  }, [open])
+
+  if (!open) {
+    return (
+      <button ref={button} type="button" className="button secondary" onClick={() => setOpen(true)}>
+        {label}
+      </button>
+    )
+  }
+  return (
+    <div ref={panel} className="form">
+      {children(() => setOpen(false))}
+      <button type="button" className="button secondary" onClick={() => setOpen(false)}>
+        Cancel
+      </button>
+    </div>
+  )
+}
+
+function NotTracked({
+  dogs,
+  items,
+  reload,
+}: {
+  dogs: Dog[]
+  items: CareItem[]
+  reload(): Promise<unknown>
+}) {
+  const message = useMessage()
+  const submit = useSubmit()
+  const [restored, setRestored] = useState<number | null>(null)
+  const inactive = items.filter((item) => !item.active)
+
+  // Its button goes with its row, so focus follows it back to the dog's list.
+  useEffect(() => {
+    if (restored !== null) document.querySelector<HTMLElement>(`[data-item="${restored}"]`)?.focus()
+  }, [restored])
+
+  function trackAgain({ id, name }: CareItem) {
+    void submit.run(
+      async () => {
+        const item = await apiFetch<CareItem>(`/care-items/${id}`)
+        await send('PUT', `/care-items/${id}`, { ...itemBody(item), active: true })
+        await reload()
+      },
+      () => {
+        message.show(`Tracking ${name} again`)
+        setRestored(id)
+      },
+    )
+  }
+
+  if (inactive.length === 0) return null
+  return (
+    <section ref={submit.ref} className="card" aria-labelledby="not-tracked">
+      <h2 id="not-tracked">Not tracked</h2>
+      <FormProblem submit={submit} />
+      <ul className="rows">
+        {inactive.map((item) => (
+          <li key={item.id} className="with-button">
+            <ItemLink item={item}>For {dogs.find((dog) => dog.id === item.dog_id)?.name}</ItemLink>
+            <button
+              type="button"
+              className="button secondary"
+              aria-describedby={`stopped-${item.id}`}
+              disabled={submit.saving}
+              onClick={() => trackAgain(item)}
+            >
+              Track again
+            </button>
+            <span id={`stopped-${item.id}`} hidden>
+              {item.name}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+const THEMES: [Theme, string][] = [
+  ['auto', 'Same as phone'],
+  ['light', 'Light'],
+  ['dark', 'Dark'],
+]
+
+function ThemeChoice() {
+  const [chosen, setChosen] = useState(theme.get)
+  return (
+    <fieldset className="card choices">
+      <legend>Theme</legend>
+      {THEMES.map(([value, label]) => (
+        <label key={value}>
+          <input
+            type="radio"
+            name="theme"
+            checked={chosen === value}
+            onChange={() => {
+              theme.set(value)
+              setChosen(value)
+            }}
+          />
+          {label}
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
+function BackToSettings() {
+  return (
+    <Link to="/settings" className="back" aria-label="Back to Settings">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M15 5 L8 12 L15 19" />
+      </svg>
+    </Link>
+  )
+}
+
+export function EditDog() {
+  const { id } = useParams()
+  const { data, error, reload } = useLoad<Dog>(`/dogs/${id}`)
+  const navigate = useNavigate()
+  const message = useMessage()
+
+  return (
+    <>
+      <BackToSettings />
+      <Heading title={data ? `Edit ${data.name}` : 'Edit dog'} />
+      {error && <LoadError error={error} reload={reload} />}
+      {data && (
+        <DogForm
+          key={data.id}
+          dog={data}
+          onSaved={(dog) => {
+            message.show(`Saved ${dog.name}`)
+            navigate('/settings')
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+export function EditItem() {
+  const { id } = useParams()
+  const { data, error, reload } = useLoad<CareItem>(`/care-items/${id}`)
+  const navigate = useNavigate()
+  const message = useMessage()
+
+  function leave(text: string) {
+    message.show(text)
+    navigate('/settings')
+  }
+
+  return (
+    <>
+      <BackToSettings />
+      <Heading title={data ? `Edit ${data.name}` : 'Edit shot or med'} />
+      {error && <LoadError error={error} reload={reload} />}
+      {data && (
+        <>
+          <ItemForm
+            key={data.id}
+            dogId={data.dog_id}
+            item={data}
+            onSaved={(item) => leave(`Saved ${item.name}`)}
+          />
+          <StopOrDelete item={data} onDone={leave} />
+        </>
+      )}
+    </>
+  )
+}
+
+/** An item with records is kept for them, so it can only stop being tracked. */
+function StopOrDelete({ item, onDone }: { item: CareItem; onDone(text: string): void }) {
+  const submit = useSubmit()
+  const [asking, setAsking] = useState(false)
+  const given = item.latest_events.length > 0
+
+  if (given && !item.active) return null
+
+  function stop() {
+    void submit.run(
+      () => send('PUT', `/care-items/${item.id}`, { ...itemBody(item), active: false }),
+      () => onDone(`Stopped tracking ${item.name}`),
+    )
+  }
+
+  function remove() {
+    setAsking(false)
+    void submit.run(
+      () => send('DELETE', `/care-items/${item.id}`),
+      () => onDone(`Deleted ${item.name}`),
+    )
+  }
+
+  return (
+    <div ref={submit.ref} className="form">
+      <FormProblem submit={submit} />
+      <button
+        type="button"
+        className={given ? 'button secondary' : 'button danger'}
+        disabled={submit.saving}
+        onClick={given ? stop : () => setAsking(true)}
+      >
+        {given ? 'Stop tracking' : 'Delete'}
+      </button>
+      {asking && (
+        <ConfirmDialog
+          title={`Delete ${item.name}?`}
+          text="It has never been given, so no records go with it."
+          confirmLabel="Delete"
+          onConfirm={remove}
+          onCancel={() => setAsking(false)}
+        />
+      )}
+    </div>
+  )
+}
