@@ -12,6 +12,7 @@ from pet_health.access.keys import KeyCache, fetch_keys
 from pet_health.access.middleware import AccessMiddleware
 from pet_health.config import Settings
 from pet_health.db import make_engine
+from pet_health.frontend import add_frontend
 
 
 def create_app(
@@ -41,4 +42,5 @@ def create_app(
     def me(request: Request) -> dict[str, str]:
         return {"email": request.state.user_email}
 
+    add_frontend(app, settings.frontend_dir)
     return app
