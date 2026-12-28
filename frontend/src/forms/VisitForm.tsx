@@ -16,12 +16,14 @@ export function VisitForm({
   today,
   onSaved,
   dogName,
+  onSaving,
 }: {
   dogId: number
   visit?: Visit
   today: string
   onSaved(visit: Visit): void
   dogName?: string
+  onSaving?(saving: boolean): void
 }) {
   const form = useRecordForm<Visit, { clinic: string; reason: string; notes: string }>({
     draftKey: visit ? `visit:${visit.id}` : 'new:visit',
@@ -35,6 +37,7 @@ export function VisitForm({
     what: { name: 'Visit', dogName },
     list: `/visits?dog_id=${dogId}`,
     dayOf: (each) => each.visited_on,
+    onSaving,
   })
   const { submit, values, change, day } = form
   const { errors } = submit

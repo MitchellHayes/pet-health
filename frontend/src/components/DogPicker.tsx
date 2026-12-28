@@ -4,10 +4,12 @@ import { DogFace } from './DogFace'
 export function DogPicker({
   dogs,
   value,
+  disabled,
   onChange,
 }: {
   dogs: { id: number; name: string }[]
   value: number
+  disabled?: boolean
   onChange(id: number): void
 }) {
   return (
@@ -17,6 +19,7 @@ export function DogPicker({
           key={dog.id}
           type="button"
           aria-pressed={dog.id === value}
+          disabled={disabled}
           onClick={() => onChange(dog.id)}
         >
           <DogFace name={dog.name} size={40} />

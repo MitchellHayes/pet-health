@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 
 import { DogPicker } from '../components/DogPicker'
@@ -66,7 +66,19 @@ function Record({
   const message = useMessage()
   // Kept apart from the list, so that a new item stays chosen even if that can't be reloaded.
   const [added, setAdded] = useState<CareItem[]>([])
+  // While something is saved, what it is for can't change.
+  const [savingRecord, setSavingRecord] = useState(false)
+  const [savingItem, setSavingItem] = useState(false)
+  const saving = savingRecord || savingItem
   const list = useRef<HTMLSelectElement>(null)
+  const focusList = useRef(false)
+
+  // The button that added an item has gone. The list can take focus once it is enabled again.
+  useEffect(() => {
+    if (!focusList.current || saving) return
+    focusList.current = false
+    list.current?.focus()
+  })
 
   const active = [...items, ...added.filter(({ id }) => !items.some((item) => item.id === id))].filter(
     (item) => item.active,
@@ -103,6 +115,7 @@ function Record({
       <Field label={isShot ? 'Vaccine' : 'Medicine'} name="care_item_id" error={problem}>
         <select
           ref={list}
+          disabled={saving}
           value={item?.id ?? (isAdding ? NEW : '')}
           onChange={(event) => pick({ item: event.target.value })}
         >
@@ -124,13 +137,12 @@ function Record({
             dogId={dog.id}
             kind={kind}
             short
-            reloadItems={reloadItems}
+            onSaving={setSavingItem}
             onSaved={(created) => {
               message.show(`Added ${created.name}`)
               setAdded((before) => [...before, created])
               pick({ item: String(created.id) })
-              // The button that was pressed goes away.
-              list.current?.focus()
+              focusList.current = true
               void reloadItems()
             }}
           />
@@ -147,6 +159,7 @@ function Record({
             key={value}
             type="button"
             aria-pressed={value === tab}
+            disabled={saving}
             onClick={() => value !== tab && pick({ tab: value })}
           >
             {label}
@@ -156,6 +169,7 @@ function Record({
       <DogPicker
         dogs={dogs}
         value={dog.id}
+        disabled={saving}
         onChange={(dogId) => dogId !== dog.id && pick({ dogId })}
       />
       {(tab === 'shot' || tab === 'med') && (
@@ -164,16 +178,30 @@ function Record({
           kind={tab}
           item={item}
           today={today}
+          dogId={dog.id}
           dogName={dog.name}
+          onSaving={setSavingRecord}
           picker={picker(tab)}
           onSaved={() => saved(item!.name)}
         />
       )}
       {tab === 'visit' && (
-        <VisitForm dogId={dog.id} today={today} dogName={dog.name} onSaved={() => saved('Visit')} />
+        <VisitForm
+          dogId={dog.id}
+          today={today}
+          dogName={dog.name}
+          onSaving={setSavingRecord}
+          onSaved={() => saved('Visit')}
+        />
       )}
       {tab === 'weight' && (
-        <WeightForm dogId={dog.id} today={today} dogName={dog.name} onSaved={() => saved('Weight')} />
+        <WeightForm
+          dogId={dog.id}
+          today={today}
+          dogName={dog.name}
+          onSaving={setSavingRecord}
+          onSaved={() => saved('Weight')}
+        />
       )}
     </>
   )

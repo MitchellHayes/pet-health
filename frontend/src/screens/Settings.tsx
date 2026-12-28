@@ -7,8 +7,9 @@ import { DogFace } from '../components/DogFace'
 import { Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
 import { useMessage } from '../components/Message'
-import { DogForm } from '../forms/DogForm'
-import { itemBody, ItemForm, type ItemFormHandle } from '../forms/ItemForm'
+import { DogForm, NEW_DOG } from '../forms/DogForm'
+import { itemBody, ItemForm, type ItemFormHandle, newItemKey } from '../forms/ItemForm'
+import { hasDraft } from '../forms/useDraft'
 import { FormProblem, useSubmit } from '../forms/useSubmit'
 import { type Theme, theme } from '../theme'
 import type { CareItem, Dog } from '../types'
@@ -39,7 +40,7 @@ export function Settings() {
               }}
             />
           ))}
-          <Reveal label="Add a dog">
+          <Reveal label="Add a dog" draftKey={NEW_DOG}>
             {(close) => (
               <DogForm
                 onCancel={close}
@@ -105,6 +106,7 @@ function DogCard({
             Add a shot or med <span className="visually-hidden">for {dog.name}</span>
           </>
         }
+        draftKey={newItemKey(dog.id)}
       >
         {(close) => (
           <ItemForm
@@ -123,10 +125,19 @@ function DogCard({
 
 /**
  * A button that opens a form in its place, and takes focus back when the form closes. The form
- * is given `close` for its Cancel button.
+ * is given `close` for its Cancel button. It starts open if something typed into the form is
+ * waiting under `draftKey`, as after signing in again.
  */
-function Reveal({ label, children }: { label: ReactNode; children(close: () => void): ReactNode }) {
-  const [open, setOpen] = useState(false)
+function Reveal({
+  label,
+  draftKey,
+  children,
+}: {
+  label: ReactNode
+  draftKey: string
+  children(close: () => void): ReactNode
+}) {
+  const [open, setOpen] = useState(() => hasDraft(draftKey))
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const wasOpen = useRef(false)
@@ -282,6 +293,7 @@ export function EditItem() {
   const navigate = useNavigate()
   const message = useMessage()
   const form = useRef<ItemFormHandle>(null)
+  const [saving, setSaving] = useState(false)
 
   function leave(text: string) {
     message.show(text)
@@ -300,9 +312,10 @@ export function EditItem() {
             key={data.id}
             dogId={data.dog_id}
             item={data}
+            onSaving={setSaving}
             onSaved={(item) => leave(`Saved ${item.name}`)}
           />
-          <StopOrDelete item={data} form={form} reload={reload} onDone={leave} />
+          <StopOrDelete item={data} form={form} saving={saving} reload={reload} onDone={leave} />
         </>
       )}
     </>
@@ -313,11 +326,14 @@ export function EditItem() {
 function StopOrDelete({
   item,
   form,
+  saving,
   reload,
   onDone,
 }: {
   item: CareItem
   form: RefObject<ItemFormHandle | null>
+  /** Whether the form is being saved, which stopping would undo. */
+  saving: boolean
   reload(): Promise<unknown>
   onDone(text: string): void
 }) {
@@ -360,7 +376,7 @@ function StopOrDelete({
         <button
           type="button"
           className={given ? 'button secondary' : 'button danger'}
-          disabled={submit.saving}
+          disabled={saving || submit.saving}
           onClick={() => {
             if (!given) setAsking('delete')
             // It saves the item as it was, so anything typed above would be lost.

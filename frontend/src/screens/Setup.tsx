@@ -51,6 +51,7 @@ function ShotsAndMeds({ dogId, onAnotherDog }: { dogId: number; onAnotherDog(): 
   const [added, setAdded] = useState(0)
   const next = useRef<HTMLHeadingElement>(null)
   const form = useRef<ItemFormHandle>(null)
+  const [saving, setSaving] = useState(false)
   // Where the person was going, held while they are asked about what they typed.
   const [leaving, setLeaving] = useState<{ name: string; go(): void } | null>(null)
 
@@ -94,6 +95,7 @@ function ShotsAndMeds({ dogId, onAnotherDog }: { dogId: number; onAnotherDog(): 
           ref={form}
           key={added}
           dogId={dogId}
+          onSaving={setSaving}
           onSaved={(item) => {
             message.show(`Added ${item.name}`)
             setAdded((count) => count + 1)
@@ -102,10 +104,20 @@ function ShotsAndMeds({ dogId, onAnotherDog }: { dogId: number; onAnotherDog(): 
         />
       </section>
       <div className="actions">
-        <button type="button" className="button secondary" onClick={() => leave(onAnotherDog)}>
+        <button
+          type="button"
+          className="button secondary"
+          disabled={saving}
+          onClick={() => leave(onAnotherDog)}
+        >
           Add another dog
         </button>
-        <button type="button" className="button" onClick={() => leave(() => navigate('/'))}>
+        <button
+          type="button"
+          className="button"
+          disabled={saving}
+          onClick={() => leave(() => navigate('/'))}
+        >
           Done
         </button>
       </div>

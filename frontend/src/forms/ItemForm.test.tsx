@@ -24,7 +24,9 @@ test('the short form for a med asks for its name and repeat', async () => {
 
 // The Add screen puts it inside its own form, so it must not be a form itself.
 test('the short form saves on Enter without being a form', async () => {
-  const fetch = vi.fn(async () => Response.json({ id: 7 }, { status: 201 }))
+  const fetch = vi.fn(async (_url: string, init?: RequestInit) =>
+    init?.method === 'POST' ? Response.json({ id: 7 }, { status: 201 }) : Response.json([]),
+  )
   vi.stubGlobal('fetch', fetch)
   const onSaved = vi.fn()
   await render(<ItemForm dogId={1} kind="shot" short onSaved={onSaved} />)
@@ -37,8 +39,8 @@ test('the short form saves on Enter without being a form', async () => {
 
   expect(enter.defaultPrevented).toBe(true)
   expect(fetch).toHaveBeenCalledWith('/api/care-items', expect.objectContaining({ method: 'POST' }))
-  const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
-  expect(JSON.parse(init.body as string)).toEqual({
+  const [, init] = fetch.mock.calls.at(-1)!
+  expect(JSON.parse(init!.body as string)).toEqual({
     dog_id: 1,
     kind: 'shot',
     name: '',

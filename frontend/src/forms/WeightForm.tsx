@@ -15,12 +15,14 @@ export function WeightForm({
   today,
   onSaved,
   dogName,
+  onSaving,
 }: {
   dogId: number
   weight?: Weight
   today: string
   onSaved(weight: Weight): void
   dogName?: string
+  onSaving?(saving: boolean): void
 }) {
   const form = useRecordForm<Weight, { weight_lb: string }>({
     draftKey: weight ? `weight:${weight.id}` : 'new:weight',
@@ -30,6 +32,7 @@ export function WeightForm({
     what: { name: 'Weight', dogName },
     list: `/weights?dog_id=${dogId}`,
     dayOf: (each) => each.weighed_on,
+    onSaving,
   })
   const { submit, values, change, day } = form
   const { errors } = submit

@@ -1,5 +1,6 @@
 import { type ReactNode, useRef } from 'react'
 
+import { apiFetch, SessionExpiredError } from '../api'
 import { useMessage } from '../components/Message'
 import { shortDay } from '../dates'
 import { mayHaveHappened } from '../markGiven'
@@ -12,7 +13,7 @@ import { useSubmit } from './useSubmit'
  * What the forms for a shot, med, visit and weight share: what is typed, the day it was, and
  * saving it without adding it twice by accident.
  */
-export function useRecordForm<T, Values extends object>({
+export function useRecordForm<T extends { id: number }, Values extends object>({
   draftKey,
   initial,
   savedDay,
@@ -20,6 +21,7 @@ export function useRecordForm<T, Values extends object>({
   what,
   list,
   dayOf,
+  onSaving,
 }: {
   draftKey: string
   initial: Values
@@ -31,6 +33,8 @@ export function useRecordForm<T, Values extends object>({
   /** Where the records like this one are listed. Null if it isn't known yet. */
   list: string | null
   dayOf(record: T): string
+  /** Hears when a save starts and ends. */
+  onSaving?(saving: boolean): void
 }) {
   const isNew = savedDay === undefined
   const [values, setValues, draft] = useDraft(draftKey, initial)
@@ -40,29 +44,32 @@ export function useRecordForm<T, Values extends object>({
     savedDay ?? null,
   )
   const day = chosenDay ?? today
-  const submit = useSubmit()
+  const submit = useSubmit(onSaving)
   const message = useMessage()
   const { data, reload } = useLoad<T[]>(isNew ? list : null)
   const isSameDay = (record: T) => dayOf(record) === day
-  // Whether an earlier try may have been saved without that showing on the screen yet.
-  const unsure = useRef(false)
+  const sameDay = data?.filter(isSameDay) ?? []
+  // Whether an earlier try got no clear answer, so that it may have been saved.
+  const unresolved = useRef(false)
   const saved = useRef(false)
 
-  /** Makes sure that what is already logged for the day has been shown before adding to it. */
+  /**
+   * Makes sure that everything logged for the day has been shown before adding to it, by this
+   * form's last try or by the other person. Not with `reload`, which gives up if the person leaves.
+   */
   async function checkDay() {
-    if (data && !unsure.current) return
-    const records = await reload()
-    if (!records) {
+    const records = await apiFetch<T[]>(list!).catch((error: unknown) => {
+      if (error instanceof SessionExpiredError) throw error
       throw new Error(
-        unsure.current
+        unresolved.current
           ? CANNOT_CHECK
           : "Couldn't check what is already logged, so nothing was saved. Try again.",
       )
-    }
-    unsure.current = false
-    if (records.some(isSameDay)) {
-      throw new Error('Something is already logged for that day. Save again to add another record.')
-    }
+    })
+    const shown = new Set(sameDay.map(({ id }) => id))
+    if (records.filter(isSameDay).every(({ id }) => shown.has(id))) return
+    await reload()
+    throw new Error('Something is already logged for that day. Save again to add another record.')
   }
 
   /** What to say when a save got no clear answer. */
@@ -70,7 +77,6 @@ export function useRecordForm<T, Values extends object>({
     // Changing a record twice does no harm.
     if (!isNew) return "Couldn't confirm it saved. Save again to make sure."
     const records = await reload()
-    unsure.current = records === undefined
     if (!records) return CANNOT_CHECK
     return records.some(isSameDay)
       ? "Couldn't confirm it saved. Check what is already logged for that day before saving again."
@@ -82,7 +88,7 @@ export function useRecordForm<T, Values extends object>({
     const { name, dogName } = what
     const whole = dogName ? `${name} for ${dogName}` : name
     if (error === undefined) message.show(`${name} saved${dogName ? ` for ${dogName}` : ''}`)
-    else if (mayHaveHappened(error)) message.show(`Couldn't confirm ${whole} was saved`)
+    else if (unresolved.current || mayHaveHappened(error)) message.show(`Couldn't confirm ${whole} was saved`)
     else message.show(`${whole} wasn't saved`)
   }
 
@@ -98,7 +104,7 @@ export function useRecordForm<T, Values extends object>({
     day,
     setDay,
     /** The records already logged for the day. */
-    sameDay: data?.filter(isSameDay) ?? [],
+    sameDay,
     /** Does `work`, then `onSaved`, once. The form is finished then, and has to be replaced. */
     save(work: () => Promise<T>, onSaved: (record: T) => void) {
       if (saved.current) return
@@ -107,7 +113,10 @@ export function useRecordForm<T, Values extends object>({
       void submit.run(
         async () => {
           if (isNew) await checkDay()
-          const record = await work()
+          const record = await work().catch((error: unknown) => {
+            if (mayHaveHappened(error)) unresolved.current = true
+            throw error
+          })
           saved.current = true
           draft.clear()
           dayDraft.clear()

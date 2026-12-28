@@ -243,6 +243,9 @@ test('a suggestion still on its way is not skipped over', async ({ page, request
   expect(await events(request)).toEqual([])
   answer()
   await expect(field(page, 'Next due')).toHaveValue(/^\d{4}-/)
+  await expect(field(page, 'Next due')).toHaveAccessibleDescription(
+    'Suggested: every month. Change it if you need to.',
+  )
   await button(page, 'Save dose').click()
   await expect(message(page)).toHaveText('Chew saved for Takumi')
 })
@@ -287,7 +290,7 @@ test('a new vaccine stays chosen when the list cannot be loaded again', async ({
   await expect(chosen(page, 'Vaccine')).toHaveText('Lepto')
 })
 
-test('adding a vaccine whose answer is lost shows it in the list', async ({ page, request }) => {
+test('adding a vaccine whose answer is lost finds it and picks it', async ({ page, request }) => {
   await addDog(request)
   await loseAnswer(page, 'care-items')
   await page.goto('/add')
@@ -295,11 +298,8 @@ test('adding a vaccine whose answer is lost shows it in the list', async ({ page
   await field(page, 'Name').fill('Lepto')
   await button(page, 'Add shot').click()
 
-  await expect(problem(page)).toHaveText(
-    'Lepto is in the list above now. Choose it there.',
-  )
-  await expect(field(page, 'Name')).toHaveValue('Lepto')
-  await field(page, 'Vaccine').selectOption('Lepto')
+  await expect(message(page)).toHaveText('Added Lepto')
+  await expect(chosen(page, 'Vaccine')).toHaveText('Lepto')
   await button(page, 'Save shot').click()
   await expect(message(page)).toHaveText('Lepto saved for Takumi')
   expect(await items(request)).toHaveLength(1)
@@ -558,11 +558,13 @@ test('after losing the connection, a retry first shows what was logged', async (
   const { day, shot } = await seed(request)
   await open(page, shot)
   await expect(field(page, 'Vaccine')).toBeVisible()
+  let down = false
   await page.route('**/api/care-events', async (route) => {
+    down = true
     await route.fetch()
     await route.abort()
   })
-  await page.route('**/api/care-events?*', (route) => route.abort())
+  await page.route('**/api/care-events?*', (route) => (down ? route.abort() : route.continue()))
   await button(page, 'Save shot').click()
   await expect(problem(page)).toHaveText(
     "Couldn't confirm it saved, or check what is already logged. Try again when you are back online.",
@@ -636,12 +638,239 @@ test('leaving during a save still says how it went', async ({ page, request }) =
   sent = page.waitForRequest((each) => each.method() === 'POST')
   await button(page, 'Save shot').click()
   await sent
-  await button(page, 'Weight').click()
+  await page.getByRole('link', { name: 'Today' }).last().click()
+  await expect(page.getByRole('region', { name: 'Needs a due date' })).toContainText('Bordetella')
+  await expect(page.getByText('Given today')).toHaveCount(0)
   release(false)
   await expect(message(page)).toHaveText('Bordetella saved for Takumi')
+  // The screen loaded before it was saved, and catches up.
+  await expect(page.getByText('Given today')).toBeVisible()
+})
+
+/** Holds the posts to `path` until the function it gives is called. */
+async function holdPosts(page: Page, path: string) {
+  let release!: () => void
+  const released = new Promise<void>((resolve) => (release = resolve))
+  await page.route(`**/api/${path}`, async (route) => {
+    if (isPost(route)) await released
+    await route.continue()
+  })
+  return release
+}
+
+const nextPost = (page: Page) => page.waitForRequest((each) => each.method() === 'POST')
+
+test('tabs, dogs and the vaccine wait while saving', async ({ page, request }) => {
+  const { shot } = await seed(request)
+  await open(page, shot)
+  const waits = [button(page, 'Weight'), button(page, 'Enzo'), field(page, 'Vaccine')]
+
+  let release = await holdPosts(page, 'care-items')
+  await field(page, 'Vaccine').selectOption(ADD_NEW)
+  await field(page, 'Name').fill('Lepto')
+  let sent = nextPost(page)
+  await button(page, 'Add shot').click()
+  await sent
+  for (const control of waits) await expect(control).toBeDisabled()
+  release()
+  await expect(chosen(page, 'Vaccine')).toHaveText('Lepto')
+  for (const control of waits) await expect(control).toBeEnabled()
+
+  release = await holdPosts(page, 'care-events')
+  sent = nextPost(page)
+  await button(page, 'Save shot').click()
+  await sent
+  for (const control of waits) await expect(control).toBeDisabled()
+  release()
+  await expect(message(page)).toHaveText('Lepto saved for Takumi')
+})
+
+test('a save that ends late leaves the next form alone', async ({ page, request }) => {
+  const { shot, takumi } = await seed(request)
+  const release = await holdPosts(page, 'care-events')
+  await open(page, shot)
+  await page.getByText('More details').click()
+  await field(page, 'Lot number').fill('L-OLD')
+  const sent = nextPost(page)
+  await button(page, 'Save shot').click()
+  await sent
+  await page.getByRole('link', { name: 'Dogs' }).click()
+  await expect(page).toHaveURL('/dogs')
+  await page.getByRole('link', { name: 'Add a record' }).click()
+  await page.getByText('More details').click()
+  await expect(field(page, 'Lot number')).toHaveValue('')
+  await field(page, 'Lot number').fill('L-NEW')
+  release()
+  await expect(message(page)).toHaveText('Bordetella saved for Takumi')
+  await expect(field(page, 'Lot number')).toHaveValue('L-NEW')
+
+  // What the late save cleared was its own: this is still there after another tab.
+  expect(await page.evaluate(() => localStorage.getItem('draft:new:shot'))).toContain('L-NEW')
+  await button(page, 'Weight').click()
   await button(page, 'Shot').click()
+  await expect(field(page, 'Lot number')).toHaveValue('L-NEW')
+  await field(page, 'Vaccine').selectOption('Rabies')
+  await button(page, 'Save shot').click()
+  await expect(message(page)).toHaveText('Rabies saved for Takumi')
+  await expect(page).toHaveURL(`/dogs/${takumi.id}`)
+  expect((await events(request)).map((each) => each.lot_number).sort()).toEqual(['L-NEW', 'L-OLD'])
+})
+
+test('leaving after a lost answer never says it was not saved', async ({ page, request }) => {
+  const { shot } = await seed(request)
+  await open(page, shot)
+  await expect(chosen(page, 'Vaccine')).toHaveText('Bordetella')
+  let down = false
+  await page.route('**/api/care-events', async (route) => {
+    down = true
+    await route.fetch()
+    await route.abort()
+  })
+  await page.route('**/api/care-events?*', (route) => (down ? route.abort() : route.continue()))
+  await button(page, 'Save shot').click()
+  await expect(problem(page)).toHaveText(/^Couldn't confirm it saved/)
+
+  // The next try finds the record, but only after the person has left.
+  await page.unroute('**/api/care-events?*')
+  let release!: () => void
+  const released = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/care-events?*', async (route) => {
+    await released
+    await route.continue()
+  })
+  const asked = page.waitForRequest(/care-events\?/)
+  await button(page, 'Save shot').click()
+  await asked
+  await page.getByRole('link', { name: 'Dogs' }).click()
+  await expect(page).toHaveURL('/dogs')
+  release()
+  await expect(message(page)).toHaveText("Couldn't confirm Bordetella for Takumi was saved")
+  expect(await events(request)).toHaveLength(1)
+})
+
+test('another medicine gets its own suggestion, not the date edited for the last one', async ({ page, request }) => {
+  const { day, takumi, med } = await seed(request)
+  await addItem(request, {
+    dog_id: takumi.id, kind: 'med', name: 'Pill', repeat_every: 1, repeat_unit: 'day',
+  })
+  const due = field(page, 'Next due')
+  await open(page, med)
+  await expect(due).toHaveValue(/^\d{4}-/)
+  await due.fill(shift(day, 33))
+  await field(page, 'Medicine').selectOption('Pill')
+  await expect(due).toHaveValue(shift(day, 1))
+  await expect(due).toHaveAccessibleDescription(/every day/)
+
+  // The same by way of no medicine at all, and of another tab.
+  await due.fill(shift(day, 5))
+  await field(page, 'Medicine').selectOption('')
+  await field(page, 'Medicine').selectOption('Chew')
+  await expect(due).toHaveAccessibleDescription(/every month/)
+  await due.fill(shift(day, 33))
+  await button(page, 'Weight').click()
+  await button(page, 'Med').click()
+  await field(page, 'Medicine').selectOption('Pill')
+  await expect(due).toHaveValue(shift(day, 1))
+  await button(page, 'Save dose').click()
+  await expect(message(page)).toHaveText('Pill saved for Takumi')
+  expect(await events(request)).toMatchObject([{ next_due_as_printed: shift(day, 1) }])
+})
+
+test('going without a date is asked about for each medicine', async ({ page, request }) => {
+  const { takumi, med } = await seed(request)
+  await addItem(request, {
+    dog_id: takumi.id, kind: 'med', name: 'Pill', repeat_every: 1, repeat_unit: 'day',
+  })
+  await page.route('**/suggested-next-due?*', (route) => route.fulfill({ status: 500, body: '' }))
+  await page.route('**/api/care-events', (route) => route.fulfill({ status: 409, json: { detail: 'No' } }))
+  await open(page, med)
+  const dialog = page.getByRole('dialog', { name: 'Save without a next due date?' })
+  await expect(field(page, 'Next due')).toHaveAccessibleDescription(/^Couldn't suggest/)
+  await button(page, 'Save dose').click()
+  await button(dialog, 'Save').click()
+  await expect(problem(page)).toHaveText('No')
+
+  await field(page, 'Medicine').selectOption('Pill')
+  await expect(field(page, 'Next due')).toHaveAccessibleDescription(/^Couldn't suggest/)
+  await button(page, 'Save dose').click()
+  await expect(dialog).toBeVisible()
+})
+
+test('what belongs to one dog or shot does not follow to the next dog', async ({ page, request }) => {
+  const { day, enzo, rabies } = await seed(request)
+  await addItem(request, { dog_id: enzo.id, name: 'Rabies', is_rabies: true })
+  await open(page, rabies)
+  await field(page, 'Tag number').fill('TAK-1')
+  await field(page, 'Next due').fill(shift(day, 900))
+  await field(page, 'Clinic').fill('Elm Street')
+  await page.getByText('More details').click()
+  await field(page, 'Lot number').fill('L-1')
+
+  // Correcting the vaccine for the same dog keeps what was copied from the paperwork.
   await field(page, 'Vaccine').selectOption('Bordetella')
-  await expect(page.getByText(/^Already logged/)).toBeVisible()
+  await expect(field(page, 'Next due')).toHaveValue(shift(day, 900))
+  await field(page, 'Vaccine').selectOption('Rabies')
+  await expect(field(page, 'Tag number')).toHaveValue('TAK-1')
+
+  // Even when the dog is changed on another tab.
+  await button(page, 'Weight').click()
+  await button(page, 'Enzo').click()
+  await button(page, 'Shot').click()
+  await field(page, 'Vaccine').selectOption('Rabies')
+  await expect(field(page, 'Tag number')).toHaveValue('')
+  await expect(field(page, 'Next due')).toHaveValue('')
+  await expect(field(page, 'Lot number')).toHaveValue('')
+  await expect(field(page, 'Clinic')).toHaveValue('Elm Street')
+})
+
+test('leaving while a vaccine is being added says how it went, and lists it', async ({ page, request }) => {
+  await addDog(request)
+  const release = await holdPosts(page, 'care-items')
+  await page.goto('/add')
+  await field(page, 'Vaccine').selectOption(ADD_NEW)
+  await field(page, 'Name').fill('Lepto')
+  const sent = nextPost(page)
+  await button(page, 'Add shot').click()
+  await sent
+  await page.getByRole('link', { name: 'Dogs' }).click()
+  await expect(page).toHaveURL('/dogs')
+  await page.getByRole('link', { name: 'Add a record' }).click()
+  await expect(field(page, 'Vaccine').locator('option')).toHaveText(['Choose one', ADD_NEW])
+  release()
+  await expect(message(page)).toHaveText('Added Lepto')
+  await expect(field(page, 'Vaccine').locator('option')).toHaveText(['Choose one', 'Lepto', ADD_NEW])
+})
+
+test('nothing is saved when what is already logged cannot be read', async ({ page, request }) => {
+  const { shot } = await seed(request)
+  await open(page, shot)
+  await expect(chosen(page, 'Vaccine')).toHaveText('Bordetella')
+  await page.route('**/api/care-events?*', (route) => route.abort())
+  await button(page, 'Save shot').click()
+  await expect(problem(page)).toHaveText(
+    "Couldn't check what is already logged, so nothing was saved. Try again.",
+  )
+  expect(await events(request)).toEqual([])
+})
+
+test('a dose the other person just logged is shown before saving', async ({ page, request }) => {
+  const { day, med } = await seed(request)
+  await open(page, med)
+  await expect(field(page, 'Next due')).toHaveValue(/^\d{4}-/)
+  await page.waitForLoadState('networkidle')
+  await expect(page.getByText(/^Already logged/)).toHaveCount(0)
+  await addEvent(request, { care_item_id: med.id, given_on: day })
+
+  await button(page, 'Save dose').click()
+  await expect(problem(page)).toHaveText(
+    'Something is already logged for that day. Save again to add another record.',
+  )
+  await expect(page.getByText(`Already logged for ${shortDay(day)} by`)).toBeVisible()
+  expect(await events(request)).toHaveLength(1)
+
+  await button(page, 'Save dose').click()
+  await expect(message(page)).toHaveText('Chew saved for Takumi')
+  expect(await events(request)).toHaveLength(2)
 })
 
 test('errors with no field on the screen are shown too', async ({ page, request }) => {

@@ -564,3 +564,167 @@ test('every route is accessible', async ({ page, request }) => {
   await expect(page.getByRole('alert')).toHaveText('Fill this in')
   await expectAccessible(page)
 })
+
+/**
+ * Lets the next post to `path` reach the server, and loses its answer. Until `restore` is
+ * called, nothing can be read from there either if `readsToo`.
+ */
+async function loseAnswer(page: Page, path: string, readsToo = false) {
+  let lost = false
+  const matches = (url: URL) => url.pathname === `/api/${path}`
+  await page.route(matches, async (route) => {
+    if (route.request().method() !== 'POST') {
+      return lost && readsToo ? route.abort() : route.continue()
+    }
+    if (lost) return route.continue()
+    lost = true
+    await route.fetch()
+    await route.abort()
+  })
+  return { restore: () => (readsToo = false) }
+}
+
+test('a dog whose answer is lost is found, not added twice', async ({ page, request }) => {
+  await loseAnswer(page, 'dogs')
+  await page.goto('/setup')
+  await fillDog(page, ' Takumi ')
+  await button(page, 'Add dog').click()
+  await expect(heading(page)).toHaveText('Shots and meds for Takumi')
+  expect(await list(request, '/dogs')).toHaveLength(1)
+})
+
+test('a dog that cannot be looked for yet is looked for before a retry', async ({ page, request }) => {
+  await addDog(request, { name: 'Enzo' })
+  const { restore } = await loseAnswer(page, 'dogs', true)
+  await page.goto('/settings')
+  await button(page, 'Add a dog').click()
+  await fillDog(page, 'Takumi')
+  await button(page, 'Add dog').click()
+  const problem = page.locator('[data-problem]')
+  const unsure = "Couldn't confirm Takumi was added. Try again when you are back online."
+  await expect(problem).toHaveText(unsure)
+  await button(page, 'Add dog').click()
+  await expect(problem).toHaveText(unsure)
+
+  restore()
+  await button(page, 'Add dog').click()
+  await expect(page.getByRole('status')).toHaveText('Added Takumi')
+  await expect(page.getByRole('heading', { name: 'Takumi' })).toBeVisible()
+  expect(await list(request, '/dogs')).toHaveLength(2)
+})
+
+test('a dog changed after a lost answer is not added beside the first', async ({ page, request }) => {
+  await addDog(request, { name: 'Enzo' })
+  const { restore } = await loseAnswer(page, 'dogs', true)
+  await page.goto('/settings')
+  await button(page, 'Add a dog').click()
+  await fillDog(page, 'Takummi')
+  await button(page, 'Add dog').click()
+  await expect(page.locator('[data-problem]')).toBeVisible()
+  restore()
+  await field(page, 'Name').fill('Takumi')
+  await button(page, 'Add dog').click()
+  await expect(page.locator('[data-problem]')).toHaveText(
+    'Takummi has already been added, with different details. You can change it in Settings.',
+  )
+  expect(await list(request, '/dogs')).toHaveLength(2)
+})
+
+for (const path of ['/setup', '/settings']) {
+  test(`an item whose answer is lost on ${path} is found, not added twice`, async ({ page, request }) => {
+    const dog = await addDog(request)
+    // One by that name from before is not the one just added.
+    await addItem(request, { dog_id: dog.id, name: 'Chew', kind: 'med' })
+    await loseAnswer(page, 'care-items')
+    await page.goto(path === '/setup' ? `/setup?dog=${dog.id}` : path)
+    if (path === '/settings') await button(page, 'Add a shot or med for Takumi').click()
+    await page.getByRole('radio', { name: 'Med' }).check()
+    await field(page, 'Name').fill('Chew')
+    await field(page, 'Repeats every').fill('1')
+    await field(page, 'Unit').selectOption('month')
+    await button(page, 'Add med').click()
+
+    await expect(page.getByRole('status')).toHaveText('Added Chew')
+    expect(await list<CareItem>(request, '/care-items')).toMatchObject([
+      { repeat_every: null },
+      { repeat_every: 1, repeat_unit: 'month' },
+    ])
+  })
+}
+
+test('a save that never arrived can simply be tried again', async ({ page, request }) => {
+  await page.goto('/setup')
+  await fillDog(page, 'Takumi')
+  await page.route('**/api/dogs', (route) =>
+    route.request().method() === 'POST' ? route.abort() : route.continue(),
+  )
+  await button(page, 'Add dog').click()
+  await expect(page.locator('[data-problem]')).toHaveText(
+    "Couldn't confirm Takumi was added, but it isn't saved so far. Try again.",
+  )
+  await page.unroute('**/api/dogs')
+  await button(page, 'Add dog').click()
+  await expect(heading(page)).toHaveText('Shots and meds for Takumi')
+  expect(await list(request, '/dogs')).toHaveLength(1)
+})
+
+for (const [open, save, path] of [
+  ['Add a dog', 'Add dog', 'dogs'],
+  ['Add a shot or med for Takumi', 'Add shot', 'care-items'],
+]) {
+  test(`${open}: comes back open after signing in`, async ({ page, request }) => {
+    await addDog(request)
+    await page.goto('/settings')
+    await button(page, open).click()
+    await field(page, 'Name').fill('Half typed')
+    await page.route(`**/api/${path}`, (route) =>
+      route.request().method() === 'POST' ? route.fulfill({ status: 401, json: {} }) : route.continue(),
+    )
+    await button(page, save).click()
+    await button(page, 'Sign in again').click()
+
+    await expect(field(page, 'Name')).toHaveValue('Half typed')
+    await expect(page.getByRole('status')).toHaveText('We kept what you typed')
+    await button(page, 'Cancel').click()
+    await button(page, open).click()
+    await expect(field(page, 'Name')).toHaveValue('')
+  })
+}
+
+test('nothing else can be pressed while a shot or med is saving', async ({ page, request }) => {
+  const { dog, item, day } = await seedMed(request)
+  let release = () => {}
+  const hold = async () => {
+    const held = new Promise<void>((resolve) => (release = resolve))
+    await page.route('**/api/care-items**', async (route) => {
+      if (route.request().method() !== 'GET') await held
+      await route.continue()
+    })
+    await page.route('**/api/care-items/*', async (route) => {
+      if (route.request().method() !== 'GET') await held
+      await route.continue()
+    })
+  }
+
+  await hold()
+  await page.goto(`/setup?dog=${dog.id}`)
+  await field(page, 'Name').fill('Rabies')
+  await button(page, 'Add shot').click()
+  await expect(button(page, 'Done')).toBeDisabled()
+  await expect(button(page, 'Add another dog')).toBeDisabled()
+  release()
+  await expect(page.getByRole('status')).toHaveText('Added Rabies')
+  await expect(button(page, 'Done')).toBeEnabled()
+
+  for (const label of ['Delete', 'Stop tracking']) {
+    await page.unrouteAll()
+    await hold()
+    if (label === 'Stop tracking') await addEvent(request, { care_item_id: item.id, given_on: day })
+    await page.goto(`/settings/items/${item.id}`)
+    await expect(button(page, label)).toBeEnabled()
+    await button(page, 'Save').click()
+    await expect(button(page, label)).toBeDisabled()
+    release()
+    await expect(page).toHaveURL('/settings')
+  }
+})

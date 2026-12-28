@@ -10,15 +10,20 @@ import { Link } from 'react-router'
 
 import { send } from '../api'
 import { Field } from '../components/Field'
+import { useMessage } from '../components/Message'
 import type { CareItem, Kind } from '../types'
+import { useAddOnce } from './useAddOnce'
 import { useDraft } from './useDraft'
-import { CancelButton, FormProblem, numberOrText, useSubmit } from './useSubmit'
+import { CancelButton, FormProblem, numberOrText, sayAdded, useSubmit } from './useSubmit'
 
 /** Everything a PUT of an item replaces, as it is saved now. */
 export function itemBody(item: CareItem) {
   const { name, initial_next_due, repeat_every, repeat_unit, is_rabies, active } = item
   return { name, initial_next_due, repeat_every, repeat_unit, is_rabies, active }
 }
+
+/** What a new item's form is drafted under. Without a kind, the form asks for it. */
+export const newItemKey = (dogId: number, kind?: Kind) => `item:new:${dogId}:${kind ?? 'any'}`
 
 /** What a screen can ask an item form before leaving it. */
 export type ItemFormHandle = {
@@ -35,7 +40,7 @@ export function ItemForm({
   item,
   kind: fixedKind,
   short = false,
-  reloadItems,
+  onSaving,
   onSaved,
   onCancel,
   ref,
@@ -44,11 +49,8 @@ export function ItemForm({
   item?: CareItem
   kind?: Kind
   short?: boolean
-  /**
-   * Loads the list that the new item would be in. With it, an item that may have been added
-   * without an answer is looked for there, rather than added again.
-   */
-  reloadItems?(): Promise<CareItem[] | undefined>
+  /** Hears when a save starts and ends. */
+  onSaving?(saving: boolean): void
   onSaved(item: CareItem): void
   onCancel?(): void
   ref?: Ref<ItemFormHandle>
@@ -62,12 +64,12 @@ export function ItemForm({
     due: item?.initial_next_due ?? '',
   })
   const [typed, setTyped, draft] = useDraft(
-    item ? `item:${item.id}` : `item:new:${dogId}:${fixedKind ?? 'any'}`,
+    item ? `item:${item.id}` : newItemKey(dogId, fixedKind),
     initial,
   )
   const { kind, name } = typed
   const change = (part: Partial<typeof typed>) => setTyped({ ...typed, ...part })
-  const submit = useSubmit()
+  const submit = useSubmit(onSaving)
   const { errors } = submit
 
   // Once it has been given, the due date comes from that, and this one is kept as it was.
@@ -104,21 +106,8 @@ export function ItemForm({
 
   // Until the caller replaces the form, another tap must not add the item again.
   const saved = useRef(false)
-  // Whether an earlier try may have added it without that showing in the list yet.
-  const unsure = useRef(false)
-
-  /** Looks in the list for the item. Gives what to tell the person, or null if it isn't there. */
-  async function look(): Promise<string | null> {
-    const items = await reloadItems!()
-    unsure.current = items === undefined
-    if (!items) return "Couldn't confirm it was added. Try again when you are back online."
-    const same = (other: CareItem) =>
-      other.active &&
-      other.dog_id === dogId &&
-      other.kind === kind &&
-      other.name.toLowerCase() === name.trim().toLowerCase()
-    return items.some(same) ? `${name.trim()} is in the list above now. Choose it there.` : null
-  }
+  const once = useAddOnce<CareItem>(`/care-items?dog_id=${dogId}`)
+  const message = useMessage()
 
   function save(event: FormEvent | KeyboardEvent) {
     event.preventDefault()
@@ -126,24 +115,15 @@ export function ItemForm({
     const body = { ...values, active: item?.active ?? true }
     void submit.run(
       async () => {
-        if (unsure.current) {
-          const found = await look()
-          if (found) throw new Error(found)
-        }
         const result = await (item
           ? send<CareItem>('PUT', `/care-items/${item.id}`, body)
-          : send<CareItem>('POST', '/care-items', { ...body, dog_id: dogId, kind }))
+          : once.add({ ...body, dog_id: dogId, kind }))
         saved.current = true
         draft.clear()
         return result
       },
       onSaved,
-      {
-        unclear:
-          reloadItems &&
-          (async () =>
-            (await look()) ?? "Couldn't confirm it was added, and it isn't in the list. Try again."),
-      },
+      item ? {} : { gone: (error) => message.show(sayAdded(name, error, once.isUnresolved())) },
     )
   }
 

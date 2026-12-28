@@ -3,6 +3,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiFetch } from './api'
 import { useSession } from './session'
 
+/** The `reload` of everything on the screen. */
+const shown = new Set<() => Promise<unknown>>()
+
+/** For a save that ended after its own screen had gone: what is shown now may lack it. */
+export function reloadShown(): void {
+  shown.forEach((reload) => void reload())
+}
+
 type Loaded<T> = { path: string | null; data?: T; error?: Error }
 
 /**
@@ -45,8 +53,10 @@ export function useLoad<T>(path: string | null): {
       if (document.visibilityState === 'visible') void reload()
     }
     void reload()
+    shown.add(reload)
     document.addEventListener('visibilitychange', reloadIfVisible)
     return () => {
+      shown.delete(reload)
       document.removeEventListener('visibilitychange', reloadIfVisible)
       // Whatever is still on its way is for a screen or path that has gone.
       latest.current++

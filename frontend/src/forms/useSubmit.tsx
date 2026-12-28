@@ -3,12 +3,14 @@ import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../api'
 import { mayHaveHappened } from '../markGiven'
 import { useSession } from '../session'
+import { reloadShown } from '../useLoad'
 
 /**
  * What saving a form takes: one save at a time, the errors it came back with, and focus on the
  * first of them. Put `ref` around the fields. Nothing typed is touched when a save fails.
+ * `onSaving` hears when a save starts and ends, for what is outside the form and has to wait.
  */
-export function useSubmit() {
+export function useSubmit(onSaving?: (saving: boolean) => void) {
   const { check } = useSession()
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [problem, setProblem] = useState<string | null>(null)
@@ -25,6 +27,13 @@ export function useSubmit() {
       mounted.current = false
     }
   }, [])
+
+  useEffect(() => {
+    if (!saving || !onSaving) return
+    onSaving(true)
+    return () => onSaving(false)
+    // `onSaving` may be a new function each time, which changes nothing.
+  }, [saving])
 
   useEffect(() => {
     if (failures === 0) return
@@ -62,7 +71,7 @@ export function useSubmit() {
   /**
    * Does `work`, then `done` with its answer. `unclear` gives what to say when it may have been
    * saved anyway. If the form has gone in the meantime, `gone` is called instead of `done`, with
-   * the error if there was one.
+   * the error if there was one, and whatever is on the screen now loads again.
    */
   async function run<T>(
     work: () => Promise<T>,
@@ -74,16 +83,20 @@ export function useSubmit() {
     setProblem(null)
     if (!validate()) return
 
+    const leave = (error?: unknown) => {
+      gone?.(error)
+      reloadShown()
+    }
     busy.current = true
     setSaving(true)
     try {
       const result = await work()
       if (mounted.current) done(result)
-      else gone?.()
+      else leave()
     } catch (error) {
       const expired = check(error)
       const unsure = mounted.current && mayHaveHappened(error) && (await unclear?.())
-      if (!mounted.current) return gone?.(error)
+      if (!mounted.current) return leave(error)
       if (expired) return
       if (unsure) return fail({}, unsure)
       const fields = error instanceof ApiError ? error.fields : {}
@@ -143,6 +156,14 @@ export function FormProblem({ submit, fields = [] }: { submit: Submit; fields?: 
 export function numberOrText(text: string): number | string | null {
   if (text.trim() === '') return null
   return Number.isFinite(Number(text)) ? Number(text) : text
+}
+
+/** How adding something went, for when its form has gone. */
+export function sayAdded(name: string, error: unknown, unresolved: boolean): string {
+  const what = name.trim() || 'It'
+  if (error === undefined) return `Added ${what}`
+  if (unresolved || mayHaveHappened(error)) return `Couldn't confirm ${what} was added`
+  return `${what} wasn't added`
 }
 
 /** Waits while a save is on its way: closing the form then would hide what it saved. */

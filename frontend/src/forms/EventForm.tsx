@@ -1,4 +1,12 @@
-import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import { send } from '../api'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -30,7 +38,9 @@ export function EventForm({
   onSaved,
   kind: pickedKind = 'shot',
   picker,
+  dogId,
   dogName,
+  onSaving,
 }: {
   item: CareItem | null
   event?: CareEvent
@@ -38,10 +48,13 @@ export function EventForm({
   onSaved(event: CareEvent): void
   kind?: Kind
   picker?(error: string | undefined): ReactNode
+  /** The dog picked on the Add screen, which can change while the form is open. */
+  dogId?: number
   dogName?: string
+  onSaving?(saving: boolean): void
 }) {
   const kind = item?.kind ?? pickedKind
-  const form = useRecordForm<CareEvent, Record<TextField, string> & { next_due: string | null }>({
+  const form = useRecordForm<CareEvent, Values>({
     draftKey: event ? `event:${event.id}` : `new:${kind}`,
     initial: {
       // Null until it is edited, so that a suggestion can still fill it.
@@ -52,14 +65,18 @@ export function EventForm({
       duration_label: event?.duration_label ?? '',
       clinic: event ? (event.clinic ?? '') : (lastClinic.get() ?? ''),
       notes: event?.notes ?? '',
+      for_dog: null,
+      due_for: null,
     },
     savedDay: event?.given_on,
     today,
     what: { name: item?.name ?? '', dogName },
     list: item && `/care-events?care_item_id=${item.id}`,
     dayOf: (each) => each.given_on,
+    onSaving,
   })
-  const { submit, values, change, day } = form
+  const { submit, values, day } = form
+  const change = (part: Partial<Values>) => form.change({ for_dog: dogId ?? null, ...part })
   const { errors } = submit
 
   const repeat =
@@ -73,7 +90,9 @@ export function EventForm({
   )
   const suggested = suggestion.data?.next_due ?? null
   const due = values.next_due ?? suggested ?? ''
-  const waiting = repeat && values.next_due === null && day && !suggestion.data && !suggestion.error
+  const waiting = Boolean(
+    repeat && values.next_due === null && day && !suggestion.data && !suggestion.error,
+  )
   const hint =
     kind === 'shot'
       ? SHOT_HINT
@@ -84,7 +103,8 @@ export function EventForm({
         : undefined
 
   const [asking, setAsking] = useState(false)
-  const asked = useRef(false)
+  // The item that going without a date was agreed to for.
+  const askedFor = useRef<number | null>(null)
   const hintId = useId()
   // A tag number that was saved stays in reach, even if this is no longer the rabies shot.
   const hasTag = kind === 'shot' && Boolean(item?.is_rabies || event?.tag_number)
@@ -103,6 +123,23 @@ export function EventForm({
   // Adding a new item picks it without a change to the list that `onChange` would see.
   const itemId = item?.id
   useEffect(() => submit.clear('care_item_id'), [itemId])
+  // It may have said to wait for the suggestion.
+  useEffect(() => {
+    if (!waiting) submit.clear('next_due_as_printed')
+  }, [waiting])
+
+  // What was typed for one dog or medicine must not be saved for another. Before the screen is
+  // drawn, so that nobody sees or saves it. It is noted with the values, as they outlast the form.
+  useLayoutEffect(() => {
+    if (event) return
+    if (dogId !== undefined && values.for_dog !== null && values.for_dog !== dogId) {
+      change({ next_due: null, due_for: null, tag_number: '', lot_number: '' })
+    } else if (itemId !== undefined && values.next_due !== null && values.due_for !== itemId) {
+      // A shot's date is from the paperwork, so it stays when the vaccine is corrected.
+      const isOther = kind === 'med' && values.due_for !== null
+      change(isOther ? { next_due: null, due_for: null } : { due_for: itemId })
+    }
+  }, [dogId, itemId, values])
 
   function save(submitted: FormEvent) {
     submitted.preventDefault()
@@ -118,7 +155,7 @@ export function EventForm({
     if (!valid) return
     // A dose that was saved without a date has been asked about already.
     const isNews = !event || event.next_due_as_printed !== null
-    if (repeat && !due && isNews && !asked.current) setAsking(true)
+    if (repeat && !due && isNews && askedFor.current !== item!.id) setAsking(true)
     else post()
   }
 
@@ -171,7 +208,11 @@ export function EventForm({
           error={errors.next_due_as_printed}
           describedBy={hint ? hintId : undefined}
         >
-          <input type="date" value={due} onChange={(e) => change({ next_due: e.target.value })} />
+          <input
+            type="date"
+            value={due}
+            onChange={(e) => change({ next_due: e.target.value, due_for: itemId ?? null })}
+          />
         </Field>
       </div>
       {hint && (
@@ -224,7 +265,7 @@ export function EventForm({
           text={`${item!.name} will show as needing a date until one is added.`}
           confirmLabel="Save"
           onConfirm={() => {
-            asked.current = true
+            askedFor.current = item!.id
             setAsking(false)
             post()
           }}
@@ -233,6 +274,15 @@ export function EventForm({
       )}
     </form>
   )
+}
+
+type Values = Record<TextField, string> & {
+  /** Null until it is edited. */
+  next_due: string | null
+  /** The dog that the form was filled in for. */
+  for_dog: number | null
+  /** The item that `next_due` was entered for. */
+  due_for: number | null
 }
 
 type TextField = 'product' | 'lot_number' | 'tag_number' | 'duration_label' | 'clinic' | 'notes'

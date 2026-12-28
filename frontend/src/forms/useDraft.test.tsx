@@ -87,6 +87,27 @@ test('cleared typing does not come back', async () => {
   expect(current[0].name).toBe('')
 })
 
+test('clearing late leaves what a newer form has typed', async () => {
+  await start('/add')
+  await type('Old')
+  const late = current[2].clear
+  await act(async () => void navigate('/dogs'))
+  await unmount()
+  await act(async () => void navigate('/add'))
+  unmount = await render(<Shell />)
+  await type('New')
+
+  late()
+
+  expect(draft.get('visit')).toEqual({ name: 'New', notes: '' })
+  // A form shown again takes over what it shows, and can clear it.
+  await unmount()
+  unmount = await render(<Shell />)
+  expect(current[0].name).toBe('New')
+  current[2].clear()
+  expect(draft.get('visit')).toBeNull()
+})
+
 test('typing lasts while the page does, and no longer', async () => {
   await start('/add')
   await type('Checkup')

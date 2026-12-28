@@ -2,11 +2,16 @@ import type { FormEvent } from 'react'
 
 import { send } from '../api'
 import { Field } from '../components/Field'
+import { useMessage } from '../components/Message'
 import type { Dog } from '../types'
+import { useAddOnce } from './useAddOnce'
 import { useDraft } from './useDraft'
-import { CancelButton, FormProblem, useSubmit } from './useSubmit'
+import { CancelButton, FormProblem, sayAdded, useSubmit } from './useSubmit'
 
 const FIELDS = ['name', 'sex', 'breed', 'birth_date', 'birth_date_is_estimate']
+
+/** What a new dog's form is drafted under. */
+export const NEW_DOG = 'dog:new'
 
 /** Adds a dog, or changes the one given. With `onCancel` there is a Cancel button too. */
 export function DogForm({
@@ -18,7 +23,7 @@ export function DogForm({
   onSaved(dog: Dog): void
   onCancel?(): void
 }) {
-  const [values, setValues, draft] = useDraft(`dog:${dog?.id ?? 'new'}`, {
+  const [values, setValues, draft] = useDraft(dog ? `dog:${dog.id}` : NEW_DOG, {
     name: dog?.name ?? '',
     sex: dog?.sex ?? '',
     breed: dog?.breed ?? '',
@@ -27,18 +32,22 @@ export function DogForm({
   })
   const change = (part: Partial<typeof values>) => setValues({ ...values, ...part })
   const submit = useSubmit()
+  const once = useAddOnce<Dog>('/dogs')
+  const message = useMessage()
   const { errors } = submit
 
   function save(event: FormEvent) {
     event.preventDefault()
     const body = { ...values, birth_date: values.birth_date || null }
-    void submit.run(async () => {
-      const saved = await (dog
-        ? send<Dog>('PUT', `/dogs/${dog.id}`, body)
-        : send<Dog>('POST', '/dogs', body))
-      draft.clear()
-      return saved
-    }, onSaved)
+    void submit.run(
+      async () => {
+        const saved = await (dog ? send<Dog>('PUT', `/dogs/${dog.id}`, body) : once.add(body))
+        draft.clear()
+        return saved
+      },
+      onSaved,
+      dog ? {} : { gone: (error) => message.show(sayAdded(body.name, error, once.isUnresolved())) },
+    )
   }
 
   function cancel() {
