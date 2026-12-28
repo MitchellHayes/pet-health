@@ -1,0 +1,127 @@
+"""What the endpoints share: field types, date limits and finding or deleting rows."""
+
+import re
+from datetime import date, timedelta
+from typing import Annotated
+from zoneinfo import ZoneInfo
+
+from fastapi import Depends, HTTPException, Path, Request
+from fastapi.exceptions import RequestValidationError
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StringConstraints,
+)
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, sessionmaker
+
+from pet_health.models import Base, Dog
+
+EARLIEST_DAY = date(1990, 1, 1)
+# How far ahead a due date may be: ten years, counting their leap days.
+MAX_DAYS_AHEAD = 3653
+# The largest number SQLite can hold; asking it about a larger one is an error.
+MAX_ID = 2**63 - 1
+
+
+class Input(BaseModel):
+    """A request body. Unknown fields are refused, so a misspelt one isn't silently lost."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class Output(BaseModel):
+    """A response body, which can be built straight from a database row."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+def _written_as_a_day(value: object) -> object:
+    """Pydantic alone would also take a number, or a date with a midnight time."""
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        raise ValueError("Enter a date as YYYY-MM-DD")
+    return value
+
+
+def _blank_to_none(value: str | None) -> str | None:
+    return value or None
+
+
+def _optional_text(max_length: int):
+    """Text that may be left out: trimmed, and null if nothing is left."""
+    text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=max_length)]
+    return Annotated[text | None, AfterValidator(_blank_to_none)]
+
+
+Day = Annotated[date, BeforeValidator(_written_as_a_day)]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+ShortText = _optional_text(200)
+Notes = _optional_text(5000)
+# An id sent in a body, and one taken from the path.
+Id = Annotated[int, Field(ge=1, le=MAX_ID)]
+PathId = Annotated[int, Path(ge=1, le=MAX_ID)]
+
+
+def _sessions(request: Request) -> sessionmaker[Session]:
+    return request.app.state.sessions
+
+
+def _today(request: Request) -> date:
+    """The date where the dogs live, which near midnight is not the date in UTC."""
+    time_zone = ZoneInfo(request.app.state.settings.tz)
+    return request.app.state.now().astimezone(time_zone).date()
+
+
+Sessions = Annotated[sessionmaker[Session], Depends(_sessions)]
+Today = Annotated[date, Depends(_today)]
+
+
+def invalid(field: str, message: str) -> RequestValidationError:
+    """An error for a field, answered the same way as FastAPI's own checks."""
+    return RequestValidationError(
+        [{"type": "value_error", "loc": ("body", field), "msg": message}]
+    )
+
+
+def check_past(field: str, value: date | None, today: date) -> None:
+    """For the date something happened: it can't be in the future."""
+    _check_range(field, value, today)
+
+
+def check_due(field: str, value: date | None, today: date) -> None:
+    """For the date something is due, which may be years ahead."""
+    _check_range(field, value, today + timedelta(days=MAX_DAYS_AHEAD))
+
+
+def _check_range(field: str, value: date | None, latest: date) -> None:
+    if value is not None and not EARLIEST_DAY <= value <= latest:
+        raise invalid(field, f"Enter a date from {EARLIEST_DAY} to {latest}")
+
+
+def find[Row: Base](session: Session, model: type[Row], id: int, label: str) -> Row:
+    """The row the path asks for. `label` names it in the message if it has gone."""
+    row = session.get(model, id)
+    if row is None:
+        raise HTTPException(404, f"That {label} no longer exists")
+    return row
+
+
+def find_dog(session: Session, dog_id: int) -> Dog:
+    """The dog a request body names. A missing one is a fault in that field, not a 404."""
+    dog = session.get(Dog, dog_id)
+    if dog is None:
+        raise invalid("dog_id", "That dog no longer exists")
+    return dog
+
+
+def delete(session: Session, row: Base, conflict: str) -> None:
+    """Deletes the row. If other rows still depend on it, answers 409 with `conflict`."""
+    session.delete(row)
+    try:
+        # Now, rather than at commit, so that a refusal can be caught here.
+        session.flush()
+    except IntegrityError:
+        raise HTTPException(409, conflict) from None

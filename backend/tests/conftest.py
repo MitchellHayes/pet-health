@@ -113,11 +113,26 @@ def fake_keys(rsa_key) -> FakeKeys:
     return keys
 
 
+class FakeClock:
+    """Stands in for the clock, so tests choose what time it is. Set `value` to move it."""
+
+    def __init__(self) -> None:
+        self.value = datetime.fromisoformat("2027-03-10T17:00:00+00:00")
+
+    def __call__(self) -> datetime:
+        return self.value
+
+
 @pytest.fixture
-def app(settings, fake_keys):
+def now() -> FakeClock:
+    return FakeClock()
+
+
+@pytest.fixture
+def app(settings, fake_keys, now):
     """The real app on a migrated database, with a feed secret and some probe routes."""
     settings.data_dir.mkdir()
-    app = create_app(settings, fetch=fake_keys)
+    app = create_app(settings, fetch=fake_keys, now=now)
     migrate(app.state.engine)
     with app.state.sessions.begin() as session:
         session.add(CalendarFeed(id=1, secret=FEED_SECRET, created_at=datetime.now(timezone.utc)))
@@ -137,8 +152,8 @@ def _add_probe_routes(app: FastAPI) -> None:
     @app.post("/api/summary")
     def write_summary() -> None: ...
 
-    @app.post("/api/dogs")
-    def add_dog() -> None: ...
+    @app.post("/api/probe")
+    def probe() -> None: ...
 
     @app.get("/calendar/{name}")
     def feed(name: str, response: Response) -> None:
@@ -151,3 +166,20 @@ def _add_probe_routes(app: FastAPI) -> None:
 @pytest.fixture
 def client(app) -> TestClient:
     return TestClient(app)
+
+
+@pytest.fixture
+def api(app, make_token, settings_values) -> TestClient:
+    """A client that is signed in and sends the app's own Origin, as the frontend does."""
+    headers = {
+        "Cf-Access-Jwt-Assertion": make_token(),
+        "Origin": settings_values["app_origin"],
+    }
+    return TestClient(app, headers=headers)
+
+
+@pytest.fixture
+def dog(api) -> dict:
+    response = api.post("/api/dogs", json={"name": "Rex", "sex": "male", "breed": "Mixed"})
+    assert response.status_code == 201
+    return response.json()

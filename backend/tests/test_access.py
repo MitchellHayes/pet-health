@@ -44,7 +44,7 @@ def credentials(jwt_headers) -> dict:
         ("GET", "/api/me", (401, 200, 401, 401)),
         ("GET", "/api/summary", (401, 200, 200, 401)),
         ("POST", "/api/summary", (401, 200, 401, 401)),
-        ("POST", "/api/dogs", (401, 200, 401, 401)),
+        ("POST", "/api/probe", (401, 200, 401, 401)),
         ("GET", FEED, (200, 200, 200, 200)),
         ("GET", "/calendar/wrong.ics", (404, 404, 404, 404)),
         ("POST", FEED, (404, 404, 404, 404)),
@@ -167,18 +167,18 @@ def test_path_variants_stay_closed(app, credentials, path):
 )
 def test_writes_from_another_site_are_refused(client, jwt_headers, origin):
     headers = jwt_headers if origin is None else {**jwt_headers, "Origin": origin}
-    response = client.post("/api/dogs", headers=headers)
+    response = client.post("/api/probe", headers=headers)
     assert response.status_code == 403
     assert response.json() == {"detail": "Request came from another site"}
 
 
 @pytest.mark.parametrize("method", ["PUT", "PATCH", "DELETE"])
 def test_every_writing_method_needs_the_origin(client, jwt_headers, method):
-    assert client.request(method, "/api/dogs", headers=jwt_headers).status_code == 403
+    assert client.request(method, "/api/probe", headers=jwt_headers).status_code == 403
 
 
 def test_writes_from_the_app_are_allowed(client, jwt_headers):
-    response = client.post("/api/dogs", headers={**jwt_headers, "Origin": ORIGIN})
+    response = client.post("/api/probe", headers={**jwt_headers, "Origin": ORIGIN})
     assert response.status_code == 200
 
 
@@ -195,7 +195,7 @@ def test_key_outage_is_503(client, fake_keys, jwt_headers):
         ("GET", "/api/summary", "jwt", 200),
         ("GET", "/api/summary", "ha", 200),
         ("GET", "/api/summary", "none", 401),
-        ("POST", "/api/dogs", "jwt", 403),
+        ("POST", "/api/probe", "jwt", 403),
         ("GET", "/api/nothing", "jwt", 404),
         ("GET", FEED, "none", 200),
         ("GET", "/calendar/wrong.ics", "none", 404),
@@ -259,7 +259,7 @@ def test_dev_mode_refuses_other_addresses(dev_app, base_url):
 
 def test_dev_mode_still_checks_origin(dev_app):
     client = TestClient(dev_app, base_url="http://127.0.0.1")
-    assert client.post("/api/dogs").status_code == 403
+    assert client.post("/api/probe").status_code == 403
 
 
 def test_an_unset_ha_token_matches_nothing(dev_app):

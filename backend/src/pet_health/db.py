@@ -1,5 +1,7 @@
 """The SQLite database: where it lives, how to connect and how to migrate it."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from alembic import command
@@ -7,6 +9,7 @@ from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import URL, Connection, Engine, create_engine, event
+from sqlalchemy.orm import Session, sessionmaker
 
 DATABASE_NAME = "app.db"
 
@@ -30,6 +33,18 @@ def _set_pragmas(dbapi_connection, connection_record) -> None:
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.execute("PRAGMA busy_timeout=5000")
     cursor.close()
+
+
+@contextmanager
+def writing(sessions: sessionmaker[Session]) -> Iterator[Session]:
+    """A transaction for changing data: committed at the end, rolled back on an error.
+
+    It takes the write lock before reading anything, so a second writer waits for this
+    one to finish instead of acting on data that is about to change.
+    """
+    with sessions.begin() as session:
+        session.connection().exec_driver_sql("BEGIN IMMEDIATE")
+        yield session
 
 
 def _alembic_config() -> Config:

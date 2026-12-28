@@ -1,0 +1,107 @@
+from datetime import date, datetime, timedelta
+
+import pytest
+
+from pet_health.models import Weight
+
+REX = {"name": "Rex", "sex": "male", "breed": "Mixed"}
+GONE = {"detail": "That dog no longer exists"}
+
+
+def test_crud(api):
+    new = REX | {"birth_date": "2020-05-01", "birth_date_is_estimate": True}
+    created = api.post("/api/dogs", json=new)
+    assert created.status_code == 201
+    dog = created.json()
+    assert dog == new | {"id": dog["id"], "photo_document_id": None}
+    url = f"/api/dogs/{dog['id']}"
+
+    assert api.get("/api/dogs").json() == [dog]
+    assert api.get(url).json() == dog
+
+    changed = api.put(url, json=new | {"name": "Max"})
+    assert changed.status_code == 200
+    assert changed.json() == dog | {"name": "Max"}
+    assert api.get(url).json() == dog | {"name": "Max"}
+
+    deleted = api.delete(url)
+    assert deleted.status_code == 204
+    assert deleted.content == b""
+    for response in (api.get(url), api.put(url, json=new), api.delete(url)):
+        assert response.status_code == 404
+        assert response.json() == GONE
+
+
+def test_list_is_in_the_order_added(api):
+    for name in ("Zed", "Abe", "Mo"):
+        api.post("/api/dogs", json=REX | {"name": name})
+    assert [dog["name"] for dog in api.get("/api/dogs").json()] == ["Zed", "Abe", "Mo"]
+
+
+def test_text_is_tidied(api):
+    response = api.post("/api/dogs", json=REX | {"name": "  Rex  "})
+    assert response.json()["name"] == "Rex"
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("name", ""),
+        ("name", "   "),
+        ("name", "x" * 101),
+        ("sex", "other"),
+        ("birth_date", 0),
+        ("birth_date", "2027-03-11"),  # tomorrow
+        ("birth_date", "1989-12-31"),
+        ("birth_date", "2027-02-29"),
+        ("birth_date", "2027-01-01T00:00:00"),
+        ("photo_document_id", 1),
+        ("id", 5),
+    ],
+)
+def test_bad_fields(api, dog, field, value):
+    url = f"/api/dogs/{dog['id']}"
+    for response in (
+        api.post("/api/dogs", json=REX | {field: value}),
+        api.put(url, json=REX | {field: value}),
+    ):
+        assert response.status_code == 422
+        assert response.json()["detail"][0]["loc"][-1] == field
+    assert api.get("/api/dogs").json() == [dog]
+
+
+@pytest.mark.parametrize("number", [2**63, 0, -1])
+def test_huge_ids(api, number):
+    url = f"/api/dogs/{number}"
+    for response in (api.get(url), api.put(url, json=REX), api.delete(url)):
+        assert response.status_code in (404, 422)
+
+
+def test_delete_with_records_is_refused(app, api, dog):
+    with app.state.sessions.begin() as session:
+        session.add(Weight(dog_id=dog["id"], weighed_on=date(2027, 3, 1), weight_lb=40.5))
+    response = api.delete(f"/api/dogs/{dog['id']}")
+    assert response.status_code == 409
+    assert response.json() == {"detail": "This dog still has records. Delete those first."}
+    assert api.get(f"/api/dogs/{dog['id']}").json() == dog
+
+
+def test_schema_lists_the_endpoints(api):
+    assert "/api/dogs" in api.get("/api/openapi.json").json()["paths"]
+
+
+@pytest.mark.parametrize(
+    ("utc", "latest_allowed"),
+    [
+        ("2027-03-11T04:59:59+00:00", "2027-03-10"),  # 23:59:59 in New York
+        ("2027-03-11T05:00:00+00:00", "2027-03-11"),  # midnight in New York
+        ("2027-07-01T03:59:59+00:00", "2027-06-30"),  # summer time
+        ("2027-07-01T04:00:00+00:00", "2027-07-01"),
+    ],
+)
+def test_today_is_local(api, now, utc, latest_allowed):
+    now.value = datetime.fromisoformat(utc)
+    day = date.fromisoformat(latest_allowed)
+    good = api.post("/api/dogs", json=REX | {"birth_date": str(day)})
+    bad = api.post("/api/dogs", json=REX | {"birth_date": str(day + timedelta(days=1))})
+    assert (good.status_code, bad.status_code) == (201, 422)

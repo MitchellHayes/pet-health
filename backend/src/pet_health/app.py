@@ -1,6 +1,7 @@
 """Builds the web application."""
 
 from collections.abc import Awaitable, Callable
+from datetime import datetime, timezone
 from functools import partial
 
 from fastapi import FastAPI, Request
@@ -10,15 +11,22 @@ from sqlalchemy.orm import sessionmaker
 from pet_health.access.jwt import JwtVerifier
 from pet_health.access.keys import KeyCache, fetch_keys
 from pet_health.access.middleware import AccessMiddleware
+from pet_health.api import add_routes
 from pet_health.config import Settings
 from pet_health.db import make_engine
 from pet_health.frontend import add_frontend
 
 
 def create_app(
-    settings: Settings, *, fetch: Callable[[], Awaitable[dict]] | None = None
+    settings: Settings,
+    *,
+    fetch: Callable[[], Awaitable[dict]] | None = None,
+    now: Callable[[], datetime] | None = None,
 ) -> FastAPI:
-    """Builds the app. `fetch` replaces the download of Cloudflare's keys."""
+    """Builds the app.
+
+    `fetch` replaces the download of Cloudflare's keys, and `now` replaces the clock.
+    """
     # The docs pages are off because they load scripts from a CDN.
     app = FastAPI(
         docs_url=None,
@@ -29,6 +37,7 @@ def create_app(
         telemetry={"tracing": False, "metrics": False, "logs": False},
     )
     app.state.settings = settings
+    app.state.now = now or partial(datetime.now, timezone.utc)
     app.state.engine = make_engine(settings.data_dir)
     app.state.sessions = sessionmaker(app.state.engine)
 
@@ -52,5 +61,6 @@ def create_app(
     def me(request: Request) -> dict[str, str]:
         return {"email": request.state.user_email}
 
+    add_routes(app)
     add_frontend(app, settings.frontend_dir)
     return app
