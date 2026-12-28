@@ -487,3 +487,212 @@ dialog::backdrop {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Today */
+.today-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.today-header div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.today-date {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.gear {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  /* It is taller than the date, and shouldn't push the headline down. */
+  margin: -11px -10px -11px 0;
+  border-radius: 22px;
+  color: var(--muted);
+}
+
+.gear svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.rings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  gap: 12px;
+}
+
+.card.ring-card {
+  align-items: center;
+  gap: 2px;
+  padding: 18px 12px 16px;
+  border-radius: 24px;
+  color: var(--text);
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.ring-card strong {
+  margin-top: 8px;
+  font-size: 1.125rem;
+}
+
+.ring {
+  max-width: 100%;
+  height: auto;
+}
+
+.ring circle[class^='ring-'] {
+  fill: none;
+  stroke-width: 10;
+}
+
+.ring-track {
+  stroke: var(--divider);
+}
+
+.ring-arc {
+  stroke: var(--accent);
+  stroke-linecap: round;
+}
+
+.status-mark {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.status-mark.overdue {
+  color: var(--overdue-accent);
+}
+
+.status-mark.current {
+  color: var(--accent);
+}
+
+.status-mark .solid {
+  fill: currentColor;
+  stroke-width: 3;
+}
+
+.status-mark .cut {
+  stroke: var(--mark-cut);
+  stroke-width: 2.6;
+}
+
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.entries ul {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entries ul.card {
+  gap: 0;
+  padding: 2px 16px;
+}
+
+/* The action goes under the words when large text leaves no room beside them. */
+.entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+
+.entries ul.card .entry + .entry {
+  border-top: 1px solid var(--divider);
+}
+
+.entry.overdue-card {
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--overdue-card);
+}
+
+.entry-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 44px;
+  line-height: 1.1;
+}
+
+.entry-day span {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.entry-day strong {
+  font-size: 1.375rem;
+}
+
+.entry-words {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.entry-when {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.entry-when .status-mark {
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
+.overdue-card .entry-when {
+  color: var(--overdue-text);
+  font-weight: 600;
+}
+
+.entry-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.entry-actions .button {
+  padding-inline: 14px;
+}
+
+.entry-actions .button[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.card.all-clear {
+  align-items: center;
+  gap: 8px;
+  padding: 28px 20px;
+  border-radius: 24px;
+  text-align: center;
+}

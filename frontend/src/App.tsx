@@ -2,12 +2,12 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router'
 
 import { Heading } from './components/Heading'
 import { Layout } from './components/Layout'
-import { LoadError } from './components/LoadError'
 import { MessageProvider } from './components/Message'
 import { EditDog, EditItem, Settings } from './screens/Settings'
 import { Setup } from './screens/Setup'
+import { Today } from './screens/Today'
 import { SessionProvider } from './session'
-import type { Dog, Today } from './types'
+import type { Dog } from './types'
 import { useLoad } from './useLoad'
 
 export default function App() {
@@ -19,7 +19,7 @@ export default function App() {
             <Route element={<Layout />}>
               <Route path="setup" element={<Setup />} />
               <Route element={<NeedsDog />}>
-                <Route index element={<TodayPlaceholder />} />
+                <Route index element={<Today />} />
                 <Route path="add" element={<Heading title="Add a record" />} />
                 <Route path="dogs" element={<Heading title="Dogs" />} />
                 <Route path="settings" element={<Settings />} />
@@ -40,15 +40,4 @@ function NeedsDog() {
   if (data?.length === 0) return <Navigate to="/setup" replace />
   // After a failure the screen is shown anyway, and says what is wrong itself.
   return data || error ? <Outlet /> : null
-}
-
-/** Stands in until the Today screen is built. */
-function TodayPlaceholder() {
-  const { data, error, reload } = useLoad<Today>('/today')
-  return (
-    <>
-      <Heading title="Today">{data?.headline}</Heading>
-      {error && <LoadError error={error} reload={reload} />}
-    </>
-  )
 }

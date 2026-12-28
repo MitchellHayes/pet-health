@@ -83,6 +83,10 @@ test('first run: a dog, a rabies shot and a monthly med', async ({ page, request
 
   await button(page, 'Done').click()
   await expect(page).toHaveURL('/')
+  const coming = page.getByRole('region', { name: 'Coming up' }).getByRole('listitem')
+  await expect(coming).toHaveCount(2)
+  await expect(coming.nth(0)).toContainText('Heartworm chew')
+  await expect(coming.nth(1)).toContainText('Rabies')
   expect(await list<CareItem>(request, '/care-items')).toMatchObject([
     { kind: 'shot', name: 'Rabies', is_rabies: true, next_due: shift(day, 20), active: true },
     { kind: 'med', name: 'Heartworm chew', repeat_every: 1, repeat_unit: 'month', next_due: shift(day, 4) },

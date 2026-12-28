@@ -14,6 +14,9 @@
   --overdue-card: light-dark(#ffe3dd, #2a0e0a);
   --overdue-accent: light-dark(#a3200f, #ff8a75);
   --on-overdue-accent: light-dark(#ffffff, #2b0a05);
+  --overdue-text: light-dark(#8a1a0b, #ffb4a5);
+  /* What is cut out of a filled mark. */
+  --mark-cut: light-dark(#ffffff, #000000);
   --segment-track: light-dark(#dde4e1, #131c1a);
   --input-border: #7c8a86;
   --tab-bar: light-dark(#ffffff, #000000);
