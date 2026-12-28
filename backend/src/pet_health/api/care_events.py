@@ -1,0 +1,122 @@
+"""The care events: each time a shot or med was given."""
+
+from datetime import date
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Request
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from pet_health.api.care_items import EventOut
+from pet_health.api.common import (
+    MAX_ID,
+    Day,
+    Id,
+    Input,
+    Notes,
+    PathId,
+    Sessions,
+    ShortText,
+    Today,
+    check_due,
+    check_past,
+    find,
+    invalid,
+)
+from pet_health.care import recalculate
+from pet_health.db import writing
+from pet_health.models import CareEvent, CareItem
+
+router = APIRouter(prefix="/api/care-events")
+
+
+class EventChange(Input):
+    """What can be changed. Who logged an event, and when, stay as they were."""
+
+    given_on: Day
+    # Only ever what the vet or label printed. It is never worked out here.
+    next_due_as_printed: Day | None = None
+    product: ShortText = None
+    lot_number: ShortText = None
+    tag_number: ShortText = None
+    duration_label: ShortText = None
+    clinic: ShortText = None
+    notes: Notes = None
+
+
+class EventIn(EventChange):
+    """A new event. Its item is set once and can't be changed."""
+
+    care_item_id: Id
+
+
+def _check(body: EventChange, today: date) -> None:
+    """The checks that depend on more than one field, or on today."""
+    check_past("given_on", body.given_on, today)
+    check_due("next_due_as_printed", body.next_due_as_printed, today)
+    due = body.next_due_as_printed
+    if due is not None and due <= body.given_on:
+        raise invalid("next_due_as_printed", "Must be after the date it was given")
+
+
+def _recalculate_item(session: Session, item_id: int) -> None:
+    """Brings the item's due date in line with its events, including unsaved changes."""
+    session.flush()
+    recalculate(session, session.get_one(CareItem, item_id))
+
+
+@router.get("")
+def list_events(
+    sessions: Sessions,
+    dog_id: Annotated[int | None, Query(ge=1, le=MAX_ID)] = None,
+    care_item_id: Annotated[int | None, Query(ge=1, le=MAX_ID)] = None,
+) -> list[EventOut]:
+    """Newest first."""
+    query = select(CareEvent).order_by(CareEvent.given_on.desc(), CareEvent.id.desc())
+    if dog_id is not None:
+        query = query.join(CareItem).where(CareItem.dog_id == dog_id)
+    if care_item_id is not None:
+        query = query.where(CareEvent.care_item_id == care_item_id)
+    with sessions() as session:
+        return [EventOut.model_validate(event) for event in session.scalars(query)]
+
+
+@router.post("", status_code=201)
+def add_event(body: EventIn, request: Request, sessions: Sessions, today: Today) -> EventOut:
+    _check(body, today)
+    with writing(sessions) as session:
+        if session.get(CareItem, body.care_item_id) is None:
+            raise invalid("care_item_id", "That care item no longer exists")
+        event = CareEvent(
+            **body.model_dump(),
+            created_by=request.state.user_email,
+            created_at=request.app.state.now(),
+        )
+        session.add(event)
+        _recalculate_item(session, event.care_item_id)
+        return EventOut.model_validate(event)
+
+
+@router.get("/{id}")
+def read_event(id: PathId, sessions: Sessions) -> EventOut:
+    with sessions() as session:
+        return EventOut.model_validate(find(session, CareEvent, id, "record"))
+
+
+@router.put("/{id}")
+def change_event(id: PathId, body: EventChange, sessions: Sessions, today: Today) -> EventOut:
+    _check(body, today)
+    with writing(sessions) as session:
+        event = find(session, CareEvent, id, "record")
+        for field, value in body.model_dump().items():
+            setattr(event, field, value)
+        _recalculate_item(session, event.care_item_id)
+        return EventOut.model_validate(event)
+
+
+@router.delete("/{id}", status_code=204)
+def remove_event(id: PathId, sessions: Sessions) -> None:
+    with writing(sessions) as session:
+        event = find(session, CareEvent, id, "record")
+        session.delete(event)
+        _recalculate_item(session, event.care_item_id)

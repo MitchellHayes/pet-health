@@ -1,4 +1,6 @@
 import shutil
+import sqlite3
+from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -8,12 +10,19 @@ from alembic.config import Config
 from alembic.migration import MigrationContext
 from sqlalchemy import delete, insert, inspect, select, update
 from sqlalchemy.exc import IntegrityError, StatementError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 import pet_health
 from pet_health import db
 from pet_health.app import create_app
-from pet_health.db import is_current, make_engine, migrate, prepare_data_dir
+from pet_health.db import (
+    DATABASE_NAME,
+    is_current,
+    make_engine,
+    migrate,
+    prepare_data_dir,
+    writing,
+)
 from pet_health.models import (
     Base,
     CalendarFeed,
@@ -74,6 +83,30 @@ def test_pragmas(engine):
         assert c.exec_driver_sql("PRAGMA journal_mode").scalar() == "wal"
         assert c.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
         assert c.exec_driver_sql("PRAGMA busy_timeout").scalar() == 5000
+
+
+def test_writing_takes_the_lock_at_once(engine, tmp_path):
+    other = sqlite3.connect(tmp_path / DATABASE_NAME, timeout=0.05, isolation_level=None)
+    with closing(other):
+        # Nothing is written inside the block: the lock must be held before any change.
+        with writing(sessionmaker(engine)):
+            with pytest.raises(sqlite3.OperationalError, match="locked"):
+                other.execute("BEGIN IMMEDIATE")
+        other.execute("BEGIN IMMEDIATE")
+        other.execute("ROLLBACK")
+
+
+def test_writing_saves_nothing_after_an_error(engine):
+    sessions = sessionmaker(engine)
+
+    with pytest.raises(RuntimeError, match="broke"):
+        with writing(sessions) as session:
+            session.add(Dog(**ROWS[Dog]))
+            session.flush()
+            raise RuntimeError("broke")
+
+    with sessions() as session:
+        assert session.scalars(select(Dog)).all() == []
 
 
 def test_migration_matches_models(engine):
