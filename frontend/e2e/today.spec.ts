@@ -120,6 +120,9 @@ test('the date, a ring for each dog and the way to Settings', async ({ page, req
   const empty = page.getByRole('link', { name: 'Enzo, No shots yet', exact: true })
   await expect(empty).toHaveAttribute('href', `/dogs/${enzo.id}`)
   await expect(empty).toContainText('No shots yet')
+  await ring.click()
+  await expect(heading(page)).toHaveText('Takumi')
+  await page.goBack()
 
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await expect(page).toHaveURL('/settings')

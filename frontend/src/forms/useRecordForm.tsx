@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 
 import { apiFetch, SessionExpiredError } from '../api'
 import { useMessage } from '../components/Message'
@@ -37,13 +37,17 @@ export function useRecordForm<T extends { id: number }, Values extends object>({
   onSaving?(saving: boolean): void
 }) {
   const isNew = savedDay === undefined
-  const [values, setValues, draft] = useDraft(draftKey, initial)
-  // New records share it, so that switching tab keeps the date. Null until something is typed.
+  // Only what the person changed is kept. The rest of a saved record goes on following it when it
+  // loads again, so that an old value isn't saved over what the other person entered since.
+  const [changes, setChanges, draft] = useDraft<Partial<Values>>(draftKey, {})
+  const [first] = useState(initial)
+  const values = { ...(isNew ? first : initial), ...changes }
+  // New records share it, so that switching tab keeps the date. Null until it is chosen.
   const [chosenDay, setDay, dayDraft] = useDraft<string | null>(
     isNew ? 'new:day' : `${draftKey}:day`,
-    savedDay ?? null,
+    null,
   )
-  const day = chosenDay ?? today
+  const day = chosenDay ?? savedDay ?? today
   const submit = useSubmit(onSaving)
   const message = useMessage()
   const { data, reload } = useLoad<T[]>(isNew ? list : null)
@@ -99,9 +103,9 @@ export function useRecordForm<T extends { id: number }, Values extends object>({
     submit,
     values,
     change(part: Partial<Values>) {
-      setValues({ ...values, ...part })
+      setChanges({ ...changes, ...part })
       // From here on the date shown is part of what was typed, even past midnight.
-      setDay(day)
+      if (isNew) setDay(day)
     },
     day,
     setDay,
@@ -111,7 +115,7 @@ export function useRecordForm<T extends { id: number }, Values extends object>({
     save(work: () => Promise<T>, onSaved: (record: T) => void) {
       if (saved.current) return
       // It stays the date that was meant, however long signing in again takes.
-      setDay(day)
+      if (isNew) setDay(day)
       void submit.run(
         async () => {
           if (isNew) await checkDay()

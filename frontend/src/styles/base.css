@@ -414,13 +414,16 @@ a.button {
 
 .row-link {
   display: flex;
-  /* A button beside it moves below before the words are squeezed. */
-  flex: 1 1 9rem;
   flex-direction: column;
   justify-content: center;
   min-height: 44px;
   color: var(--text);
   text-decoration: none;
+}
+
+/* A button beside it moves below before the words are squeezed. */
+.with-button .row-link {
+  flex: 1 1 9rem;
 }
 
 .row-link strong {
@@ -833,4 +836,249 @@ details[open] summary {
   min-height: 58px;
   border-radius: 29px;
   font-size: 1.125rem;
+}
+
+/* A dog's profile. The top is in the dog's color, or in the dark its name is. */
+.dog-header {
+  --dog: var(--any-dog);
+  --dog-muted: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  /* Out to the edges of the screen, past the padding of `main`. */
+  margin: -28px -20px 0;
+  padding: 22px 20px 58px;
+  background: light-dark(var(--dog), #000000);
+  color: light-dark(var(--text), var(--dog));
+}
+
+.dog-header[data-dog='Takumi'] {
+  --dog: var(--takumi);
+  --dog-muted: var(--on-dog-muted);
+}
+
+.dog-header[data-dog='Enzo'] {
+  --dog: var(--enzo);
+  --dog-muted: var(--on-dog-muted);
+}
+
+.dog-header :focus-visible {
+  outline-color: var(--text);
+}
+
+.dog-header-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dog-header .back {
+  margin: 0;
+}
+
+.dog-header-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+/* Beside the face, or below it when large text leaves no room. */
+.dog-header-name > div {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.dog-header h1 {
+  margin-bottom: 4px;
+  font-size: 2.375rem;
+}
+
+.dog-header p {
+  color: var(--dog-muted);
+  font-size: 0.9375rem;
+}
+
+.dog-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pill {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 22px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--card-outline);
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.pill[aria-current] {
+  background: var(--accent);
+  box-shadow: none;
+  color: var(--on-accent);
+}
+
+/* The first card overlaps the header. */
+.profile {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: -60px;
+}
+
+.profile .card {
+  align-items: stretch;
+  gap: 4px;
+  padding: 16px 18px 10px;
+  border-radius: 24px;
+}
+
+.weight-now {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.weight-now h2 {
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.weight-latest {
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.weight-latest span {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.weight-change {
+  margin-top: 2px;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.chart {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.chart-plot {
+  height: 116px;
+}
+
+/* The line and the dot at the end reach a little past the edge. */
+.chart-plot svg {
+  display: block;
+  overflow: visible;
+}
+
+.chart-grid {
+  stroke: var(--divider);
+}
+
+.chart-area {
+  fill: var(--chart-fill);
+  opacity: 0.75;
+}
+
+.chart-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  /* The drawing is stretched, and the line shouldn't be. */
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-dot {
+  fill: var(--accent);
+  stroke: var(--mark-cut);
+  stroke-width: 3;
+}
+
+.chart-ticks {
+  position: relative;
+  min-width: 3ch;
+}
+
+.chart-ticks span {
+  position: absolute;
+  left: 0;
+  transform: translateY(-50%);
+}
+
+.chart-days {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.chart-days span:only-child {
+  margin-left: auto;
+}
+
+.rows li.status-row {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 46px;
+}
+
+.status-row > div {
+  display: flex;
+  flex: 1 1 4rem;
+  flex-direction: column;
+}
+
+.status-row strong {
+  font-weight: 600;
+}
+
+.status-words {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.status-words.overdue {
+  color: var(--overdue-accent);
+  font-weight: 700;
+}
+
+.history-day {
+  margin-top: 10px;
+}
+
+.history-day h3 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* Only there to disable what is in it. */
+.plain {
+  display: contents;
 }

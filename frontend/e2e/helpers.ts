@@ -4,7 +4,7 @@ import { type APIRequestContext, test as base, expect, type Page } from '@playwr
 import { origin } from '../playwright.config.ts'
 import type { CareEvent, CareItem, Dog, Today } from '../src/types.ts'
 
-export { expect }
+export { expect, origin }
 
 /** Playwright's `test`, which also fails if the page asks any other host for anything. */
 export const test = base.extend<{ onlyLocalRequests: void }>({
@@ -78,6 +78,11 @@ export function addEvent(
 /** Replaces a whole record, as the other person's phone might. */
 export function replace(request: APIRequestContext, path: string, data: unknown): Promise<unknown> {
   return call(request, 'PUT', path, data)
+}
+
+/** Deletes a record, as the other person's phone might. */
+export function remove(request: APIRequestContext, path: string): Promise<void> {
+  return call(request, 'DELETE', path)
 }
 
 /** Every record of one sort, such as `/dogs`. */

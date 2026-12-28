@@ -1,9 +1,11 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router'
 
-import { Heading } from './components/Heading'
 import { Layout } from './components/Layout'
 import { MessageProvider } from './components/Message'
 import { Add } from './screens/Add'
+import { Dog as DogProfile, FirstDog } from './screens/Dog'
+import { EditEvent, EditVisit, EditWeight } from './screens/Edit'
+import { NotFound } from './screens/Missing'
 import { EditDog, EditItem, Settings } from './screens/Settings'
 import { Setup } from './screens/Setup'
 import { Today } from './screens/Today'
@@ -22,12 +24,16 @@ export default function App() {
               <Route element={<NeedsDog />}>
                 <Route index element={<Today />} />
                 <Route path="add" element={<Add />} />
-                <Route path="dogs" element={<Heading title="Dogs" />} />
-                <Route path="dogs/:id" element={<Heading title="Dogs" />} />
+                <Route path="dogs" element={<FirstDog />} />
+                <Route path="dogs/:id" element={<DogProfile />} />
+                <Route path="events/:id" element={<EditEvent />} />
+                <Route path="visits/:id" element={<EditVisit />} />
+                <Route path="weights/:id" element={<EditWeight />} />
                 <Route path="settings" element={<Settings />} />
                 <Route path="settings/dogs/:id" element={<EditDog />} />
                 <Route path="settings/items/:id" element={<EditItem />} />
               </Route>
+              <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>
         </MessageProvider>

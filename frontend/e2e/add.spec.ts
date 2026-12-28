@@ -149,6 +149,9 @@ test('a shot with no due date is saved as needing one', async ({ page, request }
   await button(page, 'Save shot').click()
 
   await expect(page).toHaveURL(`/dogs/${takumi.id}`)
+  await expect(
+    page.getByRole('region', { name: 'Shots' }).getByRole('listitem').filter({ hasText: 'Bordetella' }),
+  ).toContainText('Date needed')
   expect(asked).toEqual([])
   expect(await events(request)).toMatchObject([{ next_due_as_printed: null }])
   await page.goto('/')
@@ -628,7 +631,7 @@ test('leaving during a save still says how it went', async ({ page, request }) =
   await button(page, 'Save shot').click()
   await sent
   await page.getByRole('link', { name: 'Dogs' }).click()
-  await expect(page).toHaveURL('/dogs')
+  await expect(page).toHaveURL(/\/dogs\/\d+$/)
   release(true)
   await expect(message(page)).toHaveText("Bordetella for Takumi wasn't saved")
 
@@ -695,7 +698,7 @@ test('a save that ends late leaves the next form alone', async ({ page, request 
   await button(page, 'Save shot').click()
   await sent
   await page.getByRole('link', { name: 'Dogs' }).click()
-  await expect(page).toHaveURL('/dogs')
+  await expect(page).toHaveURL(/\/dogs\/\d+$/)
   await page.getByRole('link', { name: 'Add a record' }).click()
   await page.getByText('More details').click()
   await expect(field(page, 'Lot number')).toHaveValue('')
@@ -742,7 +745,7 @@ test('leaving after a lost answer never says it was not saved', async ({ page, r
   await button(page, 'Save shot').click()
   await asked
   await page.getByRole('link', { name: 'Dogs' }).click()
-  await expect(page).toHaveURL('/dogs')
+  await expect(page).toHaveURL(/\/dogs\/\d+$/)
   release()
   await expect(message(page)).toHaveText("Couldn't confirm Bordetella for Takumi was saved")
   expect(await events(request)).toHaveLength(1)
@@ -833,7 +836,7 @@ test('leaving while a vaccine is being added says how it went, and lists it', as
   await button(page, 'Add shot').click()
   await sent
   await page.getByRole('link', { name: 'Dogs' }).click()
-  await expect(page).toHaveURL('/dogs')
+  await expect(page).toHaveURL(/\/dogs\/\d+$/)
   await page.getByRole('link', { name: 'Add a record' }).click()
   await expect(field(page, 'Vaccine').locator('option')).toHaveText(['Choose one', ADD_NEW])
   release()
@@ -1080,7 +1083,7 @@ for (const route of ['another tab', 'signing in again']) {
     await button(page, 'Save shot').click()
     await expect(button(page, 'Save shot')).toBeDisabled()
     await page.getByRole('link', { name: 'Dogs' }).click()
-    await expect(page).toHaveURL('/dogs')
+    await expect(page).toHaveURL(/\/dogs\/\d+$/)
     server.release()
     await expect(message(page)).toHaveText("Couldn't confirm Bordetella for Takumi was saved")
     expect(await events(request)).toHaveLength(1)
@@ -1107,7 +1110,7 @@ test('a refused shot after a lost one of another vaccine is simply not saved', a
   await button(page, 'Save shot').click()
   await sent
   await page.getByRole('link', { name: 'Dogs' }).click()
-  await expect(page).toHaveURL('/dogs')
+  await expect(page).toHaveURL(/\/dogs\/\d+$/)
   release()
   await expect(message(page)).toHaveText("Rabies for Takumi wasn't saved")
 })

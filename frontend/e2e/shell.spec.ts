@@ -21,7 +21,7 @@ test('the tab bar opens each screen and marks the current one', async ({ page })
   await expect(second).toHaveAccessibleName('Add a record')
   await expect(third).toHaveAccessibleName('Dogs')
 
-  for (const [tab, path] of [[second, '/add'], [third, '/dogs'], [first, '/']] as const) {
+  for (const [tab, path] of [[second, '/add'], [third, /\/dogs\/\d+$/], [first, '/']] as const) {
     await tab.click()
     await expect(page).toHaveURL(path)
     await expect(tab).toHaveAttribute('aria-current', 'page')
@@ -37,14 +37,14 @@ test('a new screen sets the title and takes focus to its heading', async ({ page
 
   await tabs(page).nth(2).click()
 
-  await expect(page).toHaveTitle('Dogs · Pet health')
+  await expect(page).toHaveTitle('Takumi · Pet health')
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
 })
 
 test('going back to the page the app was opened on focuses its heading', async ({ page }) => {
   await page.goto('/')
   await tabs(page).nth(2).click()
-  await expect(page).toHaveTitle('Dogs · Pet health')
+  await expect(page).toHaveTitle('Takumi · Pet health')
 
   await page.goBack()
 
@@ -59,7 +59,7 @@ test('a reload leaves focus where the browser puts it', async ({ page }) => {
 
   await page.reload()
 
-  await expect(page).toHaveTitle('Dogs · Pet health')
+  await expect(page).toHaveTitle('Takumi · Pet health')
   await expect(page.locator('body')).toBeFocused()
 })
 
