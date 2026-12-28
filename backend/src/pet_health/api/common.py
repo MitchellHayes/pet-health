@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import Depends, HTTPException, Path, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import (
     AfterValidator,
     BaseModel,
@@ -46,18 +47,35 @@ def _written_as_a_day(value: object) -> object:
     return value
 
 
+def _storable(value: str) -> str:
+    """JSON can spell half of a surrogate pair, which the database can't hold."""
+    try:
+        value.encode()
+    except UnicodeEncodeError:
+        raise ValueError("This text has a broken character in it. Please retype it.") from None
+    return value
+
+
 def _blank_to_none(value: str | None) -> str | None:
     return value or None
 
 
+def _text(max_length: int, min_length: int = 0):
+    """Trimmed text of a limited length."""
+    limits = StringConstraints(
+        strip_whitespace=True, min_length=min_length, max_length=max_length
+    )
+    return Annotated[str, limits, AfterValidator(_storable)]
+
+
 def _optional_text(max_length: int):
     """Text that may be left out: trimmed, and null if nothing is left."""
-    text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=max_length)]
+    text = _text(max_length)
     return Annotated[text | None, AfterValidator(_blank_to_none)]
 
 
 Day = Annotated[date, BeforeValidator(_written_as_a_day)]
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+Name = _text(100, min_length=1)
 ShortText = _optional_text(200)
 Notes = _optional_text(5000)
 # An id sent in a body, and one taken from the path.
@@ -84,6 +102,16 @@ def invalid(field: str, message: str) -> RequestValidationError:
     return RequestValidationError(
         [{"type": "value_error", "loc": ("body", field), "msg": message}]
     )
+
+
+async def answer_invalid(request: Request, error: RequestValidationError) -> JSONResponse:
+    """FastAPI's 422, without the parts that may not survive being written as JSON.
+
+    `input` repeats what was sent, which may be unencodable text or NaN, and `ctx` may
+    hold an exception object. `msg` already says what is wrong.
+    """
+    detail = [{key: each[key] for key in ("type", "loc", "msg")} for each in error.errors()]
+    return JSONResponse({"detail": detail}, 422)
 
 
 def check_past(field: str, value: date | None, today: date) -> None:

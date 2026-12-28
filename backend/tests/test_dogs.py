@@ -1,3 +1,4 @@
+import json
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -68,6 +69,34 @@ def test_bad_fields(api, dog, field, value):
         assert response.status_code == 422
         assert response.json()["detail"][0]["loc"][-1] == field
     assert api.get("/api/dogs").json() == [dog]
+
+
+def post_raw(api, body: str):
+    """Sends JSON as written, because the client can't encode a lone surrogate itself."""
+    return api.post("/api/dogs", content=body, headers={"Content-Type": "application/json"})
+
+
+@pytest.mark.parametrize("field", ["name", "breed"])
+def test_text_that_cannot_be_saved_is_refused(api, field):
+    body = json.dumps(REX | {field: "\ud800"})  # written as the escape \ud800
+    response = post_raw(api, body)
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"][-1] == field
+    assert api.get("/api/dogs").json() == []
+
+
+def test_an_unknown_field_that_cannot_be_encoded_is_refused(api):
+    response = post_raw(api, json.dumps(REX | {"\ud800": 1}))
+    assert response.status_code == 422
+    # Pydantic can't name such a field, so the error is about the body as a whole.
+    assert response.json()["detail"][0]["loc"] == ["body"]
+
+
+def test_errors_do_not_repeat_what_was_sent(api):
+    response = api.post("/api/dogs", json=REX | {"sex": "other"})
+    assert response.status_code == 422
+    [error] = response.json()["detail"]
+    assert error.keys() == {"type", "loc", "msg"}
 
 
 @pytest.mark.parametrize("number", [2**63, 0, -1])
