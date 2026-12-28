@@ -117,13 +117,45 @@ def invalid(field: str, message: str) -> RequestValidationError:
     )
 
 
+# Pydantic's error types in words for whoever filled in the form. `{...}` is filled from the
+# error's `ctx`. The only shortest length in use is 1, so too short means blank.
+MESSAGES = {
+    "missing": "Fill this in",
+    "string_too_short": "Fill this in",
+    "string_too_long": "Use {max_length} characters or fewer",
+    "date_parsing": "That date doesn't exist",
+    "date_from_datetime_parsing": "That date doesn't exist",
+    "float_type": "Enter a number",
+    "float_parsing": "Enter a number",
+    "int_parsing": "Enter a number",
+    "finite_number": "Enter a number",
+    "greater_than": "Must be more than {gt}",
+    "less_than_equal": "Must be {le} or less",
+    "literal_error": "Choose one of the options",
+}
+
+
+def _in_words(error: dict) -> str:
+    """What to show under the field. A type not listed keeps the message it came with."""
+    message = MESSAGES.get(error["type"])
+    if message is None:
+        # Pydantic puts this in front of what a validator of ours said.
+        return error["msg"].removeprefix("Value error, ")
+    # A limit on a float field is a float, but "300.0" reads oddly.
+    limits = {name: str(value).removesuffix(".0") for name, value in error.get("ctx", {}).items()}
+    return message.format(**limits)
+
+
 async def answer_invalid(request: Request, error: RequestValidationError) -> JSONResponse:
     """FastAPI's 422, without the parts that may not survive being written as JSON.
 
     `input` repeats what was sent, which may be unencodable text or NaN, and `ctx` may
-    hold an exception object. `msg` already says what is wrong.
+    hold an exception object. `msg` says what is wrong, in plain words.
     """
-    detail = [{key: each[key] for key in ("type", "loc", "msg")} for each in error.errors()]
+    detail = [
+        {"type": each["type"], "loc": each["loc"], "msg": _in_words(each)}
+        for each in error.errors()
+    ]
     return JSONResponse({"detail": detail}, 422)
 
 
