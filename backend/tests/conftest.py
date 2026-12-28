@@ -1,13 +1,20 @@
 import asyncio
 import json
 import time
+from datetime import datetime, timezone
 
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi import FastAPI, Response
+from fastapi.testclient import TestClient
 
+from pet_health.app import create_app
 from pet_health.config import Settings
 from pet_health.db import make_engine, migrate
+from pet_health.models import CalendarFeed
+
+FEED_SECRET = "s" * 43
 
 
 @pytest.fixture(autouse=True)
@@ -104,3 +111,43 @@ def fake_keys(rsa_key) -> FakeKeys:
     keys = FakeKeys()
     keys.publish("k1", rsa_key)
     return keys
+
+
+@pytest.fixture
+def app(settings, fake_keys):
+    """The real app on a migrated database, with a feed secret and some probe routes."""
+    settings.data_dir.mkdir()
+    app = create_app(settings, fetch=fake_keys)
+    migrate(app.state.engine)
+    with app.state.sessions.begin() as session:
+        session.add(CalendarFeed(id=1, secret=FEED_SECRET, created_at=datetime.now(timezone.utc)))
+    _add_probe_routes(app)
+    yield app
+    app.state.engine.dispose()
+
+
+def _add_probe_routes(app: FastAPI) -> None:
+    """Stands in for endpoints that don't exist yet."""
+
+    # The reads ask to be cached, which the app must overrule.
+    @app.get("/api/summary")
+    def read_summary(response: Response) -> None:
+        response.headers["Cache-Control"] = "public, max-age=60"
+
+    @app.post("/api/summary")
+    def write_summary() -> None: ...
+
+    @app.post("/api/dogs")
+    def add_dog() -> None: ...
+
+    @app.get("/calendar/{name}")
+    def feed(name: str, response: Response) -> None:
+        response.headers["Cache-Control"] = "public, max-age=60"
+
+    @app.get("/page")
+    def page() -> None: ...
+
+
+@pytest.fixture
+def client(app) -> TestClient:
+    return TestClient(app)

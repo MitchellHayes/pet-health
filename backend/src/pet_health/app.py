@@ -1,22 +1,44 @@
 """Builds the web application."""
 
-from fastapi import FastAPI
+from collections.abc import Awaitable, Callable
+from functools import partial
+
+from fastapi import FastAPI, Request
 from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import sessionmaker
 
+from pet_health.access.jwt import JwtVerifier
+from pet_health.access.keys import KeyCache, fetch_keys
+from pet_health.access.middleware import AccessMiddleware
 from pet_health.config import Settings
 from pet_health.db import make_engine
 
 
-def create_app(settings: Settings) -> FastAPI:
+def create_app(
+    settings: Settings, *, fetch: Callable[[], Awaitable[dict]] | None = None
+) -> FastAPI:
+    """Builds the app. `fetch` replaces the download of Cloudflare's keys."""
     # The docs pages are off because they load scripts from a CDN.
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url="/api/openapi.json")
     app.state.settings = settings
     app.state.engine = make_engine(settings.data_dir)
     app.state.sessions = sessionmaker(app.state.engine)
 
+    keys = KeyCache(fetch or partial(fetch_keys, settings.issuer))
+    # The last middleware added is the outermost, so add any others above this one.
+    app.add_middleware(
+        AccessMiddleware,
+        settings=settings,
+        verifier=JwtVerifier(keys, settings.issuer, settings.cf_access_aud),
+        sessions=app.state.sessions,
+    )
+
     @app.get("/healthz", response_class=PlainTextResponse)
     def healthz() -> str:
         return "ok"
+
+    @app.get("/api/me")
+    def me(request: Request) -> dict[str, str]:
+        return {"email": request.state.user_email}
 
     return app

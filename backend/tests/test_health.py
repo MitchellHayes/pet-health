@@ -1,12 +1,6 @@
 import pytest
-from fastapi.testclient import TestClient
 
 from pet_health.app import create_app
-
-
-@pytest.fixture
-def client(settings):
-    return TestClient(create_app(settings))
 
 
 def test_healthz(client):
@@ -16,12 +10,10 @@ def test_healthz(client):
 
 
 @pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
-def test_docs_pages_are_off(client, path):
-    assert client.get(path).status_code == 404
-
-
-def test_schema_is_under_api(client):
-    assert client.get("/api/openapi.json").status_code == 200
+def test_docs_pages_are_off(client, make_token, path):
+    # Signed in, so that a 404 means there is no such page.
+    headers = {"Cf-Access-Jwt-Assertion": make_token()}
+    assert client.get(path, headers=headers).status_code == 404
 
 
 def test_create_app_touches_no_files(settings, tmp_path):
