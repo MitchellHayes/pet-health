@@ -183,3 +183,22 @@ def dog(api) -> dict:
     response = api.post("/api/dogs", json={"name": "Rex", "sex": "male", "breed": "Mixed"})
     assert response.status_code == 201
     return response.json()
+
+
+@pytest.fixture
+def shot(api, dog) -> dict:
+    """A shot with no dates yet."""
+    response = api.post(
+        "/api/care-items", json={"dog_id": dog["id"], "kind": "shot", "name": "DHPP"}
+    )
+    assert response.status_code == 201
+    return response.json()
+
+
+@pytest.fixture
+def med(api, dog) -> dict:
+    """A med that repeats every month."""
+    new = {"dog_id": dog["id"], "kind": "med", "name": "Heartworm"}
+    response = api.post("/api/care-items", json=new | {"repeat_every": 1, "repeat_unit": "month"})
+    assert response.status_code == 201
+    return response.json()
