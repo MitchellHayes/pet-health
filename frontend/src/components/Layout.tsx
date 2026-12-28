@@ -1,9 +1,11 @@
 import { NavLink, Outlet } from 'react-router'
 
+import { useForgetDrafts } from '../forms/useDraft'
 import { MessageRegion } from './Message'
 
 /** What is around every screen. */
 export function Layout() {
+  useForgetDrafts()
   return (
     <div className="app">
       <main>

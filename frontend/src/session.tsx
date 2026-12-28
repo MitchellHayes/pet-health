@@ -10,6 +10,7 @@ import {
 } from 'react'
 
 import { SessionExpiredError } from './api'
+import { leaveToSignIn } from './forms/useDraft'
 
 type Session = {
   /** Whether the error means the session has expired. If so, it also opens the notice. */
@@ -48,11 +49,16 @@ function SessionNotice({ failures }: { failures: number }) {
 
   useEffect(() => notice.current?.focus(), [failures])
 
+  function signIn() {
+    leaveToSignIn()
+    // A page load, not a fetch, so that Cloudflare can show its sign-in page.
+    window.location.assign('/api/sign-in')
+  }
+
   return (
     <section ref={notice} tabIndex={-1} aria-labelledby="session-notice" className="card session-notice">
       <h2 id="session-notice">Your session has expired</h2>
-      {/* A page load, not a fetch, so that Cloudflare can show its sign-in page. */}
-      <button type="button" className="button" onClick={() => window.location.assign('/api/sign-in')}>
+      <button type="button" className="button" onClick={signIn}>
         Sign in again
       </button>
     </section>

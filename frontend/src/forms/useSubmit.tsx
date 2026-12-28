@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 
 import { ApiError } from '../api'
+import { mayHaveHappened } from '../markGiven'
 import { useSession } from '../session'
 
 /**
@@ -12,6 +13,7 @@ export function useSubmit() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [problem, setProblem] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  // Counted, so that the same failure again brings focus back to it.
   const [failures, setFailures] = useState(0)
   const element = useRef<HTMLElement | null>(null)
   const busy = useRef(false)
@@ -27,10 +29,13 @@ export function useSubmit() {
   useEffect(() => {
     if (failures === 0) return
     const within = element.current
+    // Only its own: a form inside this one may still show an older error.
     const first =
-      within?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
-      within?.querySelector<HTMLElement>('[data-problem]')
+      [...(within?.querySelectorAll<HTMLInputElement>('[aria-invalid="true"]') ?? [])].find(
+        (control) => control.name in errors,
+      ) ?? within?.querySelector<HTMLElement>('[data-problem]')
     first?.focus()
+    // `errors` is set together with `failures`, and dropping one must not move focus.
   }, [failures])
 
   function fail(fields: Record<string, string>, message: string | null) {
@@ -39,31 +44,48 @@ export function useSubmit() {
     setFailures((count) => count + 1)
   }
 
-  /** Does `work`, then `done` with its answer, unless the form has gone in the meantime. */
-  async function run<T>(work: () => Promise<T>, done: (result: T) => void): Promise<void> {
-    if (busy.current) return
-    setErrors({})
-    setProblem(null)
-
+  /** Whether there is nothing to fix first. `problems` are what the form found, by field. */
+  function validate(problems: Record<string, string> = {}): boolean {
     // A date typed partway reads as empty, which would be saved as no date at all.
     const unfinished = [...(element.current?.querySelectorAll('input') ?? [])].filter(
       (input) => input.validity.badInput,
     )
-    if (unfinished.length > 0) {
-      fail(
-        Object.fromEntries(unfinished.map((input) => [input.name, 'Finish the date, or clear it'])),
-        null,
-      )
-      return
+    const found = {
+      ...problems,
+      ...Object.fromEntries(unfinished.map((input) => [input.name, 'Finish the date, or clear it'])),
     }
+    if (Object.keys(found).length === 0) return true
+    fail(found, null)
+    return false
+  }
+
+  /**
+   * Does `work`, then `done` with its answer. `unclear` gives what to say when it may have been
+   * saved anyway. If the form has gone in the meantime, `gone` is called instead of `done`, with
+   * the error if there was one.
+   */
+  async function run<T>(
+    work: () => Promise<T>,
+    done: (result: T) => void,
+    { unclear, gone }: { unclear?(): Promise<string>; gone?(error?: unknown): void } = {},
+  ): Promise<void> {
+    if (busy.current) return
+    setErrors({})
+    setProblem(null)
+    if (!validate()) return
 
     busy.current = true
     setSaving(true)
     try {
       const result = await work()
       if (mounted.current) done(result)
+      else gone?.()
     } catch (error) {
-      if (check(error)) return
+      const expired = check(error)
+      const unsure = mounted.current && mayHaveHappened(error) && (await unclear?.())
+      if (!mounted.current) return gone?.(error)
+      if (expired) return
+      if (unsure) return fail({}, unsure)
       const fields = error instanceof ApiError ? error.fields : {}
       // With field errors, the message is only the status number.
       fail(fields, Object.keys(fields).length > 0 ? null : (error as Error).message)
@@ -88,6 +110,7 @@ export function useSubmit() {
     errors,
     problem,
     saving,
+    validate,
     run,
     clear,
     /** For the element around the fields: a field's error goes once it is changed. */
@@ -114,6 +137,12 @@ export function FormProblem({ submit, fields = [] }: { submit: Submit; fields?: 
       ))}
     </div>
   )
+}
+
+/** An empty box is null. Anything that isn't a number is for the server to refuse. */
+export function numberOrText(text: string): number | string | null {
+  if (text.trim() === '') return null
+  return Number.isFinite(Number(text)) ? Number(text) : text
 }
 
 /** Waits while a save is on its way: closing the form then would hide what it saved. */

@@ -56,4 +56,11 @@ export const draft = {
   clear(key: string): void {
     remove(`draft:${key}`)
   },
+  clearAll(): void {
+    try {
+      for (const key of Object.keys(localStorage)) if (key.startsWith('draft:')) remove(key)
+    } catch {
+      // Nothing could be stored either.
+    }
+  },
 }

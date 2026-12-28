@@ -533,6 +533,15 @@ test('shots and meds that do not repeat are logged on the Add screen', async ({ 
   ])
   await expect(links[0]).toContainText('Log it for Takumi')
   await expect(links[1]).toContainText('Log it for Enzo')
+
+  await links[1].click()
+  await expect(page.getByRole('button', { name: 'Med', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Enzo', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByLabel('Medicine').locator('option:checked')).toHaveText('Chew')
+  await page.goBack()
+  await logLinks(page).nth(2).click()
+  await expect(page.getByRole('button', { name: 'Takumi', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByLabel('Vaccine').locator('option:checked')).toHaveText('DHPP')
 })
 
 test('an item with no date is listed as needing one', async ({ page, request }) => {

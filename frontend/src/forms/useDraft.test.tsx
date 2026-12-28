@@ -1,0 +1,118 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { useNavigate } from 'react-router'
+import { afterEach, beforeEach, expect, test } from 'vitest'
+
+import { MessageRegion } from '../components/Message'
+import { draft, returnTo } from '../storage'
+import { render } from '../testing'
+import { leaveToSignIn, resume, useDraft, useForgetDrafts } from './useDraft'
+
+let current: ReturnType<typeof useDraft<{ name: string; notes: string }>>
+let navigate: ReturnType<typeof useNavigate>
+let unmount = async () => {}
+
+function Shell({ form = true }: { form?: boolean }) {
+  navigate = useNavigate()
+  useForgetDrafts()
+  return (
+    <>
+      <MessageRegion />
+      {form && <Form />}
+    </>
+  )
+}
+
+function Form() {
+  current = useDraft('visit', { name: '', notes: '' })
+  return null
+}
+
+/** What a page load does. */
+async function start(path: string) {
+  await unmount()
+  window.history.replaceState(null, '', path)
+  resume()
+  unmount = await render(<Shell />)
+}
+
+const type = (name: string) => act(async () => current[1]({ ...current[0], name }))
+const shown = () => document.querySelector('[role=status]')!.textContent
+
+beforeEach(() => localStorage.clear())
+afterEach(async () => {
+  await unmount()
+  unmount = async () => {}
+})
+
+test('typing is stored as it changes, and restored after signing in', async () => {
+  await start('/add?type=visit')
+  expect(current[2].restored).toBe(false)
+  await type('Checkup')
+  expect(draft.get('visit')).toEqual({ name: 'Checkup', notes: '' })
+  leaveToSignIn()
+  expect(returnTo.get()).toBe('/add?type=visit')
+
+  await start('/')
+
+  expect(window.location.pathname + window.location.search).toBe('/add?type=visit')
+  expect(returnTo.get()).toBeNull()
+  expect(current[0]).toEqual({ name: 'Checkup', notes: '' })
+  expect(current[2].restored).toBe(true)
+  expect(shown()).toBe('We kept what you typed')
+})
+
+test('a form with nothing typed says nothing after signing in', async () => {
+  await start('/add')
+  leaveToSignIn()
+  await start('/')
+  expect(current[2].restored).toBe(false)
+  expect(shown()).toBe('')
+})
+
+test('an ordinary start is fresh, and throws old typing away', async () => {
+  await start('/add')
+  await type('Checkup')
+  await start('/add')
+  expect(current[0].name).toBe('')
+  expect(draft.get('visit')).toBeNull()
+})
+
+test('cleared typing does not come back', async () => {
+  await start('/add')
+  await type('Checkup')
+  act(() => current[2].clear())
+  leaveToSignIn()
+  await start('/')
+  expect(current[0].name).toBe('')
+})
+
+test('typing lasts while the page does, and no longer', async () => {
+  await start('/add')
+  await type('Checkup')
+  await act(async () => void navigate('/add?type=shot'))
+  expect(draft.get('visit')).not.toBeNull()
+
+  await act(async () => void navigate('/dogs'))
+  expect(draft.get('visit')).toBeNull()
+  leaveToSignIn()
+  await start('/')
+  expect(current[0].name).toBe('')
+})
+
+test('fields added since the draft was stored start as usual', async () => {
+  returnTo.set('/add')
+  draft.set('visit', { name: 'Checkup' })
+  await start('/')
+  expect(current[0]).toEqual({ name: 'Checkup', notes: '' })
+})
+
+test.each(['https://example.com/', '//example.com/', '/\\example.com', '/x/..//example.com', 'add', 'javascript:alert(1)'])(
+  '%s is not gone to',
+  async (address) => {
+    returnTo.set(address)
+    await start('/dogs')
+    expect(window.location.href).toBe(`${window.location.origin}/dogs`)
+    expect(returnTo.get()).toBeNull()
+  },
+)

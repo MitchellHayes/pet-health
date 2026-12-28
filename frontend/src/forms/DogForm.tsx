@@ -1,8 +1,9 @@
-import { type FormEvent, useState } from 'react'
+import type { FormEvent } from 'react'
 
 import { send } from '../api'
 import { Field } from '../components/Field'
 import type { Dog } from '../types'
+import { useDraft } from './useDraft'
 import { CancelButton, FormProblem, useSubmit } from './useSubmit'
 
 const FIELDS = ['name', 'sex', 'breed', 'birth_date', 'birth_date_is_estimate']
@@ -17,47 +18,56 @@ export function DogForm({
   onSaved(dog: Dog): void
   onCancel?(): void
 }) {
-  const [name, setName] = useState(dog?.name ?? '')
-  const [sex, setSex] = useState<string>(dog?.sex ?? '')
-  const [breed, setBreed] = useState(dog?.breed ?? '')
-  const [birthDate, setBirthDate] = useState(dog?.birth_date ?? '')
-  const [isEstimate, setIsEstimate] = useState(dog?.birth_date_is_estimate ?? false)
+  const [values, setValues, draft] = useDraft(`dog:${dog?.id ?? 'new'}`, {
+    name: dog?.name ?? '',
+    sex: dog?.sex ?? '',
+    breed: dog?.breed ?? '',
+    birth_date: dog?.birth_date ?? '',
+    birth_date_is_estimate: dog?.birth_date_is_estimate ?? false,
+  })
+  const change = (part: Partial<typeof values>) => setValues({ ...values, ...part })
   const submit = useSubmit()
   const { errors } = submit
 
   function save(event: FormEvent) {
     event.preventDefault()
-    const body = {
-      name,
-      sex,
-      breed,
-      birth_date: birthDate || null,
-      birth_date_is_estimate: isEstimate,
-    }
-    void submit.run(
-      () => (dog ? send<Dog>('PUT', `/dogs/${dog.id}`, body) : send<Dog>('POST', '/dogs', body)),
-      onSaved,
-    )
+    const body = { ...values, birth_date: values.birth_date || null }
+    void submit.run(async () => {
+      const saved = await (dog
+        ? send<Dog>('PUT', `/dogs/${dog.id}`, body)
+        : send<Dog>('POST', '/dogs', body))
+      draft.clear()
+      return saved
+    }, onSaved)
+  }
+
+  function cancel() {
+    draft.clear()
+    onCancel?.()
   }
 
   return (
     <form ref={submit.ref} className="form" noValidate onSubmit={save} onChange={submit.onChange}>
       <FormProblem submit={submit} fields={FIELDS} />
       <Field label="Name" name="name" error={errors.name}>
-        <input autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+        <input autoComplete="off" value={values.name} onChange={(e) => change({ name: e.target.value })} />
       </Field>
       <Field label="Sex" name="sex" error={errors.sex}>
-        <select value={sex} onChange={(e) => setSex(e.target.value)}>
+        <select value={values.sex} onChange={(e) => change({ sex: e.target.value })}>
           <option value="">Choose one</option>
           <option value="female">Female</option>
           <option value="male">Male</option>
         </select>
       </Field>
       <Field label="Breed" name="breed" error={errors.breed}>
-        <input autoComplete="off" value={breed} onChange={(e) => setBreed(e.target.value)} />
+        <input autoComplete="off" value={values.breed} onChange={(e) => change({ breed: e.target.value })} />
       </Field>
       <Field label="Birth date (if known)" name="birth_date" error={errors.birth_date}>
-        <input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
+        <input
+          type="date"
+          value={values.birth_date}
+          onChange={(e) => change({ birth_date: e.target.value })}
+        />
       </Field>
       <Field
         label="The birth date is a guess"
@@ -66,14 +76,14 @@ export function DogForm({
       >
         <input
           type="checkbox"
-          checked={isEstimate}
-          onChange={(e) => setIsEstimate(e.target.checked)}
+          checked={values.birth_date_is_estimate}
+          onChange={(e) => change({ birth_date_is_estimate: e.target.checked })}
         />
       </Field>
       <button type="submit" className="button large" disabled={submit.saving}>
         {dog ? 'Save' : 'Add dog'}
       </button>
-      {onCancel && <CancelButton submit={submit} onCancel={onCancel} />}
+      {onCancel && <CancelButton submit={submit} onCancel={cancel} />}
     </form>
   )
 }

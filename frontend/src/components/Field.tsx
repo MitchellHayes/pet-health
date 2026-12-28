@@ -13,16 +13,19 @@ export function Field({
   name,
   error,
   hint,
+  describedBy,
   children,
 }: {
   label: string
   name: string
   error?: string
   hint?: string
+  /** The id of a hint that is somewhere else on the screen. */
+  describedBy?: string
   children: ReactElement<ControlProps>
 }) {
   const id = useId()
-  const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ')
+  const described = [describedBy, hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ')
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>

@@ -18,6 +18,9 @@
   /* What is cut out of a filled mark. */
   --mark-cut: light-dark(#ffffff, #000000);
   --segment-track: light-dark(#dde4e1, #131c1a);
+  --segment: light-dark(#ffffff, #33443f);
+  /* Around a choice that isn't chosen. */
+  --choice-outline: light-dark(#ffffff, #2b3835);
   --input-border: #7c8a86;
   --tab-bar: light-dark(#ffffff, #000000);
   --tab-bar-line: light-dark(#dce2df, #2a3735);

@@ -3,14 +3,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiFetch } from './api'
 import { useSession } from './session'
 
-type Loaded<T> = { path: string; data?: T; error?: Error }
+type Loaded<T> = { path: string | null; data?: T; error?: Error }
 
 /**
  * What the API answers for `path`. It loads again when the page becomes visible, because the
  * other person may have changed something. After a failed reload, `data` is the last answer.
- * An expired session opens the notice by itself.
+ * An expired session opens the notice by itself. With no path there is nothing to load.
  */
-export function useLoad<T>(path: string): {
+export function useLoad<T>(path: string | null): {
   data?: T
   error?: Error
   /** Loads again. It never rejects: a failure, or being overtaken, gives undefined. */
@@ -22,6 +22,7 @@ export function useLoad<T>(path: string): {
 
   const reload = useCallback(async () => {
     const request = ++latest.current
+    if (path === null) return undefined
     try {
       const data = await apiFetch<T>(path)
       if (request !== latest.current) return undefined

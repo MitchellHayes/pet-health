@@ -11,18 +11,13 @@ import { Link } from 'react-router'
 import { send } from '../api'
 import { Field } from '../components/Field'
 import type { CareItem, Kind } from '../types'
-import { CancelButton, FormProblem, useSubmit } from './useSubmit'
+import { useDraft } from './useDraft'
+import { CancelButton, FormProblem, numberOrText, useSubmit } from './useSubmit'
 
 /** Everything a PUT of an item replaces, as it is saved now. */
 export function itemBody(item: CareItem) {
   const { name, initial_next_due, repeat_every, repeat_unit, is_rabies, active } = item
   return { name, initial_next_due, repeat_every, repeat_unit, is_rabies, active }
-}
-
-/** An empty box is no repeat. Anything that isn't a number is for the server to refuse. */
-function repeatValue(text: string): number | string | null {
-  if (text.trim() === '') return null
-  return Number.isFinite(Number(text)) ? Number(text) : text
 }
 
 /** What a screen can ask an item form before leaving it. */
@@ -40,6 +35,7 @@ export function ItemForm({
   item,
   kind: fixedKind,
   short = false,
+  reloadItems,
   onSaved,
   onCancel,
   ref,
@@ -48,17 +44,29 @@ export function ItemForm({
   item?: CareItem
   kind?: Kind
   short?: boolean
+  /**
+   * Loads the list that the new item would be in. With it, an item that may have been added
+   * without an answer is looked for there, rather than added again.
+   */
+  reloadItems?(): Promise<CareItem[] | undefined>
   onSaved(item: CareItem): void
   onCancel?(): void
   ref?: Ref<ItemFormHandle>
 }) {
-  const [chosenKind, setKind] = useState<Kind>('shot')
-  const kind = item?.kind ?? fixedKind ?? chosenKind
-  const [name, setName] = useState(item?.name ?? '')
-  const [isRabies, setIsRabies] = useState(item?.is_rabies ?? false)
-  const [every, setEvery] = useState(String(item?.repeat_every ?? ''))
-  const [unit, setUnit] = useState<string>(item?.repeat_unit ?? '')
-  const [due, setDue] = useState(item?.initial_next_due ?? '')
+  const [initial] = useState({
+    kind: item?.kind ?? fixedKind ?? 'shot',
+    name: item?.name ?? '',
+    isRabies: item?.is_rabies ?? false,
+    every: String(item?.repeat_every ?? ''),
+    unit: item?.repeat_unit ?? '',
+    due: item?.initial_next_due ?? '',
+  })
+  const [typed, setTyped, draft] = useDraft(
+    item ? `item:${item.id}` : `item:new:${dogId}:${fixedKind ?? 'any'}`,
+    initial,
+  )
+  const { kind, name } = typed
+  const change = (part: Partial<typeof typed>) => setTyped({ ...typed, ...part })
   const submit = useSubmit()
   const { errors } = submit
 
@@ -72,15 +80,16 @@ export function ItemForm({
   ]
 
   // What saving would send, apart from what the form has no control for.
-  const values = {
-    name,
-    initial_next_due: latest ? item!.initial_next_due : due || null,
-    repeat_every: kind === 'med' ? repeatValue(every) : null,
-    repeat_unit: kind === 'med' ? unit || null : null,
-    is_rabies: kind === 'shot' && isRabies,
-  }
-  // As the form started out, even if the item has been reloaded since.
-  const [start] = useState(values)
+  const toValues = (from: typeof typed) => ({
+    name: from.name,
+    initial_next_due: latest ? item!.initial_next_due : from.due || null,
+    repeat_every: from.kind === 'med' ? numberOrText(from.every) : null,
+    repeat_unit: from.kind === 'med' ? from.unit || null : null,
+    is_rabies: from.kind === 'shot' && from.isRabies,
+  })
+  const values = toValues(typed)
+  // As the item was before anything was typed, even if it has been reloaded since.
+  const [start] = useState(() => toValues(initial))
   const element = useRef<HTMLElement | null>(null)
 
   useImperativeHandle(ref, () => ({
@@ -93,16 +102,54 @@ export function ItemForm({
     },
   }))
 
+  // Until the caller replaces the form, another tap must not add the item again.
+  const saved = useRef(false)
+  // Whether an earlier try may have added it without that showing in the list yet.
+  const unsure = useRef(false)
+
+  /** Looks in the list for the item. Gives what to tell the person, or null if it isn't there. */
+  async function look(): Promise<string | null> {
+    const items = await reloadItems!()
+    unsure.current = items === undefined
+    if (!items) return "Couldn't confirm it was added. Try again when you are back online."
+    const same = (other: CareItem) =>
+      other.active &&
+      other.dog_id === dogId &&
+      other.kind === kind &&
+      other.name.toLowerCase() === name.trim().toLowerCase()
+    return items.some(same) ? `${name.trim()} is in the list above now. Choose it there.` : null
+  }
+
   function save(event: FormEvent | KeyboardEvent) {
     event.preventDefault()
+    if (saved.current) return
     const body = { ...values, active: item?.active ?? true }
     void submit.run(
-      () =>
-        item
+      async () => {
+        if (unsure.current) {
+          const found = await look()
+          if (found) throw new Error(found)
+        }
+        const result = await (item
           ? send<CareItem>('PUT', `/care-items/${item.id}`, body)
-          : send<CareItem>('POST', '/care-items', { ...body, dog_id: dogId, kind }),
+          : send<CareItem>('POST', '/care-items', { ...body, dog_id: dogId, kind }))
+        saved.current = true
+        draft.clear()
+        return result
+      },
       onSaved,
+      {
+        unclear:
+          reloadItems &&
+          (async () =>
+            (await look()) ?? "Couldn't confirm it was added, and it isn't in the list. Try again."),
+      },
     )
+  }
+
+  function cancel() {
+    draft.clear()
+    onCancel?.()
   }
 
   const Wrapper = short ? 'div' : 'form'
@@ -139,7 +186,7 @@ export function ItemForm({
                 type="radio"
                 name="kind"
                 checked={kind === value}
-                onChange={() => setKind(value)}
+                onChange={() => change({ kind: value })}
               />
               {value === 'shot' ? 'Shot' : 'Med'}
             </label>
@@ -147,19 +194,27 @@ export function ItemForm({
         </fieldset>
       )}
       <Field label="Name" name="name" error={errors.name}>
-        <input autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+        <input autoComplete="off" value={name} onChange={(e) => change({ name: e.target.value })} />
       </Field>
       {kind === 'shot' ? (
         <Field label="This is the rabies shot" name="is_rabies" error={errors.is_rabies}>
-          <input type="checkbox" checked={isRabies} onChange={(e) => setIsRabies(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={typed.isRabies}
+            onChange={(e) => change({ isRabies: e.target.checked })}
+          />
         </Field>
       ) : (
         <div className="pair">
           <Field label="Repeats every" name="repeat_every" error={errors.repeat_every}>
-            <input inputMode="numeric" value={every} onChange={(e) => setEvery(e.target.value)} />
+            <input
+              inputMode="numeric"
+              value={typed.every}
+              onChange={(e) => change({ every: e.target.value })}
+            />
           </Field>
           <Field label="Unit" name="repeat_unit" error={errors.repeat_unit}>
-            <select value={unit} onChange={(e) => setUnit(e.target.value)}>
+            <select value={typed.unit} onChange={(e) => change({ unit: e.target.value })}>
               <option value="">No repeat</option>
               <option value="day">Days</option>
               <option value="week">Weeks</option>
@@ -180,7 +235,7 @@ export function ItemForm({
               : "Leave it blank if you don't know it."
           }
         >
-          <input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+          <input type="date" value={typed.due} onChange={(e) => change({ due: e.target.value })} />
         </Field>
       )}
       {!short && latest && (
@@ -196,7 +251,7 @@ export function ItemForm({
       >
         {item ? 'Save' : `Add ${kind}`}
       </button>
-      {onCancel && <CancelButton submit={submit} onCancel={onCancel} />}
+      {onCancel && <CancelButton submit={submit} onCancel={cancel} />}
     </Wrapper>
   )
 }

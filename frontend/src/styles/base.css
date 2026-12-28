@@ -263,7 +263,8 @@ a.button {
 }
 
 .field input:not([type='checkbox']),
-.field select {
+.field select,
+.field textarea {
   width: 100%;
   min-width: 0;
   min-height: 52px;
@@ -274,6 +275,12 @@ a.button {
   color: var(--text);
   font-size: 1rem;
   font-weight: 500;
+}
+
+.field textarea {
+  display: block;
+  padding-block: 12px;
+  resize: vertical;
 }
 
 .field [aria-invalid='true'] {
@@ -451,6 +458,7 @@ a.button {
   width: 44px;
   height: 44px;
   margin-bottom: -10px;
+  flex: none;
   border-radius: 22px;
   background: var(--card);
   box-shadow: inset 0 0 0 1px var(--card-outline);
@@ -704,4 +712,120 @@ dialog::backdrop {
   padding: 28px 20px;
   border-radius: 24px;
   text-align: center;
+}
+
+/* Add a record */
+.screen-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.screen-title h1 {
+  font-size: 1.625rem;
+  letter-spacing: -0.01em;
+}
+
+.screen-title .back {
+  align-self: center;
+  margin: 0;
+}
+
+.segments {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.25rem, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 18px;
+  background: var(--segment-track);
+}
+
+.segments button,
+.dog-picker button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.segments button[aria-pressed='true'] {
+  background: var(--segment);
+  color: var(--text);
+}
+
+.dog-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  gap: 12px;
+}
+
+.dog-picker button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 64px;
+  border: 2.5px solid var(--choice-outline);
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.dog-picker button[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
+.under-pair {
+  margin-top: -10px;
+}
+
+.already p {
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--chart-fill);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+/* Being in the page all the time, an empty one would otherwise leave a gap. */
+.already:empty {
+  margin-top: -18px;
+}
+
+.new-item {
+  padding: 16px;
+  border-radius: 20px;
+  box-shadow: inset 0 0 0 1.5px var(--input-border);
+}
+
+summary {
+  width: fit-content;
+  padding: 11px 0;
+  color: var(--accent);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+details[open] summary {
+  margin-bottom: 6px;
+}
+
+/* Saving is at the bottom of the screen, within reach of a thumb. */
+.record {
+  flex: 1;
+}
+
+.record > .button.large {
+  margin-top: auto;
+  min-height: 58px;
+  border-radius: 29px;
+  font-size: 1.125rem;
 }
