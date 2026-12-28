@@ -43,6 +43,7 @@ export function Settings() {
           <Reveal label="Add a dog" draftKey={NEW_DOG}>
             {(close) => (
               <DogForm
+                inSettings
                 onCancel={close}
                 onSaved={(dog) => {
                   message.show(`Added ${dog.name}`)
@@ -111,6 +112,7 @@ function DogCard({
         {(close) => (
           <ItemForm
             dogId={dog.id}
+            inSettings
             onCancel={close}
             onSaved={(item) => {
               onAdded(item)

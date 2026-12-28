@@ -90,9 +90,9 @@ type Draft = {
   restored: boolean
   /** Forgets what is kept, once it has been saved. */
   clear(): void
-  /** The saves that may have worked, as whoever saves describes them. */
-  tries<Try>(): Try[]
-  setTries(tries: unknown[]): void
+  /** The saves that may have worked, as whoever saves names them. */
+  tries(): string[]
+  setTries(tries: string[]): void
 }
 
 /** Like `useState`, for what is typed into a form. */
@@ -108,7 +108,7 @@ export function useDraft<T>(key: string, initial: T): [T, (next: T) => void, Dra
   })
   const [value, setValue] = useState(start.value)
   // Its own copy too, because a save can end after the page has gone.
-  const [tries] = useState(() => ({ current: (find(triesKey(key)) ?? []) as unknown[] }))
+  const [tries] = useState(() => ({ current: (find(triesKey(key)) ?? []) as string[] }))
   const isCurrent = () => start.opening === opening
 
   useEffect(() => {
@@ -133,7 +133,7 @@ export function useDraft<T>(key: string, initial: T): [T, (next: T) => void, Dra
         forget(key)
         forget(triesKey(key))
       },
-      tries: <Try,>() => tries.current as Try[],
+      tries: () => tries.current,
       setTries(next) {
         tries.current = next
         if (isCurrent()) keep(triesKey(key), next)

@@ -51,7 +51,7 @@ export function useRecordForm<T extends { id: number }, Values extends object>({
   const sameDay = data?.filter(isSameDay) ?? []
   // Whether an earlier try got no clear answer, so that it may have been saved. Tries are noted
   // by their list, which is that of the item or dog they were for.
-  const isUnresolved = () => draft.tries<string>().includes(list!)
+  const isUnresolved = () => draft.tries().includes(list!)
   const saved = useRef(false)
 
   /**
@@ -115,7 +115,7 @@ export function useRecordForm<T extends { id: number }, Values extends object>({
       void submit.run(
         async () => {
           if (isNew) await checkDay()
-          const before = draft.tries<string>()
+          const before = draft.tries()
           // Noted first, because signing in again can cut the save off before it is answered.
           if (isNew) draft.setTries([...before, list!])
           const record = await work().catch((error: unknown) => {

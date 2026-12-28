@@ -16,10 +16,13 @@ export const NEW_DOG = 'dog:new'
 /** Adds a dog, or changes the one given. With `onCancel` there is a Cancel button too. */
 export function DogForm({
   dog,
+  inSettings = false,
   onSaved,
   onCancel,
 }: {
   dog?: Dog
+  /** Whether it is on the Settings screen, below the dogs there are. */
+  inSettings?: boolean
   onSaved(dog: Dog): void
   onCancel?(): void
 }) {
@@ -40,13 +43,24 @@ export function DogForm({
     const body = { ...values, birth_date: values.birth_date || null }
     void submit.run(
       async () => {
-        const saved = await (dog ? send<Dog>('PUT', `/dogs/${dog.id}`, body) : addOnce<Dog>('/dogs', body, draft))
+        const saved = await (dog
+          ? send<Dog>('PUT', `/dogs/${dog.id}`, body)
+          : addOnce<Dog>('/dogs', body, draft, taken))
         draft.clear()
         return saved
       },
       onSaved,
       dog ? {} : { gone: (error) => message.show(sayAdded(body.name, error, isUnresolved(draft, body.name))) },
     )
+  }
+
+  /** What to do when a dog by that name is there already. */
+  function taken({ name }: Dog): string {
+    return `${name} has already been added. ${
+      inSettings
+        ? 'Edit it above, or use another name.'
+        : 'You can add its shots and meds in Settings.'
+    }`
   }
 
   function cancel() {

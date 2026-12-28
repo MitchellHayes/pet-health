@@ -40,6 +40,7 @@ export function ItemForm({
   item,
   kind: fixedKind,
   short = false,
+  inSettings = false,
   onSaving,
   onSaved,
   onCancel,
@@ -49,6 +50,8 @@ export function ItemForm({
   item?: CareItem
   kind?: Kind
   short?: boolean
+  /** Whether it is on the Settings screen, below the dog's items. */
+  inSettings?: boolean
   /** Hears when a save starts and ends. */
   onSaving?(saving: boolean): void
   onSaved(item: CareItem): void
@@ -116,7 +119,12 @@ export function ItemForm({
       async () => {
         const result = await (item
           ? send<CareItem>('PUT', `/care-items/${item.id}`, body)
-          : addOnce<CareItem>(`/care-items?dog_id=${dogId}`, { ...body, dog_id: dogId, kind }, draft))
+          : addOnce<CareItem>(
+              `/care-items?dog_id=${dogId}`,
+              { ...body, dog_id: dogId, kind },
+              draft,
+              taken,
+            ))
         saved.current = true
         draft.clear()
         return result
@@ -124,6 +132,22 @@ export function ItemForm({
       onSaved,
       item ? {} : { gone: (error) => message.show(sayAdded(name, error, isUnresolved(draft, name))) },
     )
+  }
+
+  /** What to do when the dog has one by that name already. */
+  function taken({ name, active }: CareItem): string {
+    if (!active) {
+      return `${name} is no longer tracked. ${
+        inSettings ? 'Track it again under Not tracked.' : 'You can track it again in Settings.'
+      }`
+    }
+    return `${name} is already in the list. ${
+      short
+        ? 'Choose it above.'
+        : inSettings
+          ? 'Change it there, or use another name.'
+          : 'You can change it in Settings.'
+    }`
   }
 
   function cancel() {

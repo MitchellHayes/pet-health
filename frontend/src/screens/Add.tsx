@@ -39,11 +39,14 @@ export function Add() {
   const shownOpening = useRef(opening)
 
   // Opened again from itself: the path is the same, so the heading has to be focused from here.
+  // What was loaded can be from yesterday.
   useEffect(() => {
     if (shownOpening.current === opening) return
     shownOpening.current = opening
     window.scrollTo(0, 0)
     focusHeading()
+    void today.reload()
+    void items.reload()
   }, [opening])
 
   return (

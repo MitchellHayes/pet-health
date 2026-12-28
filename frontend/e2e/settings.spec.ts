@@ -633,8 +633,8 @@ test('a dog tried again under another name is another dog', async ({ page, reque
 for (const path of ['/setup', '/settings']) {
   test(`an item whose answer is lost on ${path} is found, not added twice`, async ({ page, request }) => {
     const dog = await addDog(request)
-    // One by that name from before is not the one just added.
-    await addItem(request, { dog_id: dog.id, name: 'Chew', kind: 'med' })
+    // A shot by that name is not the med just added.
+    await addItem(request, { dog_id: dog.id, name: 'Chew' })
     await loseAnswer(page, 'care-items')
     await page.goto(path === '/setup' ? `/setup?dog=${dog.id}` : path)
     if (path === '/settings') await button(page, 'Add a shot or med for Takumi').click()
@@ -646,8 +646,8 @@ for (const path of ['/setup', '/settings']) {
 
     await expect(page.getByRole('status')).toHaveText('Added Chew')
     expect(await list<CareItem>(request, '/care-items')).toMatchObject([
-      { repeat_every: null },
-      { repeat_every: 1, repeat_unit: 'month' },
+      { kind: 'shot' },
+      { kind: 'med', repeat_every: 1, repeat_unit: 'month' },
     ])
   })
 }
@@ -782,4 +782,80 @@ test('signing in again in the middle of a save does not add the dog twice', asyn
   await button(page, 'Add dog').click()
   await expect(page.getByRole('status')).toHaveText('Added Takumi')
   expect(await list(request, '/dogs')).toHaveLength(2)
+})
+
+test('a lost dog is not added again after Cancel', async ({ page, request }) => {
+  await addDog(request, { name: 'Enzo' })
+  const { restore } = await loseAnswer(page, 'dogs', true)
+  await page.goto('/settings')
+  const add = async () => {
+    await button(page, 'Add a dog').click()
+    await fillDog(page, 'Takumi')
+    await button(page, 'Add dog').click()
+  }
+  await add()
+  await expect(page.locator('[data-problem]')).toBeVisible()
+  restore()
+  await button(page, 'Cancel').click()
+
+  await add()
+  await expect(field(page, 'Name')).toHaveAccessibleDescription(
+    'Takumi has already been added. Edit it above, or use another name.',
+  )
+  await expect(field(page, 'Name')).toBeFocused()
+  // It wasn't on the screen until now.
+  await expect(page.getByRole('heading', { name: 'Takumi' })).toBeVisible()
+  expect(await list(request, '/dogs')).toHaveLength(2)
+})
+
+test('a dog that is there already is not added again', async ({ page, request }) => {
+  await addDog(request)
+  await page.goto('/setup')
+  await fillDog(page, ' takumi')
+  await button(page, 'Add dog').click()
+  await expect(field(page, 'Name')).toHaveAccessibleDescription(
+    'Takumi has already been added. You can add its shots and meds in Settings.',
+  )
+  expect(await list(request, '/dogs')).toHaveLength(1)
+
+  await field(page, 'Name').fill('Enzo')
+  await button(page, 'Add dog').click()
+  await expect(heading(page)).toHaveText('Shots and meds for Enzo')
+})
+
+test('a shot that is there already is not added again', async ({ page, request }) => {
+  const dog = await addDog(request)
+  await addItem(request, { dog_id: dog.id, name: 'Rabies', is_rabies: true })
+  await addItem(request, { dog_id: dog.id, name: 'Lyme', active: false })
+  const words = {
+    '/setup': [
+      'Rabies is already in the list. You can change it in Settings.',
+      'Lyme is no longer tracked. You can track it again in Settings.',
+    ],
+    '/settings': [
+      'Rabies is already in the list. Change it there, or use another name.',
+      'Lyme is no longer tracked. Track it again under Not tracked.',
+    ],
+  }
+  for (const [path, [active, inactive]] of Object.entries(words)) {
+    await page.goto(path === '/setup' ? `/setup?dog=${dog.id}` : path)
+    if (path === '/settings') await button(page, 'Add a shot or med for Takumi').click()
+    await field(page, 'Name').fill('rabies ')
+    await button(page, 'Add shot').click()
+    await expect(field(page, 'Name')).toHaveAccessibleDescription(active)
+    await field(page, 'Name').fill('LYME')
+    await button(page, 'Add shot').click()
+    await expect(field(page, 'Name')).toHaveAccessibleDescription(inactive)
+  }
+  expect(await list(request, '/care-items')).toHaveLength(2)
+})
+
+test('renaming to a name that is there already is allowed', async ({ page, request }) => {
+  const dog = await addDog(request)
+  await addItem(request, { dog_id: dog.id, name: 'Rabies' })
+  const other = await addItem(request, { dog_id: dog.id, name: 'Rabbies' })
+  await page.goto(`/settings/items/${other.id}`)
+  await field(page, 'Name').fill('Rabies')
+  await button(page, 'Save').click()
+  await expect(page.getByRole('status')).toHaveText('Saved Rabies')
 })

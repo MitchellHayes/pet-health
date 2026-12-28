@@ -1132,8 +1132,8 @@ test('a lost new vaccine is found after another tab, and another name can follow
   // The same name with other details was added by the first try, and is in the list now.
   await field(page, 'This is the rabies shot').check()
   await button(page, 'Add shot').click()
-  await expect(problem(page)).toHaveText(
-    'Lepto has already been added, with different details. You can change it in Settings.',
+  await expect(field(page, 'Name')).toHaveAccessibleDescription(
+    'Lepto is already in the list. Choose it above.',
   )
   await expect(field(page, 'Vaccine').locator('option')).toHaveText(['Choose one', 'Lepto', ADD_NEW])
 
@@ -1174,4 +1174,75 @@ test('reloading after a lost answer starts fresh, and says what was logged', asy
   await page.reload()
   await expect(field(page, 'Clinic')).toHaveValue('')
   await expect(page.getByText(/^Already logged/)).toBeVisible()
+})
+
+test('a lost new vaccine is not added again after the +', async ({ page, request }) => {
+  await addDog(request)
+  const server = await control(page, 'care-items')
+  await page.goto('/add')
+  const add = async () => {
+    await field(page, 'Vaccine').selectOption(ADD_NEW)
+    await field(page, 'Name').fill('Lepto')
+    await button(page, 'Add shot').click()
+  }
+  await expect(field(page, 'Vaccine')).toBeVisible()
+  server.mode = 'lose'
+  await add()
+  await expect(problem(page)).toBeVisible()
+  server.mode = 'on'
+  await plus(page).click()
+  await expect(problem(page)).toHaveCount(0)
+
+  await add()
+  await expect(field(page, 'Name')).toHaveAccessibleDescription(
+    'Lepto is already in the list. Choose it above.',
+  )
+  await expect(field(page, 'Name')).toBeFocused()
+  await field(page, 'Vaccine').selectOption('Lepto')
+  expect(await items(request)).toHaveLength(1)
+})
+
+test('a vaccine that is there already is not added again', async ({ page, request }) => {
+  const { takumi, enzo } = await seed(request)
+  await addItem(request, { dog_id: takumi.id, name: 'Lyme', active: false })
+  const before = (await items(request)).length
+  await page.goto(`/add?type=shot&dog=${takumi.id}&item=new`)
+  const name = field(page, 'Name')
+
+  await name.fill('rabies ')
+  await button(page, 'Add shot').click()
+  await expect(name).toHaveAccessibleDescription('Rabies is already in the list. Choose it above.')
+  await name.fill('lyme')
+  await button(page, 'Add shot').click()
+  await expect(name).toHaveAccessibleDescription(
+    'Lyme is no longer tracked. You can track it again in Settings.',
+  )
+  expect(await items(request)).toHaveLength(before)
+
+  // A med may have a shot's name, and another dog may have the same shot.
+  await page.goto(`/add?type=med&dog=${takumi.id}&item=new`)
+  await name.fill('Rabies')
+  await button(page, 'Add med').click()
+  await expect(message(page)).toHaveText('Added Rabies')
+  await page.goto(`/add?type=shot&dog=${enzo.id}&item=new`)
+  await name.fill('Rabies')
+  await button(page, 'Add shot').click()
+  await expect(message(page)).toHaveText('Added Rabies')
+  expect(await items(request)).toHaveLength(before + 2)
+})
+
+test('the + starts on the right day in an app left open past midnight', async ({ page, request }) => {
+  const { day, takumi } = await seed(request)
+  await page.goto('/add')
+  await expect(field(page, 'Date given')).toHaveValue(day)
+  await page.route('**/api/today', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), today: shift(day, 1) } })
+  })
+  await addItem(request, { dog_id: takumi.id, name: 'Lyme' })
+
+  await plus(page).click()
+
+  await expect(field(page, 'Date given')).toHaveValue(shift(day, 1))
+  await expect(field(page, 'Vaccine').locator('option').filter({ hasText: 'Lyme' })).toHaveCount(1)
 })
