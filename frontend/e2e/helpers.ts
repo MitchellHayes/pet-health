@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { type APIRequestContext, test as base, expect, type Page } from '@playwright/test'
 
 import { origin } from '../playwright.config.ts'
-import type { CareEvent, CareItem, Dog, Today } from '../src/types.ts'
+import type { CareEvent, CareItem, Dog, Today, Visit, Weight } from '../src/types.ts'
 
 export { expect, origin }
 
@@ -73,6 +73,17 @@ export function addEvent(
   fields: Pick<EventFields, 'care_item_id' | 'given_on'> & Partial<EventFields>,
 ): Promise<CareEvent> {
   return call(request, 'POST', '/care-events', fields)
+}
+
+export function addVisit(
+  request: APIRequestContext,
+  fields: Pick<Visit, 'dog_id' | 'visited_on'> & Partial<Omit<Visit, 'id' | 'document_id'>>,
+): Promise<Visit> {
+  return call(request, 'POST', '/visits', fields)
+}
+
+export function addWeight(request: APIRequestContext, fields: Omit<Weight, 'id'>): Promise<Weight> {
+  return call(request, 'POST', '/weights', fields)
 }
 
 /** Replaces a whole record, as the other person's phone might. */

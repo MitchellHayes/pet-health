@@ -32,8 +32,8 @@ const SHAPES: Record<Status, ReactNode> = {
   ),
   current: (
     <>
-      <circle cx="14" cy="14" r="11" />
-      <path d="M8.5 14.5 L12.5 18 L19.5 10.5" />
+      <circle className="solid" cx="14" cy="14" r="12.5" />
+      <path className="cut" d="M7.8 14.5 L12.4 18.7 L20.2 10.1" />
     </>
   ),
   date_needed: (

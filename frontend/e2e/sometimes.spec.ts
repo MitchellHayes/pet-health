@@ -1,0 +1,184 @@
+import type { Page } from '@playwright/test'
+
+import type { Today } from '../src/types.ts'
+import { addDog, addItem, expect, list, reset, shift, test, today } from './helpers.ts'
+import { long, seedLong, wordy } from './longNames.ts'
+import { expectWellBuilt } from './measure.ts'
+
+// What only shows sometimes, with the longest names there can be. Each address on its own is in
+// everywhere.spec.ts, so that the two can run side by side.
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const field = (page: Page, label: string) => page.getByLabel(label, { exact: true })
+const message = (page: Page) => page.getByRole('status')
+
+/** Whatever a message covers, it can be sent away. */
+async function dismiss(page: Page) {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
+  await button(page, 'Dismiss').click()
+  await expect(message(page)).toBeEmpty()
+}
+
+test('all clear, with what comes next', async ({ page, request }) => {
+  await reset(request)
+  const dog = await addDog(request, { name: long('Takumi') })
+  const initial_next_due = shift(await today(request), 60)
+  await addItem(request, { dog_id: dog.id, name: long('Rabies'), initial_next_due })
+
+  await page.goto('/')
+  await expect(page.getByText('Nothing due in the next 30 days')).toBeVisible()
+
+  await expectWellBuilt(page)
+})
+
+test('what was marked given, with Undo', async ({ page, request }) => {
+  await reset(request)
+  const next_due = shift(await today(request), 4)
+  for (const name of [long('Takumi'), long('Enzo'), long('Momo')]) {
+    const dog = await addDog(request, { name })
+    // The last dog gets nothing, so that the message says the names of the others.
+    if (name === long('Momo')) continue
+    await addItem(request, {
+      dog_id: dog.id,
+      kind: 'med',
+      name: long('Heartworm'),
+      initial_next_due: next_due,
+      repeat_every: 1,
+      repeat_unit: 'month',
+    })
+  }
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Heartworm')
+  await button(page, `Mark given ${long('Heartworm')} for ${long('Takumi')} and ${long('Enzo')}`).click()
+  await expect(button(page, 'Undo')).toBeVisible()
+
+  await expectWellBuilt(page)
+  await dismiss(page)
+})
+
+test('what was marked given for only one dog', async ({ page, request }) => {
+  await seedLong(request)
+  const { upcoming } = (await (await request.get('/api/today')).json()) as Today
+  const { items } = upcoming.find((entry) => entry.name === long('Heartworm'))!
+  await page.route('**/api/care-events', (route) =>
+    route.request().postDataJSON()?.care_item_id === items[1].id ? route.abort() : route.continue(),
+  )
+  await page.goto('/')
+  await page.getByRole('button', { name: `Mark given ${long('Heartworm')}` }).click()
+  await expect(message(page)).toContainText(/^Saved for .* but not for/)
+
+  await expectWellBuilt(page)
+  await dismiss(page)
+})
+
+test('an expired session, over a form', async ({ page, request }) => {
+  const { dog } = await seedLong(request)
+  await page.goto(`/settings/dogs/${dog.id}`)
+  await field(page, 'Breed').fill('Shiba')
+  await page.route('**/api/**', (route) => route.fulfill({ status: 401, json: { detail: 'No' } }))
+  await button(page, 'Save').click()
+  await expect(page.getByRole('region', { name: 'Your session has expired' })).toBeVisible()
+
+  await expectWellBuilt(page)
+})
+
+test('no connection', async ({ page, request }) => {
+  await seedLong(request)
+  await page.route('**/api/**', (route) => route.abort())
+  await page.goto('/')
+  await expect(button(page, 'Try again')).toBeVisible()
+
+  await expectWellBuilt(page)
+})
+
+test('the question before deleting a record', async ({ page, request }) => {
+  const { event } = await seedLong(request)
+  await page.goto(`/events/${event.id}`)
+  await button(page, 'Delete').click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+
+  await expectWellBuilt(page)
+})
+
+test('the question before leaving setup', async ({ page, request }) => {
+  const { empty } = await seedLong(request)
+  await page.goto(`/setup?dog=${empty.id}`)
+  await field(page, 'Name').fill(long('Rabies'))
+  await button(page, 'Done').click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+
+  await expectWellBuilt(page)
+})
+
+test('the question before saving a dose with no next date', async ({ page, request }) => {
+  const { drops } = await seedLong(request)
+  await page.goto(`/add?item=${drops.id}`)
+  await expect(page.getByText(/^Suggested/)).toBeVisible()
+  await field(page, 'Next due').fill('')
+  await button(page, 'Save dose').click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+
+  await expectWellBuilt(page)
+})
+
+test('errors in a shot and in the new vaccine inside it', async ({ page, request }) => {
+  await seedLong(request)
+  await page.goto('/add?type=shot&item=new')
+  await button(page, 'Add shot').click()
+  await expect(field(page, 'Name')).toHaveAttribute('aria-invalid', 'true')
+  await field(page, 'Date given').fill('')
+  await button(page, 'Save shot').click()
+  await expect(field(page, 'Date given')).toHaveAttribute('aria-invalid', 'true')
+
+  await expectWellBuilt(page)
+})
+
+test('a new medicine that is there already', async ({ page, request }) => {
+  await seedLong(request)
+  await page.goto('/add?type=med&item=new')
+  await field(page, 'Name').fill(long('Drops'))
+  await button(page, 'Add med').click()
+  await expect(page.getByRole('alert')).toContainText('is already in the list')
+
+  await expectWellBuilt(page)
+})
+
+test('a record that could not be saved', async ({ page, request }) => {
+  const { event } = await seedLong(request)
+  await page.goto(`/events/${event.id}`)
+  await field(page, 'Product').fill('Other')
+  await page.route(`**/api/care-events/${event.id}`, (route) => route.abort())
+  await button(page, 'Save').click()
+  await expect(page.locator('[data-problem]')).toBeVisible()
+
+  await expectWellBuilt(page)
+})
+
+test('Settings, with both forms open and wrong', async ({ page, request }) => {
+  const { dog } = await seedLong(request)
+  await page.goto('/settings')
+  await button(page, `Add a shot or med for ${dog.name}`).click()
+  await page.getByRole('radio', { name: 'Med', exact: true }).check()
+  await field(page, 'Repeats every').fill('1.5')
+  await button(page, 'Add med').click()
+  await expect(field(page, 'Repeats every')).toHaveAttribute('aria-invalid', 'true')
+  await button(page, 'Add a dog').click()
+  await button(page, 'Add dog').click()
+  await expect(field(page, 'Breed')).toHaveAttribute('aria-invalid', 'true')
+
+  await expectWellBuilt(page)
+})
+
+test('the message after saving a record', async ({ page, request }) => {
+  const { second } = await seedLong(request)
+  await page.goto(`/add?type=weight&dog=${second.id}`)
+  await field(page, 'Weight (lb)').fill('18.6')
+  await button(page, 'Save weight').click()
+  await expect(message(page)).toHaveText(`Weight saved for ${wordy('Enzo')}`)
+  await expect(page.getByText('All weights')).toBeVisible()
+  expect(await list(request, `/weights?dog_id=${second.id}`)).toHaveLength(1)
+
+  await expectWellBuilt(page)
+  await dismiss(page)
+})

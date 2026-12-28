@@ -1,0 +1,101 @@
+import type { Page } from '@playwright/test'
+
+import { expect, reset, test } from './helpers.ts'
+import { CLINIC, type Long, seedLong } from './longNames.ts'
+import { expectWellBuilt } from './measure.ts'
+
+// Every address, with the longest names there can be. What only shows sometimes is in
+// sometimes.spec.ts, so that the two can run side by side.
+
+const heading = (page: Page) => page.getByRole('heading', { level: 1 })
+const openDetails = (page: Page) => page.getByText('More details').click()
+
+/** The address of each screen, and what tells that all of it is there. */
+const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) => Promise<unknown>][] = [
+  [
+    'Today, with every kind of row',
+    () => '/',
+    async (page) => {
+      await expect(page.getByText('Given today')).toBeVisible()
+      await expect(page.getByRole('button', { name: /^Mark given/ })).toHaveCount(2)
+      await expect(page.getByRole('link', { name: /^Log it for/ })).toHaveCount(2)
+      await expect(page.getByRole('heading', { name: 'Needs a due date' })).toBeVisible()
+    },
+  ],
+  ['a new shot', ({ rabies }) => `/add?item=${rabies.id}`, openDetails],
+  ['a new dose', ({ drops }) => `/add?item=${drops.id}`, openDetails],
+  ['a new visit', () => '/add?type=visit', (page) => expect(page.getByLabel('Reason')).toBeVisible()],
+  ['a new weight', () => '/add?type=weight', (page) => expect(page.getByLabel('Weight (lb)')).toBeVisible()],
+  ['a dog with records', ({ dog }) => `/dogs/${dog.id}`, (page) => page.getByText('All weights').click()],
+  [
+    'a dog without records',
+    ({ empty }) => `/dogs/${empty.id}`,
+    (page) => expect(page.getByText('Nothing logged yet')).toBeVisible(),
+  ],
+  [
+    'a shot that was given',
+    ({ event }) => `/events/${event.id}`,
+    (page) => expect(page.getByLabel('Lot number')).toBeVisible(),
+  ],
+  ['a visit', ({ visit }) => `/visits/${visit.id}`, (page) => expect(page.getByLabel('Clinic')).toHaveValue(CLINIC)],
+  ['a weight', ({ weight }) => `/weights/${weight.id}`, (page) => expect(page.getByLabel('Date')).toBeVisible()],
+  [
+    'Settings',
+    () => '/settings',
+    (page) => expect(page.getByRole('button', { name: 'Track again' })).toBeVisible(),
+  ],
+  [
+    "a dog's settings",
+    ({ dog }) => `/settings/dogs/${dog.id}`,
+    (page) => expect(page.getByLabel('Breed')).toBeVisible(),
+  ],
+  [
+    'the settings of a shot never given',
+    ({ overdue }) => `/settings/items/${overdue.id}`,
+    (page) => expect(page.getByLabel('Next due')).toBeVisible(),
+  ],
+  [
+    'the settings of a med that was given',
+    ({ drops }) => `/settings/items/${drops.id}`,
+    (page) => expect(page.getByRole('link', { name: 'latest record' })).toBeVisible(),
+  ],
+  [
+    'setup, with shots and meds',
+    ({ dog }) => `/setup?dog=${dog.id}`,
+    (page) => expect(page.getByRole('list', { name: 'Added so far' })).toBeVisible(),
+  ],
+  ['a record that is gone', () => '/events/9999', (page) => expect(heading(page)).toHaveText(/no longer exists/)],
+  ['a dog that is gone', () => '/dogs/9999', (page) => expect(heading(page)).toHaveText(/no longer exists/)],
+  [
+    'settings that are gone',
+    () => '/settings/items/9999',
+    (page) => expect(page.getByRole('alert')).toBeVisible(),
+  ],
+  ['an unknown address', () => '/labs', (page) => expect(heading(page)).toHaveText('Page not found')],
+]
+
+test('setup is well built', async ({ page, request }) => {
+  await reset(request)
+  await page.goto('/')
+  await expect(page).toHaveURL('/setup')
+  await expect(heading(page)).toHaveText('Add a dog')
+
+  await expectWellBuilt(page)
+})
+
+test.describe('with the longest names', () => {
+  // Nothing here changes a record, so they are added once.
+  let long: Long
+  test.beforeAll(async ({ request }) => {
+    long = await seedLong(request)
+  })
+
+  for (const [name, path, ready] of SCREENS) {
+    test(`${name} is well built`, async ({ page }) => {
+      await page.goto(path(long))
+      await ready(page)
+
+      await expectWellBuilt(page)
+    })
+  }
+})

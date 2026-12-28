@@ -85,7 +85,8 @@ export function MessageRegion() {
 
   return (
     <div className="message">
-      <p role="status">
+      {/* A long one scrolls, which takes focus to do from a keyboard. */}
+      <p role="status" tabIndex={shown ? 0 : undefined}>
         {/* A new element each time, so that the same words twice are said twice. */}
         {shown && <span key={shown.id}>{shown.text}</span>}
       </p>

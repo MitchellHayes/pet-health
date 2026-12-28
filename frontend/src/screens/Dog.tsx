@@ -149,7 +149,7 @@ function WeightCard({ name, weights }: { name: string; weights: Weight[] }) {
   )
 }
 
-/** The items that are tracked, with where each one stands. */
+/** The items that are tracked, with where each one stands. Whatever is overdue comes first. */
 function Items({
   title,
   kind,
@@ -161,7 +161,10 @@ function Items({
   items: CareItem[]
   today: string
 }) {
-  const shown = items.filter((item) => item.active && item.kind === kind)
+  const isLate = (item: CareItem) => item.status === 'overdue'
+  const shown = items
+    .filter((item) => item.active && item.kind === kind)
+    .sort((a, b) => Number(isLate(b)) - Number(isLate(a)))
   return (
     <section className="card" aria-labelledby={kind}>
       <h2 id={kind}>{title}</h2>

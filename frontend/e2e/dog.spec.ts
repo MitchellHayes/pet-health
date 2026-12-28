@@ -124,8 +124,9 @@ test('every status appears with its words', async ({ page, request }) => {
   const dog = await addDog(request)
   const shot = (name: string, initial_next_due: string | null) =>
     addItem(request, { dog_id: dog.id, name, initial_next_due })
-  await shot('Bordetella', shift(day, -6))
   await shot('Lyme', shift(day, 9))
+  // Overdue, so it comes first even though it was added later.
+  await shot('Bordetella', shift(day, -6))
   await shot('DHPP', shift(day, 60))
   await shot('Lepto', null)
   const rabies = await shot('Rabies', null)

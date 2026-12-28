@@ -51,6 +51,20 @@ The backend reads `.env` from the folder you start it in, and `DATA_DIR=./data`
 is relative to that folder too. Run `migrate` again after the database schema
 changes.
 
+### See it on a phone
+
+The server only listens on this computer, so a phone needs an HTTPS tunnel to port
+5173, such as a forwarded port in VS Code.
+
+- **Keep the tunnel private,** open only to your own account. Dev mode has no
+  sign-in, so anyone who can open the address can read and change every record.
+- The tunnel has to pass requests on with the host `localhost:5173`. Under any other
+  name the app is refused.
+- If saving is refused with `Request came from another site`, set `APP_ORIGIN` in
+  `.env` to the tunnel's address, such as `https://example.devtunnels.ms`, and restart.
+  Saving at <http://localhost:5173> then stops working until you set it back.
+- Close the tunnel when you are done.
+
 ### Tests
 
 ```bash
@@ -62,7 +76,8 @@ npm run e2e
 ```
 
 `npm run e2e` builds the app and tests it in a browser, on an empty database of its
-own. It needs a browser and its system libraries once:
+own. It needs a browser and its system libraries, which you install once. Run these
+from `frontend/`:
 
 ```bash
 npx playwright install chromium
