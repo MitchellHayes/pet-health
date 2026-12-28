@@ -33,19 +33,16 @@ listens on localhost only.
 
 ### Run it
 
-Create the database, then start the backend:
+Create the database, then start the backend and frontend together:
 
 ```bash
 backend/.venv/bin/pet-health migrate
-backend/.venv/bin/pet-health serve
-```
-
-In a second terminal, start the frontend:
-
-```bash
 cd frontend
 npm run dev
 ```
+
+Ctrl+C stops both. Restart it after changing backend code. To run the backend on
+its own, use `backend/.venv/bin/pet-health serve` from the top of the repo.
 
 Open <http://localhost:5173>. Use that exact address: the backend refuses changes
 that come from any origin other than `APP_ORIGIN`.
