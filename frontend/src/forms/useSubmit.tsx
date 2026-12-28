@@ -73,12 +73,11 @@ export function useSubmit() {
     }
   }
 
-  function clear(name: string) {
+  /** Drops the errors of these fields. */
+  function clear(...names: string[]) {
     setErrors((before) => {
-      if (!(name in before)) return before
-      const rest = { ...before }
-      delete rest[name]
-      return rest
+      if (!names.some((name) => name in before)) return before
+      return Object.fromEntries(Object.entries(before).filter(([name]) => !names.includes(name)))
     })
   }
 
@@ -90,6 +89,7 @@ export function useSubmit() {
     problem,
     saving,
     run,
+    clear,
     /** For the element around the fields: a field's error goes once it is changed. */
     onChange(event: FormEvent) {
       clear((event.target as HTMLInputElement).name)
@@ -113,5 +113,14 @@ export function FormProblem({ submit, fields = [] }: { submit: Submit; fields?: 
         <p key={index}>{message}</p>
       ))}
     </div>
+  )
+}
+
+/** Waits while a save is on its way: closing the form then would hide what it saved. */
+export function CancelButton({ submit, onCancel }: { submit: Submit; onCancel(): void }) {
+  return (
+    <button type="button" className="button secondary" disabled={submit.saving} onClick={onCancel}>
+      Cancel
+    </button>
   )
 }

@@ -3,12 +3,20 @@ import { type FormEvent, useState } from 'react'
 import { send } from '../api'
 import { Field } from '../components/Field'
 import type { Dog } from '../types'
-import { FormProblem, useSubmit } from './useSubmit'
+import { CancelButton, FormProblem, useSubmit } from './useSubmit'
 
 const FIELDS = ['name', 'sex', 'breed', 'birth_date', 'birth_date_is_estimate']
 
-/** Adds a dog, or changes the one given. */
-export function DogForm({ dog, onSaved }: { dog?: Dog; onSaved(dog: Dog): void }) {
+/** Adds a dog, or changes the one given. With `onCancel` there is a Cancel button too. */
+export function DogForm({
+  dog,
+  onSaved,
+  onCancel,
+}: {
+  dog?: Dog
+  onSaved(dog: Dog): void
+  onCancel?(): void
+}) {
   const [name, setName] = useState(dog?.name ?? '')
   const [sex, setSex] = useState<string>(dog?.sex ?? '')
   const [breed, setBreed] = useState(dog?.breed ?? '')
@@ -65,6 +73,7 @@ export function DogForm({ dog, onSaved }: { dog?: Dog; onSaved(dog: Dog): void }
       <button type="submit" className="button large" disabled={submit.saving}>
         {dog ? 'Save' : 'Add dog'}
       </button>
+      {onCancel && <CancelButton submit={submit} onCancel={onCancel} />}
     </form>
   )
 }

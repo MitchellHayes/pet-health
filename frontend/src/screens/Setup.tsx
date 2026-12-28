@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { DogFace } from '../components/DogFace'
 import { focusHeading, Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
 import { useMessage } from '../components/Message'
 import { longDay } from '../dates'
 import { DogForm } from '../forms/DogForm'
-import { ItemForm } from '../forms/ItemForm'
+import { ItemForm, type ItemFormHandle } from '../forms/ItemForm'
 import type { CareItem, Dog } from '../types'
 import { useLoad } from '../useLoad'
 
@@ -49,6 +50,15 @@ function ShotsAndMeds({ dogId, onAnotherDog }: { dogId: number; onAnotherDog(): 
   const message = useMessage()
   const [added, setAdded] = useState(0)
   const next = useRef<HTMLHeadingElement>(null)
+  const form = useRef<ItemFormHandle>(null)
+  // Where the person was going, held while they are asked about what they typed.
+  const [leaving, setLeaving] = useState<{ name: string; go(): void } | null>(null)
+
+  function leave(go: () => void) {
+    const unsaved = form.current?.unsaved()
+    if (unsaved) setLeaving({ name: unsaved.name, go })
+    else go()
+  }
 
   // The button that was pressed goes with the old form.
   useEffect(() => {
@@ -81,6 +91,7 @@ function ShotsAndMeds({ dogId, onAnotherDog }: { dogId: number; onAnotherDog(): 
           Add a shot or med
         </h2>
         <ItemForm
+          ref={form}
           key={added}
           dogId={dogId}
           onSaved={(item) => {
@@ -91,13 +102,25 @@ function ShotsAndMeds({ dogId, onAnotherDog }: { dogId: number; onAnotherDog(): 
         />
       </section>
       <div className="actions">
-        <button type="button" className="button secondary" onClick={onAnotherDog}>
+        <button type="button" className="button secondary" onClick={() => leave(onAnotherDog)}>
           Add another dog
         </button>
-        <button type="button" className="button" onClick={() => navigate('/')}>
+        <button type="button" className="button" onClick={() => leave(() => navigate('/'))}>
           Done
         </button>
       </div>
+      {leaving && (
+        <ConfirmDialog
+          title={`Leave without adding ${leaving.name || 'this shot or med'}?`}
+          text="What you typed will be lost."
+          confirmLabel="Leave"
+          onConfirm={() => {
+            setLeaving(null)
+            leaving.go()
+          }}
+          onCancel={() => setLeaving(null)}
+        />
+      )}
     </>
   )
 }

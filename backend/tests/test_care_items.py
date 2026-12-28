@@ -320,5 +320,5 @@ def test_delete_with_events_is_refused(app, api, shot):
     url = f"/api/care-items/{shot['id']}"
     response = api.delete(url)
     assert response.status_code == 409
-    assert response.json() == {"detail": "This item has been logged. Make it inactive instead."}
+    assert response.json() == {"detail": "This item has been logged. Stop tracking it instead."}
     assert api.get(url).status_code == 200

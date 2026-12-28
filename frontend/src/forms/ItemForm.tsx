@@ -1,10 +1,17 @@
-import { type FormEvent, type KeyboardEvent, useState } from 'react'
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  type Ref,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react'
 import { Link } from 'react-router'
 
 import { send } from '../api'
 import { Field } from '../components/Field'
 import type { CareItem, Kind } from '../types'
-import { FormProblem, useSubmit } from './useSubmit'
+import { CancelButton, FormProblem, useSubmit } from './useSubmit'
 
 /** Everything a PUT of an item replaces, as it is saved now. */
 export function itemBody(item: CareItem) {
@@ -18,6 +25,12 @@ function repeatValue(text: string): number | string | null {
   return Number.isFinite(Number(text)) ? Number(text) : text
 }
 
+/** What a screen can ask an item form before leaving it. */
+export type ItemFormHandle = {
+  /** What was typed and not saved, with the name so far. Null if there is nothing to lose. */
+  unsaved(): { name: string } | null
+}
+
 /**
  * Adds a shot or med to a dog, or changes the one given. `short` asks only for what the Add
  * screen needs. It is then not a `<form>`, so that it can sit inside that screen's own.
@@ -28,12 +41,16 @@ export function ItemForm({
   kind: fixedKind,
   short = false,
   onSaved,
+  onCancel,
+  ref,
 }: {
   dogId: number
   item?: CareItem
   kind?: Kind
   short?: boolean
   onSaved(item: CareItem): void
+  onCancel?(): void
+  ref?: Ref<ItemFormHandle>
 }) {
   const [chosenKind, setKind] = useState<Kind>('shot')
   const kind = item?.kind ?? fixedKind ?? chosenKind
@@ -54,16 +71,31 @@ export function ItemForm({
     ...(asksDue ? ['initial_next_due'] : []),
   ]
 
+  // What saving would send, apart from what the form has no control for.
+  const values = {
+    name,
+    initial_next_due: latest ? item!.initial_next_due : due || null,
+    repeat_every: kind === 'med' ? repeatValue(every) : null,
+    repeat_unit: kind === 'med' ? unit || null : null,
+    is_rabies: kind === 'shot' && isRabies,
+  }
+  // As the form started out, even if the item has been reloaded since.
+  const [start] = useState(values)
+  const element = useRef<HTMLElement | null>(null)
+
+  useImperativeHandle(ref, () => ({
+    unsaved() {
+      const changed =
+        (Object.keys(start) as (keyof typeof start)[]).some((key) => values[key] !== start[key]) ||
+        // A date typed partway has no value yet.
+        [...(element.current?.querySelectorAll('input') ?? [])].some((i) => i.validity.badInput)
+      return changed ? { name: name.trim() } : null
+    },
+  }))
+
   function save(event: FormEvent | KeyboardEvent) {
     event.preventDefault()
-    const body = {
-      name,
-      initial_next_due: due || null,
-      repeat_every: kind === 'med' ? repeatValue(every) : null,
-      repeat_unit: kind === 'med' ? unit || null : null,
-      is_rabies: kind === 'shot' && isRabies,
-      active: item?.active ?? true,
-    }
+    const body = { ...values, active: item?.active ?? true }
     void submit.run(
       () =>
         item
@@ -76,9 +108,19 @@ export function ItemForm({
   const Wrapper = short ? 'div' : 'form'
   return (
     <Wrapper
-      ref={submit.ref}
+      ref={(node: HTMLElement | null) => {
+        element.current = node
+        submit.ref(node)
+      }}
       className="form"
-      onChange={submit.onChange}
+      onChange={(event: FormEvent) => {
+        submit.onChange(event)
+        // The server's complaint about one repeat field is about the pair, and only a med's.
+        const changed = (event.target as HTMLInputElement).name
+        if (['repeat_every', 'repeat_unit', 'kind'].includes(changed)) {
+          submit.clear('repeat_every', 'repeat_unit')
+        }
+      }}
       {...(short
         ? {
             onKeyDown(event: KeyboardEvent) {
@@ -154,6 +196,7 @@ export function ItemForm({
       >
         {item ? 'Save' : `Add ${kind}`}
       </button>
+      {onCancel && <CancelButton submit={submit} onCancel={onCancel} />}
     </Wrapper>
   )
 }

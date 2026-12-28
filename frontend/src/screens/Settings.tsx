@@ -1,14 +1,14 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 
-import { apiFetch, send } from '../api'
+import { ApiError, apiFetch, send } from '../api'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { DogFace } from '../components/DogFace'
 import { Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
 import { useMessage } from '../components/Message'
 import { DogForm } from '../forms/DogForm'
-import { itemBody, ItemForm } from '../forms/ItemForm'
+import { itemBody, ItemForm, type ItemFormHandle } from '../forms/ItemForm'
 import { FormProblem, useSubmit } from '../forms/useSubmit'
 import { type Theme, theme } from '../theme'
 import type { CareItem, Dog } from '../types'
@@ -42,6 +42,7 @@ export function Settings() {
           <Reveal label="Add a dog">
             {(close) => (
               <DogForm
+                onCancel={close}
                 onSaved={(dog) => {
                   message.show(`Added ${dog.name}`)
                   // Closed before the reload, so that there is no form left to send twice.
@@ -108,6 +109,7 @@ function DogCard({
         {(close) => (
           <ItemForm
             dogId={dog.id}
+            onCancel={close}
             onSaved={(item) => {
               onAdded(item)
               close()
@@ -119,7 +121,10 @@ function DogCard({
   )
 }
 
-/** A button that opens a form in its place, and takes focus back when the form closes. */
+/**
+ * A button that opens a form in its place, and takes focus back when the form closes. The form
+ * is given `close` for its Cancel button.
+ */
 function Reveal({ label, children }: { label: ReactNode; children(close: () => void): ReactNode }) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
@@ -142,9 +147,6 @@ function Reveal({ label, children }: { label: ReactNode; children(close: () => v
   return (
     <div ref={panel} className="form">
       {children(() => setOpen(false))}
-      <button type="button" className="button secondary" onClick={() => setOpen(false)}>
-        Cancel
-      </button>
     </div>
   )
 }
@@ -279,6 +281,7 @@ export function EditItem() {
   const { data, error, reload } = useLoad<CareItem>(`/care-items/${id}`)
   const navigate = useNavigate()
   const message = useMessage()
+  const form = useRef<ItemFormHandle>(null)
 
   function leave(text: string) {
     message.show(text)
@@ -293,12 +296,13 @@ export function EditItem() {
       {data && (
         <>
           <ItemForm
+            ref={form}
             key={data.id}
             dogId={data.dog_id}
             item={data}
             onSaved={(item) => leave(`Saved ${item.name}`)}
           />
-          <StopOrDelete item={data} onDone={leave} />
+          <StopOrDelete item={data} form={form} reload={reload} onDone={leave} />
         </>
       )}
     </>
@@ -306,14 +310,27 @@ export function EditItem() {
 }
 
 /** An item with records is kept for them, so it can only stop being tracked. */
-function StopOrDelete({ item, onDone }: { item: CareItem; onDone(text: string): void }) {
+function StopOrDelete({
+  item,
+  form,
+  reload,
+  onDone,
+}: {
+  item: CareItem
+  form: RefObject<ItemFormHandle | null>
+  reload(): Promise<unknown>
+  onDone(text: string): void
+}) {
   const submit = useSubmit()
-  const [asking, setAsking] = useState(false)
+  const [asking, setAsking] = useState<'stop' | 'delete' | null>(null)
   const given = item.latest_events.length > 0
+  const offered = !given || item.active
 
-  if (given && !item.active) return null
+  // A refused delete can leave nothing to offer, and still has to be explained.
+  if (!offered && submit.problem === null) return null
 
   function stop() {
+    setAsking(null)
     void submit.run(
       () => send('PUT', `/care-items/${item.id}`, { ...itemBody(item), active: false }),
       () => onDone(`Stopped tracking ${item.name}`),
@@ -321,9 +338,17 @@ function StopOrDelete({ item, onDone }: { item: CareItem; onDone(text: string): 
   }
 
   function remove() {
-    setAsking(false)
+    setAsking(null)
     void submit.run(
-      () => send('DELETE', `/care-items/${item.id}`),
+      async () => {
+        try {
+          await send('DELETE', `/care-items/${item.id}`)
+        } catch (error) {
+          // It has been logged since this screen loaded. Reloading offers to stop instead.
+          if (error instanceof ApiError && error.status === 409) await reload()
+          throw error
+        }
+      },
       () => onDone(`Deleted ${item.name}`),
     )
   }
@@ -331,21 +356,37 @@ function StopOrDelete({ item, onDone }: { item: CareItem; onDone(text: string): 
   return (
     <div ref={submit.ref} className="form">
       <FormProblem submit={submit} />
-      <button
-        type="button"
-        className={given ? 'button secondary' : 'button danger'}
-        disabled={submit.saving}
-        onClick={given ? stop : () => setAsking(true)}
-      >
-        {given ? 'Stop tracking' : 'Delete'}
-      </button>
-      {asking && (
+      {offered && (
+        <button
+          type="button"
+          className={given ? 'button secondary' : 'button danger'}
+          disabled={submit.saving}
+          onClick={() => {
+            if (!given) setAsking('delete')
+            // It saves the item as it was, so anything typed above would be lost.
+            else if (form.current?.unsaved()) setAsking('stop')
+            else stop()
+          }}
+        >
+          {given ? 'Stop tracking' : 'Delete'}
+        </button>
+      )}
+      {asking === 'delete' && (
         <ConfirmDialog
           title={`Delete ${item.name}?`}
           text="It has never been given, so no records go with it."
           confirmLabel="Delete"
           onConfirm={remove}
-          onCancel={() => setAsking(false)}
+          onCancel={() => setAsking(null)}
+        />
+      )}
+      {asking === 'stop' && (
+        <ConfirmDialog
+          title="Stop tracking without saving your changes?"
+          text="What you typed will be lost."
+          confirmLabel="Stop tracking"
+          onConfirm={stop}
+          onCancel={() => setAsking(null)}
         />
       )}
     </div>

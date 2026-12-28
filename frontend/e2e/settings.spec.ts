@@ -336,10 +336,11 @@ test('deleting a never-given item asks first', async ({ page, request }) => {
   expect(await list(request, '/care-items')).toEqual([])
 })
 
-test('a delete the server refuses says why', async ({ page, request }) => {
+test('a refused delete says why and offers to stop tracking', async ({ page, request }) => {
   const { item, day } = await seedMed(request)
   await page.goto(`/settings/items/${item.id}`)
   await expect(button(page, 'Delete')).toBeVisible()
+  await field(page, 'Name').fill('Heartworm chew')
   // The other person logs it while this screen is open.
   await addEvent(request, { care_item_id: item.id, given_on: day })
 
@@ -347,8 +348,171 @@ test('a delete the server refuses says why', async ({ page, request }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
 
   await expect(page.getByRole('alert')).toHaveText(
-    'This item has been logged. Make it inactive instead.',
+    'This item has been logged. Stop tracking it instead.',
   )
+  await expect(button(page, 'Stop tracking')).toBeVisible()
+  await expect(button(page, 'Delete')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'latest record' })).toBeVisible()
+  await expect(field(page, 'Name')).toHaveValue('Heartworm chew')
+})
+
+test('stopping asks first when there are unsaved edits', async ({ page, request }) => {
+  const { item, day } = await seedMed(request)
+  await addEvent(request, { care_item_id: item.id, given_on: day })
+  await page.goto(`/settings/items/${item.id}`)
+  await field(page, 'Name').fill('Heartworm chew')
+
+  await button(page, 'Stop tracking').click()
+  const dialog = page.getByRole('dialog', { name: 'Stop tracking without saving your changes?' })
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+
+  await expect(dialog).toHaveCount(0)
+  await expect(button(page, 'Stop tracking')).toBeFocused()
+  await expect(field(page, 'Name')).toHaveValue('Heartworm chew')
+  expect(await list<CareItem>(request, '/care-items')).toMatchObject([{ active: true }])
+
+  await button(page, 'Stop tracking').click()
+  await dialog.getByRole('button', { name: 'Stop tracking' }).click()
+
+  await expect(page).toHaveURL('/settings')
+  expect(await list<CareItem>(request, '/care-items')).toMatchObject([
+    { name: 'Heartworm', active: false },
+  ])
+})
+
+/** Setup for a new dog, with its shots and meds still to add. */
+async function startItems(page: Page, request: Parameters<typeof today>[0]): Promise<Dog> {
+  const dog = await addDog(request)
+  await page.goto(`/setup?dog=${dog.id}`)
+  await expect(heading(page)).toHaveText('Shots and meds for Takumi')
+  return dog
+}
+
+for (const leave of ['Done', 'Add another dog']) {
+  const after = (page: Page) =>
+    leave === 'Done'
+      ? expect(page).toHaveURL('/')
+      : expect(heading(page)).toHaveText('Add a dog')
+
+  test(`${leave} asks before dropping a shot that was typed`, async ({ page, request }) => {
+    const dog = await startItems(page, request)
+    const day = await today(request)
+    await field(page, 'Name').fill('Rabies')
+    await page.getByLabel('This is the rabies shot').check()
+    await field(page, 'Next due').fill(shift(day, 20))
+
+    await button(page, leave).click()
+    const dialog = page.getByRole('dialog', { name: 'Leave without adding Rabies?' })
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+
+    await expect(dialog).toHaveCount(0)
+    await expect(page).toHaveURL(`/setup?dog=${dog.id}`)
+    await expect(button(page, leave)).toBeFocused()
+    await expect(field(page, 'Name')).toHaveValue('Rabies')
+    await expect(page.getByLabel('This is the rabies shot')).toBeChecked()
+    await expect(field(page, 'Next due')).toHaveValue(shift(day, 20))
+
+    await button(page, leave).click()
+    await dialog.getByRole('button', { name: 'Leave' }).click()
+
+    await after(page)
+    expect(await list(request, '/care-items')).toEqual([])
+  })
+
+  test(`${leave} asks about a shot with no name yet`, async ({ page, request }) => {
+    await startItems(page, request)
+    await field(page, 'Next due').focus()
+    await page.keyboard.type('03')
+
+    await button(page, leave).click()
+
+    await expect(
+      page.getByRole('dialog', { name: 'Leave without adding this shot or med?' }),
+    ).toBeVisible()
+  })
+
+  test(`${leave} leaves an untouched form at once`, async ({ page, request }) => {
+    await startItems(page, request)
+    // Choosing a kind, or typing and taking it back, leaves nothing to lose.
+    await page.getByRole('radio', { name: 'Med' }).check()
+    await field(page, 'Name').fill('Chew')
+    await field(page, 'Name').fill('')
+
+    await button(page, leave).click()
+
+    await after(page)
+  })
+
+  test(`${leave} leaves at once after the shot is added`, async ({ page, request }) => {
+    await startItems(page, request)
+    await field(page, 'Name').fill('Rabies')
+    await button(page, 'Add shot').click()
+    await expect(field(page, 'Name')).toHaveValue('')
+
+    await button(page, leave).click()
+
+    await after(page)
+  })
+}
+
+for (const [open, save] of [
+  ['Add a dog', 'Add dog'],
+  ['Add a shot or med for Takumi', 'Add shot'],
+]) {
+  test(`${open}: Cancel waits while saving`, async ({ page, request }) => {
+    await addDog(request)
+    await page.goto('/settings')
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    await page.route(/\/api\/(dogs|care-items)$/, async (route) => {
+      if (route.request().method() === 'POST') await held
+      await route.continue()
+    })
+    await button(page, open).click()
+    await field(page, 'Name').fill('Rex')
+    if (save === 'Add dog') await fillDog(page, 'Rex')
+
+    await button(page, save).click()
+
+    await expect(button(page, 'Cancel')).toBeDisabled()
+    release()
+    await expect(button(page, open)).toBeFocused()
+  })
+}
+
+test('changing either repeat field clears the errors on both', async ({ page, request }) => {
+  const { item } = await seedMed(request)
+  await page.goto(`/settings/items/${item.id}`)
+  const every = field(page, 'Repeats every')
+  const unit = field(page, 'Unit')
+
+  await unit.selectOption('')
+  await button(page, 'Save').click()
+  await expect(unit).toHaveAttribute('aria-invalid', 'true')
+  await every.fill('')
+  await expect(unit).not.toHaveAttribute('aria-invalid')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+
+  await unit.selectOption('month')
+  await button(page, 'Save').click()
+  await expect(every).toHaveAttribute('aria-invalid', 'true')
+  await unit.selectOption('')
+  await expect(every).not.toHaveAttribute('aria-invalid')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('changing the kind clears the repeat errors', async ({ page, request }) => {
+  await startItems(page, request)
+  await page.getByRole('radio', { name: 'Med' }).check()
+  await field(page, 'Name').fill('Chew')
+  await field(page, 'Repeats every').fill('1')
+  await button(page, 'Add med').click()
+  await expect(field(page, 'Unit')).toHaveAttribute('aria-invalid', 'true')
+
+  await page.getByRole('radio', { name: 'Shot' }).check()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await page.getByRole('radio', { name: 'Med' }).check()
+  await expect(field(page, 'Unit')).not.toHaveAttribute('aria-invalid')
 })
 
 test('choosing Dark applies at once and survives a reload', async ({ page, request }) => {

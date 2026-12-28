@@ -168,7 +168,7 @@ def change_item(id: PathId, body: ItemChange, sessions: Sessions, today: Today) 
 def remove_item(id: PathId, sessions: Sessions) -> None:
     with writing(sessions) as session:
         item = find(session, CareItem, id, "care item")
-        delete(session, item, "This item has been logged. Make it inactive instead.")
+        delete(session, item, "This item has been logged. Stop tracking it instead.")
 
 
 @router.get("/{id}/suggested-next-due")
