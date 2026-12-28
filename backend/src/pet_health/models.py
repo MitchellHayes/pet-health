@@ -44,6 +44,14 @@ class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
+# Record tables never hand out a deleted row's id again, so an old link can't come to
+# mean another record. An Alembic batch rebuild of one of them silently drops this,
+# unless it is given table_kwargs={"sqlite_autoincrement": True}. Even then the
+# rebuilt table counts on from its highest remaining id, so ids deleted from the top
+# come back unless the revision also carries the table's sqlite_sequence value over.
+NEVER_REUSE_IDS = {"sqlite_autoincrement": True}
+
+
 def _dog_id() -> Mapped[int]:
     return mapped_column(ForeignKey("dogs.id", ondelete="RESTRICT"))
 
@@ -54,7 +62,10 @@ def _document_id() -> Mapped[int | None]:
 
 class Dog(Base):
     __tablename__ = "dogs"
-    __table_args__ = (CheckConstraint("sex IN ('female', 'male')", name="sex"),)
+    __table_args__ = (
+        CheckConstraint("sex IN ('female', 'male')", name="sex"),
+        NEVER_REUSE_IDS,
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str]
@@ -77,6 +88,7 @@ class CareItem(Base):
         CheckConstraint("kind = 'med' OR repeat_every IS NULL", name="repeat_meds_only"),
         CheckConstraint("repeat_every > 0", name="repeat_every_positive"),
         CheckConstraint("kind = 'shot' OR NOT is_rabies", name="rabies_shots_only"),
+        NEVER_REUSE_IDS,
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -93,7 +105,7 @@ class CareItem(Base):
 
 class CareEvent(Base):
     __tablename__ = "care_events"
-    __table_args__ = (Index(None, "care_item_id", "given_on"),)
+    __table_args__ = (Index(None, "care_item_id", "given_on"), NEVER_REUSE_IDS)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     care_item_id: Mapped[int] = mapped_column(ForeignKey("care_items.id", ondelete="RESTRICT"))
@@ -112,6 +124,7 @@ class CareEvent(Base):
 
 class Visit(Base):
     __tablename__ = "visits"
+    __table_args__ = NEVER_REUSE_IDS
 
     id: Mapped[int] = mapped_column(primary_key=True)
     dog_id: Mapped[int] = _dog_id()
@@ -124,7 +137,7 @@ class Visit(Base):
 
 class Weight(Base):
     __tablename__ = "weights"
-    __table_args__ = (CheckConstraint("weight_lb > 0", name="weight_lb_positive"),)
+    __table_args__ = (CheckConstraint("weight_lb > 0", name="weight_lb_positive"), NEVER_REUSE_IDS)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     dog_id: Mapped[int] = _dog_id()
@@ -134,6 +147,7 @@ class Weight(Base):
 
 class Document(Base):
     __tablename__ = "documents"
+    __table_args__ = NEVER_REUSE_IDS
 
     id: Mapped[int] = mapped_column(primary_key=True)
     dog_id: Mapped[int] = _dog_id()

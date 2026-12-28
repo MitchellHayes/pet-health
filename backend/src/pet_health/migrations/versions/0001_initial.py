@@ -48,6 +48,7 @@ def upgrade() -> None:
         sa.Column("photo_document_id", sa.Integer()),
         _foreign_key("dogs", "photo_document_id", "documents", "SET NULL"),
         _check("dogs", "sex", "sex IN ('female', 'male')"),
+        sqlite_autoincrement=True,
     )
     op.create_table(
         "documents",
@@ -61,6 +62,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(), nullable=False),
         _foreign_key("documents", "dog_id", "dogs", "RESTRICT"),
         sa.UniqueConstraint("stored_name", name=op.f("uq_documents_stored_name")),
+        sqlite_autoincrement=True,
     )
     op.create_table(
         "care_items",
@@ -81,6 +83,7 @@ def upgrade() -> None:
         _check("care_items", "repeat_meds_only", "kind = 'med' OR repeat_every IS NULL"),
         _check("care_items", "repeat_every_positive", "repeat_every > 0"),
         _check("care_items", "rabies_shots_only", "kind = 'shot' OR NOT is_rabies"),
+        sqlite_autoincrement=True,
     )
     op.create_table(
         "care_events",
@@ -99,6 +102,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(), nullable=False),
         _foreign_key("care_events", "care_item_id", "care_items", "RESTRICT"),
         _foreign_key("care_events", "document_id", "documents", "SET NULL"),
+        sqlite_autoincrement=True,
     )
     op.create_index(
         op.f("ix_care_events_care_item_id_given_on"), "care_events", ["care_item_id", "given_on"]
@@ -114,6 +118,7 @@ def upgrade() -> None:
         sa.Column("document_id", sa.Integer()),
         _foreign_key("visits", "dog_id", "dogs", "RESTRICT"),
         _foreign_key("visits", "document_id", "documents", "SET NULL"),
+        sqlite_autoincrement=True,
     )
     op.create_table(
         "weights",
@@ -123,6 +128,7 @@ def upgrade() -> None:
         sa.Column("weight_lb", sa.Double(), nullable=False),
         _foreign_key("weights", "dog_id", "dogs", "RESTRICT"),
         _check("weights", "weight_lb_positive", "weight_lb > 0"),
+        sqlite_autoincrement=True,
     )
     op.create_table(
         "calendar_feed",

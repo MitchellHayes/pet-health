@@ -349,3 +349,12 @@ def test_dangling_reference_is_rolled_back(engine, add_revision):
         assert c.exec_driver_sql("SELECT count(*) FROM weights").scalar() == 0
     assert revision_of(engine) == "0001"
     assert_ordinary_connections(engine)
+
+
+@pytest.mark.parametrize("model", [Dog, CareItem, CareEvent, Visit, Weight, Document])
+def test_record_ids_are_never_reused(session, model):
+    first = add(session, model)
+    session.execute(delete(model).where(model.id == first))
+    session.commit()
+
+    assert add(session, model) > first
