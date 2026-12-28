@@ -684,6 +684,15 @@ dialog::backdrop {
   padding-inline: 14px;
 }
 
+.given-today {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
 .entry-actions .button[aria-disabled='true'] {
   opacity: 0.6;
   cursor: default;

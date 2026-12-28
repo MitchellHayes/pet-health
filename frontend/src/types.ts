@@ -75,6 +75,8 @@ export type Entry = {
     dog_id: number
     dog_name: string
     suggested_next_due: string | null
+    /** Whether there is already an event dated today. All of an entry's items agree. */
+    given_today: boolean
   }[]
 }
 

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from pet_health.api.common import Output, Sessions, Today
 from pet_health.care import latest_events
 from pet_health.db import reading
-from pet_health.models import CareItem, Dog
+from pet_health.models import CareEvent, CareItem, Dog
 from pet_health.rules import Status, counts_toward_ring, status_of, suggest_next_due
 from pet_health.today import Due, group, headline
 
@@ -29,6 +29,7 @@ class EntryItemOut(Output):
     dog_id: int
     dog_name: str
     suggested_next_due: date | None
+    given_today: bool
 
 
 class EntryOut(Output):
@@ -49,7 +50,7 @@ class TodayOut(Output):
     next_later: EntryOut | None
 
 
-def _due(item: CareItem, dog: Dog, status: Status, today: date) -> Due:
+def _due(item: CareItem, dog: Dog, status: Status, today: date, given_today: bool) -> Due:
     repeat = suggested = None
     if item.kind == "med" and item.repeat_every is not None:
         repeat = (item.repeat_every, item.repeat_unit)
@@ -65,7 +66,13 @@ def _due(item: CareItem, dog: Dog, status: Status, today: date) -> Due:
         days=None if item.next_due is None else (item.next_due - today).days,
         suggested_next_due=suggested,
         repeat=repeat,
+        given_today=given_today,
     )
+
+
+def _given_on(session: Session, item: CareItem, day: date) -> bool:
+    of_day = select(CareEvent.id).where(CareEvent.care_item_id == item.id, CareEvent.given_on == day)
+    return session.scalar(of_day.limit(1)) is not None
 
 
 def _entry(items: list[Due]) -> EntryOut:
@@ -81,6 +88,7 @@ def _entry(items: list[Due]) -> EntryOut:
                 dog_id=item.dog_id,
                 dog_name=item.dog_name,
                 suggested_next_due=item.suggested_next_due,
+                given_today=item.given_today,
             )
             for item in items
         ],
@@ -98,7 +106,7 @@ def _answer(session: Session, today: date) -> TodayOut:
         if item.kind == "shot":
             shots_total[item.dog_id] += 1
             shots_ok[item.dog_id] += counts_toward_ring(status, ever_given=ever_given)
-        items.append(_due(item, dogs[item.dog_id], status, today))
+        items.append(_due(item, dogs[item.dog_id], status, today, _given_on(session, item, today)))
 
     def entries(*statuses: Status) -> list[EntryOut]:
         return [_entry(each) for each in group([i for i in items if i.status in statuses])]

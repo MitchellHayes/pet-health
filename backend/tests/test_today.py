@@ -66,7 +66,7 @@ def test_today_lists(api, dog):
         "days": -2,
         "items": [
             {"id": late["items"][0]["id"], "dog_id": dog["id"], "dog_name": "Rex",
-             "suggested_next_due": None}
+             "suggested_next_due": None, "given_today": False}
         ],
     }
     [unknown] = answer["needs_date"]
@@ -84,9 +84,9 @@ def test_one_entry_for_two_dogs(api, dog):
     [entry] = answer["upcoming"]
     assert entry["items"] == [
         {"id": first["id"], "dog_id": dog["id"], "dog_name": "Rex",
-         "suggested_next_due": "2027-04-10"},
+         "suggested_next_due": "2027-04-10", "given_today": False},
         {"id": second["id"], "dog_id": other["id"], "dog_name": "Bo",
-         "suggested_next_due": "2027-04-10"},
+         "suggested_next_due": "2027-04-10", "given_today": False},
     ]
     assert [(each["name"], each["shots_ok"], each["shots_total"]) for each in answer["dogs"]] == [
         ("Rex", 0, 0),
@@ -157,3 +157,41 @@ def test_no_private_details(api, shot):
     assert names(response.json()["upcoming"]) == ["DHPP"]
     for detail in (*private, *private.values(), "email", "a@example.com"):
         assert detail not in response.text
+
+
+def log(api, item: dict, given_on: str, next_due: str) -> None:
+    body = {"care_item_id": item["id"], "given_on": given_on, "next_due_as_printed": next_due}
+    assert api.post("/api/care-events", json=body).status_code == 201
+
+
+def given(api) -> list[list[tuple[str, bool]]]:
+    return [
+        [(item["dog_name"], item["given_today"]) for item in entry["items"]]
+        for entry in read(api)["upcoming"]
+    ]
+
+
+def test_given_today_is_never_mixed_in_one_entry(api, dog):
+    daily = {"name": "Chew", "repeat_every": 1, "repeat_unit": "day", "initial_next_due": day(1)}
+    first = add_item(api, dog, "med", **daily)
+    second = add_item(api, add_dog(api, "Bo"), "med", **daily)
+    assert given(api) == [[("Rex", False), ("Bo", False)]]
+
+    # Its due date stays the same, so only this tells the two dogs apart.
+    log(api, first, day(0), day(1))
+    assert given(api) == [[("Rex", True)], [("Bo", False)]]
+
+    log(api, second, day(0), day(1))
+    assert given(api) == [[("Rex", True), ("Bo", True)]]
+
+
+def test_given_today_means_an_event_dated_today(api, dog, now):
+    item = add_item(api, dog, "med", name="Chew", repeat_every=1, repeat_unit="week")
+    log(api, item, day(-1), day(6))
+    assert given(api) == [[("Rex", False)]]
+
+    log(api, item, day(0), day(7))
+    assert given(api) == [[("Rex", True)]]
+
+    now.value += timedelta(days=1)
+    assert given(api) == [[("Rex", False)]]

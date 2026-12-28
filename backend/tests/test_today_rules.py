@@ -16,6 +16,7 @@ def due(
     dog_id: int = 1,
     item_id: int = 1,
     repeat: tuple[int, str] | None = None,
+    given_today: bool = False,
 ) -> Due:
     next_due = None if days is None else TODAY + timedelta(days=days)
     return Due(
@@ -29,6 +30,7 @@ def due(
         days=days,
         suggested_next_due=None,
         repeat=repeat,
+        given_today=given_today,
     )
 
 
@@ -123,3 +125,11 @@ def test_entries_are_soonest_first_then_by_name():
     second = due(2, name="beta")
     first = due(2, name="Alpha")
     assert group([undated, later, second, first]) == [[first], [second], [later], [undated]]
+
+
+def test_given_today_does_not_share_with_not_given():
+    items = [
+        due(kind="med", dog_id=1, item_id=1, given_today=True),
+        due(kind="med", dog_id=2, item_id=2),
+    ]
+    assert [len(entry) for entry in group(items)] == [1, 1]

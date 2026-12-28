@@ -150,19 +150,27 @@ test('one tap logs a shared med for both dogs, and Undo takes it back', async ({
   expect(await dues(request)).toEqual([shift(day, 4), shift(day, 4)])
 })
 
-// Weekly, so that the row and its button are still there once the dose is saved.
-test('a double tap logs one event per dog', async ({ page, request }) => {
-  await seedPair(request, { repeat_every: 1, repeat_unit: 'week' })
+test('a double tap logs one event per dog, and nothing on the row that slides up', async ({
+  page,
+  request,
+}) => {
+  const { day, takumi } = await seedPair(request)
+  await addItem(request, {
+    dog_id: takumi.id,
+    kind: 'med',
+    name: 'Tablet',
+    initial_next_due: shift(day, 9),
+    repeat_every: 1,
+    repeat_unit: 'month',
+  })
   await page.goto('/')
 
-  await markButton(page).dblclick()
+  await markButton(page).first().dblclick()
 
   await expect(message(page)).toContainText('Chew logged')
-  await expect(rows(page, 'Coming up')).toContainText('in 7 days')
-  expect(await events(request)).toHaveLength(2)
-
-  // A slower second tap, which the phone still counts as part of the first.
+  await expect(markButton(page)).toHaveCount(1)
   await expect(markButton(page)).not.toHaveAttribute('aria-disabled', 'true')
+  // A slower second tap, which the phone still counts as part of the first.
   await markButton(page).dispatchEvent('click', { detail: 2 })
   await page.waitForLoadState('networkidle')
   expect(await events(request)).toHaveLength(2)
@@ -183,8 +191,12 @@ test('a second tap while saving does nothing, even after leaving and coming back
   const tabs = page.getByRole('navigation', { name: 'Main' })
   await tabs.getByRole('link', { name: 'Dogs' }).click()
   await tabs.getByRole('link', { name: 'Today' }).click()
-  await markButton(page).click({ force: true })
+  // The screen that comes back knows the save is still under way.
+  await expect(busy).toHaveAttribute('aria-disabled', 'true')
+  await busy.click({ force: true })
   release()
+  // And it is the one that shows the result.
+  await expect(rows(page, 'Coming up')).toHaveCount(0)
 
   await expect.poll(async () => (await events(request)).length).toBe(2)
   await expect(message(page)).toContainText('Chew logged')
@@ -214,7 +226,7 @@ test('logs nothing when the other person already has', async ({ page, request })
 })
 
 test('names the dog that was not saved, and leaves only that one', async ({ page, request }) => {
-  const { second } = await seedPair(request)
+  const { first, second } = await seedPair(request)
   await failPosts(page, second.id)
   await page.goto('/')
 
@@ -228,6 +240,13 @@ test('names the dog that was not saved, and leaves only that one', async ({ page
   await expect(rows(page, 'Coming up')).toContainText('Enzo, in 4 days')
   await expect(rows(page, 'Coming up')).not.toContainText('Takumi')
   expect(await events(request)).toHaveLength(1)
+
+  await page.unroute('**/api/care-events')
+  await markButton(page).click()
+
+  await expect(message(page)).toContainText('Chew logged for Enzo.')
+  const saved = (await events(request)).map((event) => event.care_item_id)
+  expect(saved.sort()).toEqual([first.id, second.id].sort())
 })
 
 test('claims nothing when nothing could be saved', async ({ page, request }) => {
@@ -272,7 +291,7 @@ test('an Undo that partly fails says what is still logged, and can be tried agai
   const stuck = (await events(request)).find((event) => event.care_item_id === second.id)!
   let refuse = true
   await page.route(`**/api/care-events/${stuck.id}`, (route) =>
-    refuse ? route.fulfill({ status: 500, json: {} }) : route.continue(),
+    refuse ? route.fulfill({ status: 409, json: { detail: 'No' } }) : route.continue(),
   )
 
   await undo(page).click()
@@ -306,9 +325,17 @@ test('an Undo with no answer does not say whether it is still logged', async ({ 
 })
 
 test('nothing can be marked given while an Undo is under way', async ({ page, request }) => {
-  await seedPair(request, { repeat_every: 1, repeat_unit: 'week' })
+  const { day, takumi } = await seedPair(request)
+  await addItem(request, {
+    dog_id: takumi.id,
+    kind: 'med',
+    name: 'Tablet',
+    initial_next_due: shift(day, 9),
+    repeat_every: 1,
+    repeat_unit: 'month',
+  })
   await page.goto('/')
-  await markButton(page).click()
+  await markButton(page).first().click()
   await expect(undo(page)).toBeVisible()
   let release!: () => void
   const released = new Promise<void>((resolve) => (release = resolve))
@@ -322,18 +349,35 @@ test('nothing can be marked given while an Undo is under way', async ({ page, re
   await expect(markButton(page)).toHaveAttribute('aria-disabled', 'true')
   release()
   await expect(message(page)).toHaveText('Undone: Chew for both dogs.')
-  await expect(markButton(page)).not.toHaveAttribute('aria-disabled', 'true')
+  await expect(markButton(page).first()).not.toHaveAttribute('aria-disabled', 'true')
 })
 
-// Two events on one day keep the earlier next date, so Takumi's stays where it is.
+test('an Undo met by a server error does not say it is still logged', async ({ page, request }) => {
+  await seedPair(request)
+  await page.goto('/')
+  await markButton(page).click()
+  await expect(undo(page)).toBeVisible()
+  await page.route('**/api/care-events/*', (route) => route.fulfill({ status: 502, json: {} }))
+
+  await undo(page).click()
+
+  await expect(message(page)).toHaveText(
+    "Couldn't confirm the undo. Chew may still be logged for Takumi and Enzo.",
+  )
+})
+
+// The message has the date the server holds, which need not be the one that was sent.
 test('gives each dog its own next date when the server does', async ({ page, request }) => {
   const { day, first } = await seedPair(request)
-  await addEvent(request, {
-    care_item_id: first.id,
-    given_on: day,
-    next_due_as_printed: shift(day, 4),
-  })
   const next = await suggested(request)
+  await page.route('**/api/care-items', async (route) => {
+    const response = await route.fetch()
+    const all: CareItem[] = await response.json()
+    const held = all.map((item) =>
+      item.id === first.id ? { ...item, next_due: shift(day, 4) } : item,
+    )
+    await route.fulfill({ response, json: held })
+  })
   await page.goto('/')
 
   await markButton(page).click()
@@ -342,6 +386,131 @@ test('gives each dog its own next date when the server does', async ({ page, req
     `Chew logged for both dogs. Next due ${shortDay(shift(day, 4))} for Takumi, ` +
       `${shortDay(next)} for Enzo.`,
   )
+})
+
+/** Logs a dose for each dog, dated today, as the other person would. */
+async function partnerLogs(request: APIRequestContext, ids: number[], nextDue: string) {
+  const day = await today(request)
+  for (const id of ids) {
+    await addEvent(request, { care_item_id: id, given_on: day, next_due_as_printed: nextDue })
+  }
+}
+
+for (const [unit, days] of [
+  ['day', 1],
+  ['week', 7],
+] as const) {
+  test(`a med given today, repeating every ${unit}, has no Mark given`, async ({
+    page,
+    request,
+  }) => {
+    const { day, takumi, enzo, first, second } = await seedPair(request, {
+      repeat_every: 1,
+      repeat_unit: unit,
+    })
+    await page.goto('/')
+    await expect(markButton(page)).toBeVisible()
+    await partnerLogs(request, [first.id, second.id], shift(day, days))
+
+    await page.reload()
+
+    await expect(rows(page, 'Coming up')).toHaveCount(1)
+    await expect(rows(page, 'Coming up')).toContainText('Given today')
+    await expect(rows(page, 'Coming up').locator('.status-mark.current')).toHaveCount(1)
+    await expect(markButton(page)).toHaveCount(0)
+    // A second dose is still possible, one dog at a time and on purpose.
+    await expect(logLinks(page)).toHaveCount(2)
+    await expect(logLinks(page).first()).toHaveAttribute(
+      'href',
+      `/add?type=med&dog=${takumi.id}&item=${first.id}`,
+    )
+    await expect(logLinks(page).last()).toHaveAttribute(
+      'href',
+      `/add?type=med&dog=${enzo.id}&item=${second.id}`,
+    )
+    expect(await events(request)).toHaveLength(2)
+  })
+}
+
+test('a dog given today gets a row apart from one who was not', async ({ page, request }) => {
+  const { day, first, second } = await seedPair(request, { repeat_every: 1, repeat_unit: 'day' })
+  await partnerLogs(request, [first.id], shift(day, 4))
+  await page.goto('/')
+
+  await expect(rows(page, 'Coming up')).toHaveCount(2)
+  await expect(rows(page, 'Coming up').filter({ hasText: 'Takumi' })).toContainText('Given today')
+  await markButton(page).click()
+
+  await expect(message(page)).toContainText('Chew logged for Enzo.')
+  expect((await events(request)).map((event) => event.care_item_id).sort()).toEqual(
+    [first.id, second.id].sort(),
+  )
+})
+
+// The due date is already the one a dose today would give, so it does not move.
+test('a stale screen logs nothing for a dose given since, though the date stayed', async ({
+  page,
+  request,
+}) => {
+  const { day, first, second } = await seedPair(request, {
+    repeat_every: 1,
+    repeat_unit: 'day',
+    initial_next_due: shift(await today(request), 1),
+  })
+  await partnerLogs(request, [first.id, second.id], shift(day, 1))
+  // As it was before those were logged: the same entry, due the same day.
+  const stale = await answer(request)
+  stale.upcoming[0].items.forEach((item) => (item.given_today = false))
+  await page.route('**/api/today', (route) => route.fulfill({ json: stale }), { times: 1 })
+  await page.goto('/')
+
+  await markButton(page).click()
+
+  await expect(message(page)).toHaveText('This has already been updated. Nothing was logged.')
+  await expect(rows(page, 'Coming up')).toContainText('Given today')
+  expect(await events(request)).toHaveLength(2)
+})
+
+/** The save reaches the server, and its answer never comes back. */
+async function loseAnswers(page: Page, itemId?: number) {
+  await page.route('**/api/care-events', async (route) => {
+    const id = route.request().postDataJSON()?.care_item_id
+    if (id === undefined || (itemId !== undefined && id !== itemId)) return route.continue()
+    await route.fetch()
+    await route.abort()
+  })
+}
+
+test('a save whose answer is lost is found, not logged again, and can be undone', async ({
+  page,
+  request,
+}) => {
+  await seedPair(request, { repeat_every: 1, repeat_unit: 'day' })
+  await loseAnswers(page)
+  await page.goto('/')
+
+  await markButton(page).click()
+
+  await expect(message(page)).toContainText('Chew logged for both dogs.')
+  await expect(markButton(page)).toHaveCount(0)
+  expect(await events(request)).toHaveLength(2)
+  await undo(page).click()
+  await expect(message(page)).toHaveText('Undone: Chew for both dogs.')
+  expect(await events(request)).toEqual([])
+})
+
+test('says it could not confirm a save it cannot look up', async ({ page, request }) => {
+  const { second } = await seedPair(request)
+  await loseAnswers(page, second.id)
+  await page.route('**/api/care-events?*', (route) => route.abort())
+  await page.goto('/')
+
+  await markButton(page).click()
+
+  await expect(message(page)).toHaveText(
+    "Saved for Takumi, but couldn't confirm Enzo. Check the list before trying again.",
+  )
+  await expect(undo(page)).toBeVisible()
 })
 
 test('shots and meds that do not repeat are logged on the Add screen', async ({ page, request }) => {
@@ -428,9 +597,19 @@ test('every kind of row is accessible', async ({ page, request }) => {
     initial_next_due: shift(day, 20),
   })
 
+  const given = await addItem(request, {
+    dog_id: takumi.id,
+    kind: 'med',
+    name: 'Drops',
+    repeat_every: 1,
+    repeat_unit: 'day',
+  })
+  await partnerLogs(request, [given.id], shift(day, 1))
+
   await page.goto('/')
+  await expect(page.getByText('Given today')).toBeVisible()
   await expect(markButton(page)).toHaveCount(2)
-  await expect(logLinks(page)).toHaveCount(4)
+  await expect(logLinks(page)).toHaveCount(5)
   await expectAccessible(page)
 
   await markButton(page).first().click()

@@ -1,7 +1,7 @@
-import { type MouseEvent, useState } from 'react'
+import { type MouseEvent, useEffect, useSyncExternalStore } from 'react'
 import { Link } from 'react-router'
 
-import { ApiError, apiFetch, send, UnreachableError } from '../api'
+import { ApiError, apiFetch, send } from '../api'
 import { DogFace } from '../components/DogFace'
 import { focusHeading, Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
@@ -9,31 +9,46 @@ import { useMessage } from '../components/Message'
 import { Ring } from '../components/Ring'
 import { StatusMark } from '../components/StatusMark'
 import { fullDay, longDay, shortDay } from '../dates'
-import { markGiven } from '../markGiven'
+import { markGiven, mayHaveHappened } from '../markGiven'
 import { useSession } from '../session'
 import type { CareEvent, CareItem, Entry, Today as Answer } from '../types'
 import { useLoad } from '../useLoad'
 import { inDays } from '../words'
 
 /**
- * How many saves and undos are under way. It is kept outside the screen, so that leaving and
- * coming back can't start a second save of the same dose.
+ * What is being saved: an entry, as `entryKey` names it, or `undo`. It and the reload are kept
+ * outside the screen, because a save can outlast it. Whichever Today screen is shown then has
+ * to look busy, stay unable to start another, and load what was saved.
  */
-let pending = 0
+let saving: string | null = null
+const watchers = new Set<() => void>()
+let reloadShown: () => Promise<unknown>
+
+function setSaving(value: string | null) {
+  saving = value
+  watchers.forEach((watcher) => watcher())
+}
+
+function watchSaving(watcher: () => void) {
+  watchers.add(watcher)
+  return () => void watchers.delete(watcher)
+}
 
 export function Today() {
   const { data, error, reload } = useLoad<Answer>('/today')
   const message = useMessage()
   const { check } = useSession()
-  /** The entry being saved, as `entryKey` names it, or `undo`. */
-  const [saving, setSaving] = useState<string | null>(null)
+  const busy = useSyncExternalStore(watchSaving, () => saving)
+
+  useEffect(() => {
+    reloadShown = reload
+  }, [reload])
 
   async function give(entry: Entry, event: MouseEvent<HTMLButtonElement>) {
     // The second click of a double tap, which may arrive after the first has been saved.
-    if (event.detail > 1 || pending > 0) return
+    if (event.detail > 1 || saving !== null) return
     const button = event.currentTarget
     const dogs = data!.dogs.length
-    pending++
     setSaving(entryKey(entry))
     // An older Undo would be replaced by what comes of this.
     message.clear()
@@ -44,7 +59,7 @@ export function Today() {
         outcome.result === 'logged'
           ? apiFetch<CareItem[]>('/care-items').catch(() => undefined)
           : undefined,
-        reload(),
+        reloadShown(),
       ])
 
       // The button may be about to go away, and focus with it.
@@ -53,10 +68,15 @@ export function Today() {
         focusHeading()
       }
       const saved = outcome.events.map((each) => dogName(entry, each))
+      const { failed, unconfirmed } = outcome
+      const notSaved = failed.length > 0 ? ` Not saved for ${join(failed)}.` : ''
       const text = {
         logged: `${entry.name} logged for ${whom(entry, dogs)}.${nextDue(entry, items)}`,
         changed: 'This has already been updated. Nothing was logged.',
-        partial: `Saved for ${join(saved)}, but not for ${join(outcome.failed)}. Try again for ${join(outcome.failed)}.`,
+        partial:
+          unconfirmed.length > 0
+            ? `Saved for ${join(saved)}, but couldn't confirm ${join(unconfirmed)}.${notSaved} Check the list before trying again.`
+            : `Saved for ${join(saved)}, but not for ${join(failed)}. Try again for ${join(failed)}.`,
         failed: "Couldn't confirm it saved. Check the list before trying again.",
       }[outcome.result]
       message.show(
@@ -68,18 +88,17 @@ export function Today() {
       // Last, so that the notice takes focus.
       check(outcome.error)
     } finally {
-      pending--
       setSaving(null)
     }
   }
 
   /** Deletes what was just saved. Whatever can't be deleted is named, and can be tried again. */
   async function undo(entry: Entry, events: CareEvent[], dogs: number) {
-    pending++
     setSaving('undo')
     try {
       const left: CareEvent[] = []
       let problem: unknown
+      let unsure = false
       for (const each of events) {
         try {
           await send('DELETE', `/care-events/${each.id}`)
@@ -88,9 +107,10 @@ export function Today() {
           if (error instanceof ApiError && error.status === 404) continue
           left.push(each)
           problem ??= error
+          unsure ||= mayHaveHappened(error)
         }
       }
-      await reload()
+      await reloadShown()
 
       const names = join(left.map((each) => dogName(entry, each)))
       if (left.length === 0) {
@@ -100,15 +120,13 @@ export function Today() {
         return
       }
       message.show(
-        // With no answer, the delete may or may not have happened.
-        problem instanceof UnreachableError
+        unsure
           ? `Couldn't confirm the undo. ${entry.name} may still be logged for ${names}.`
           : `Couldn't undo it all. ${entry.name} is still logged for ${names}.`,
         { label: 'Undo', run: () => void undo(entry, left, dogs) },
       )
       check(problem)
     } finally {
-      pending--
       setSaving(null)
     }
   }
@@ -120,7 +138,7 @@ export function Today() {
         key={entryKey(entry)}
         entry={entry}
         dogs={data!.dogs.length}
-        saving={saving}
+        busy={busy}
         onGive={give}
       />
     ))
@@ -192,20 +210,21 @@ export function Today() {
 function EntryRow({
   entry,
   dogs,
-  saving,
+  busy,
   onGive,
 }: {
   entry: Entry
   dogs: number
-  saving: string | null
+  busy: string | null
   onGive(entry: Entry, event: MouseEvent<HTMLButtonElement>): void
 }) {
   const { days, due, kind, name } = entry
   const overdue = days !== null && days < 0
+  // All of an entry's items agree. A second dose today has to be logged on purpose.
+  const given = entry.items.some((item) => item.given_today)
   // Only a med that repeats has a next date to suggest.
   const repeats = entry.items.every((item) => item.suggested_next_due !== null)
   const forWhom = whom(entry, dogs)
-  const busy = saving === entryKey(entry)
   const look = overdue ? 'button danger' : 'button secondary'
 
   return (
@@ -239,15 +258,21 @@ function EntryRow({
         </p>
       </div>
       <div className="entry-actions">
-        {repeats ? (
+        {given && (
+          <p className="given-today">
+            <StatusMark status="current" size={16} />
+            Given today
+          </p>
+        )}
+        {repeats && !given ? (
           // `aria-disabled`, because a disabled button would lose focus.
           <button
             type="button"
             className={look}
-            aria-disabled={saving !== null}
+            aria-disabled={busy !== null}
             onClick={(event) => onGive(entry, event)}
           >
-            {busy ? 'Saving…' : 'Mark given'}
+            {busy === entryKey(entry) ? 'Saving…' : 'Mark given'}
             <span className="visually-hidden">
               {' '}
               {name} for {forWhom}

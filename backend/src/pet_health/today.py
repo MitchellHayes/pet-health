@@ -24,6 +24,8 @@ class Due:
     suggested_next_due: date | None
     # How often a med repeats, as (every, unit). Only items that repeat alike share an entry.
     repeat: tuple[int, str] | None = None
+    # Whether there is an event dated today. An entry never mixes those that have one and not.
+    given_today: bool = False
 
 
 def group(items: Sequence[Due]) -> list[list[Due]]:
@@ -84,6 +86,7 @@ def _can_join(item: Due, entry: list[Due]) -> bool:
         and item.name.casefold() == first.name.casefold()
         and item.next_due == first.next_due
         and item.repeat == first.repeat
+        and item.given_today == first.given_today
         and all(item.dog_id != other.dog_id for other in entry)
     )
 

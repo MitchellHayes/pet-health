@@ -1,13 +1,15 @@
-import { apiFetch, send } from './api'
+import { ApiError, apiFetch, send, SessionExpiredError, UnreachableError } from './api'
 import type { CareEvent, Entry, Today } from './types'
 
 export type Given = {
   result: 'logged' | 'changed' | 'partial' | 'failed'
   /** What was saved, which is what Undo deletes. */
   events: CareEvent[]
-  /** The dogs whose dose was not confirmed as saved. */
+  /** The dogs whose dose was not saved. */
   failed: string[]
-  /** The first thing that went wrong. */
+  /** The dogs whose dose may or may not have been saved. */
+  unconfirmed: string[]
+  /** What went wrong. An expired session is preferred, so that its notice opens. */
   error?: Error
 }
 
@@ -16,22 +18,27 @@ export type Given = {
  * first, so that nothing is logged twice if the screen is out of date.
  */
 export async function markGiven(entry: Entry): Promise<Given> {
+  const events: CareEvent[] = []
+  const failed: string[] = []
+  const unconfirmed: string[] = []
+  let error: Error | undefined
+  const note = (problem: unknown) => {
+    if (!error || problem instanceof SessionExpiredError) error = problem as Error
+  }
+
   let now: Today
   try {
     now = await apiFetch<Today>('/today')
-  } catch (error) {
-    const failed = entry.items.map((item) => item.dog_name)
-    return { result: 'failed', events: [], failed, error: error as Error }
+  } catch (problem) {
+    failed.push(...entry.items.map((item) => item.dog_name))
+    return { result: 'failed', events, failed, unconfirmed, error: problem as Error }
   }
 
   const fresh = [...now.overdue, ...now.needs_date, ...now.upcoming].find((other) =>
     isSame(other, entry),
   )
-  if (!fresh) return { result: 'changed', events: [], failed: [] }
+  if (!fresh) return { result: 'changed', events, failed, unconfirmed }
 
-  const events: CareEvent[] = []
-  const failed: string[] = []
-  let error: Error | undefined
   for (const item of fresh.items) {
     try {
       events.push(
@@ -42,12 +49,46 @@ export async function markGiven(entry: Entry): Promise<Given> {
         }),
       )
     } catch (problem) {
-      failed.push(item.dog_name)
-      error ??= problem as Error
+      note(problem)
+      if (!mayHaveHappened(problem)) {
+        failed.push(item.dog_name)
+        continue
+      }
+      try {
+        const found = await findSaved(item.id, now.today)
+        if (found === 'none') failed.push(item.dog_name)
+        else if (found === 'unsure') unconfirmed.push(item.dog_name)
+        else events.push(found)
+      } catch (lookupProblem) {
+        note(lookupProblem)
+        unconfirmed.push(item.dog_name)
+      }
     }
   }
-  if (failed.length === 0) return { result: 'logged', events, failed }
-  return { result: events.length > 0 ? 'partial' : 'failed', events, failed, error }
+  if (events.length === fresh.items.length) return { result: 'logged', events, failed, unconfirmed }
+  const result = events.length > 0 ? 'partial' : 'failed'
+  return { result, events, failed, unconfirmed, error }
+}
+
+/**
+ * Whether a change that threw may have been made anyway: the answer was lost or made no sense,
+ * or the server failed. A refusal, or an expired session, means it was not.
+ */
+export function mayHaveHappened(error: unknown): boolean {
+  if (error instanceof UnreachableError) return true
+  return error instanceof ApiError && (error.status < 400 || error.status >= 500)
+}
+
+/**
+ * Looks for the event a lost post may have left. The item had none for `day` just before, so a
+ * single one added by this user is it.
+ */
+async function findSaved(itemId: number, day: string): Promise<CareEvent | 'none' | 'unsure'> {
+  const all = await apiFetch<CareEvent[]>(`/care-events?care_item_id=${itemId}`)
+  const ofDay = all.filter((event) => event.given_on === day)
+  if (ofDay.length === 0) return 'none'
+  const { email } = await apiFetch<{ email: string }>('/me')
+  return ofDay.length === 1 && ofDay[0].created_by === email ? ofDay[0] : 'unsure'
 }
 
 /** Whether a fresh entry is the one on screen, still waiting and still a repeating med. */
@@ -57,6 +98,8 @@ function isSame(fresh: Entry, shown: Entry): boolean {
     fresh.name === shown.name &&
     fresh.due === shown.due &&
     fresh.items.length === ids.size &&
-    fresh.items.every((item) => ids.has(item.id) && item.suggested_next_due !== null)
+    fresh.items.every(
+      (item) => ids.has(item.id) && item.suggested_next_due !== null && !item.given_today,
+    )
   )
 }
