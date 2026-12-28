@@ -69,7 +69,7 @@ function ShotsAndMeds({ dogId, onAnotherDog }: { dogId: number; onAnotherDog(): 
   const error = dog.error ?? items.error
   return (
     <>
-      <Heading title={dog.data ? `Shots and meds for ${dog.data.name}` : 'Shots and meds'} />
+      <Heading title={dog.data ? `Vaccines and meds for ${dog.data.name}` : 'Vaccines and meds'} />
       {error && <LoadError error={error} reload={dog.error ? dog.reload : items.reload} />}
       {items.data && items.data.length > 0 && (
         <section className="card">
@@ -89,7 +89,7 @@ function ShotsAndMeds({ dogId, onAnotherDog }: { dogId: number; onAnotherDog(): 
       )}
       <section className="section">
         <h2 ref={next} tabIndex={-1}>
-          Add a shot or med
+          Add a vaccine or med
         </h2>
         <ItemForm
           ref={form}
@@ -123,7 +123,7 @@ function ShotsAndMeds({ dogId, onAnotherDog }: { dogId: number; onAnotherDog(): 
       </div>
       {leaving && (
         <ConfirmDialog
-          title={`Leave without adding ${leaving.name || 'this shot or med'}?`}
+          title={`Leave without adding ${leaving.name || 'this vaccine or med'}?`}
           text="What you typed will be lost."
           confirmLabel="Leave"
           onConfirm={() => {

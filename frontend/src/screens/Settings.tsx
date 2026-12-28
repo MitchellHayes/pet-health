@@ -66,7 +66,7 @@ export function Settings() {
 function ItemLink({ item, children }: { item: CareItem; children?: ReactNode }) {
   const { kind, repeat_every: every, repeat_unit: unit } = item
   const about =
-    kind === 'shot' ? 'Shot' : every && unit ? `Med, ${repeatText(every, unit).toLowerCase()}` : 'Med'
+    kind === 'shot' ? 'Vaccine' : every && unit ? `Med, ${repeatText(every, unit).toLowerCase()}` : 'Med'
   return (
     <Link to={`/settings/items/${item.id}`} data-item={item.id} className="row-link">
       <strong>{item.name}</strong>
@@ -105,7 +105,7 @@ function DogCard({
       <Reveal
         label={
           <>
-            Add a shot or med <span className="visually-hidden">for {dog.name}</span>
+            Add a vaccine or med <span className="visually-hidden">for {dog.name}</span>
           </>
         }
         draftKey={newItemKey(dog.id)}
@@ -309,7 +309,7 @@ export function EditItem() {
   return (
     <>
       <BackToSettings />
-      <Heading title={data ? `Edit ${data.name}` : 'Edit shot or med'} />
+      <Heading title={data ? `Edit ${data.name}` : 'Edit vaccine or med'} />
       {error && <LoadError error={error} reload={reload} />}
       {data && (
         <>

@@ -138,7 +138,7 @@ test('every status appears with its words', async ({ page, request }) => {
 
   await page.goto(`/dogs/${dog.id}`)
 
-  await expect(rows(page, 'Shots')).toHaveText([
+  await expect(rows(page, 'Vaccines')).toHaveText([
     'BordetellaOverdue 6 days',
     'LymeDue in 9 days',
     `DHPPNot given yet, due ${longDay(shift(day, 60))}`,
@@ -149,7 +149,7 @@ test('every status appears with its words', async ({ page, request }) => {
     'ChewEvery 3 monthsDue today',
     `PillNot given yet, due ${longDay(shift(day, 60))}`,
   ])
-  await expect(section(page, 'Shots').locator('li svg.status-mark')).toHaveCount(5)
+  await expect(section(page, 'Vaccines').locator('li svg.status-mark')).toHaveCount(5)
   await expect(section(page, 'Meds').locator('li svg.status-mark')).toHaveCount(2)
 })
 
@@ -177,7 +177,7 @@ test('statuses go by the date on the server, not on the phone', async ({ page, r
   await addItem(request, { dog_id: dog.id, name: 'Lyme', initial_next_due: shift(day, 9) })
   await page.clock.setFixedTime(new Date(`${shift(day, 20)}T12:00:00Z`))
   await page.goto(`/dogs/${dog.id}`)
-  await expect(rows(page, 'Shots')).toHaveText(['LymeDue in 9 days'])
+  await expect(rows(page, 'Vaccines')).toHaveText(['LymeDue in 9 days'])
 })
 
 test('two events for one item on one day are both kept, until one is deleted', async ({ page, request }) => {
@@ -186,7 +186,7 @@ test('two events for one item on one day are both kept, until one is deleted', a
   const by = `Added by ${email.split('@')[0]}`
 
   await page.goto(`/dogs/${dog.id}`)
-  await expect(rows(page, 'Shots')).toHaveText([`RabiesUntil ${longDay(shift(day, 100))}`])
+  await expect(rows(page, 'Vaccines')).toHaveText([`RabiesUntil ${longDay(shift(day, 100))}`])
   await expect(section(page, 'History').getByRole('heading', { level: 3 })).toHaveText([longDay(day)])
   await expect(rows(page, 'History')).toHaveText([`Rabies${by}`, `Rabies${by}`])
 
@@ -204,7 +204,7 @@ test('two events for one item on one day are both kept, until one is deleted', a
   await expect(page).toHaveURL(`/dogs/${dog.id}`)
   await expect(message(page)).toHaveText('Deleted Rabies for Takumi')
   await expect(rows(page, 'History')).toHaveCount(1)
-  await expect(rows(page, 'Shots')).toHaveText([`RabiesUntil ${longDay(shift(day, 200))}`])
+  await expect(rows(page, 'Vaccines')).toHaveText([`RabiesUntil ${longDay(shift(day, 200))}`])
   expect(await events(request)).toMatchObject([{ id: late.id }])
 })
 
@@ -235,7 +235,7 @@ test('history has every event and visit, newest day first, also of what is no lo
     'Visit',
     /^LymeAdded by \w+$/,
   ])
-  await expect(section(page, 'Shots')).toContainText('No shots yet')
+  await expect(section(page, 'Vaccines')).toContainText('No vaccines yet')
   expect((await rows(page, 'History').first().boundingBox())!.height).toBeLessThan(70)
 })
 
@@ -261,7 +261,7 @@ test("editing an event's due date updates the status, and keeps the rest", async
 
   await expect(page).toHaveURL(`/dogs/${dog.id}`)
   await expect(message(page)).toHaveText('Rabies saved for Takumi')
-  await expect(rows(page, 'Shots')).toHaveText(['RabiesDue in 5 days'])
+  await expect(rows(page, 'Vaccines')).toHaveText(['RabiesDue in 5 days'])
   expect(await events(request)).toEqual([{ ...event, next_due_as_printed: shift(day, 5) }])
 })
 

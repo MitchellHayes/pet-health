@@ -59,12 +59,12 @@ test('first run: a dog, a rabies shot and a monthly med', async ({ page, request
   await fillDog(page, 'Takumi')
   await button(page, 'Add dog').click()
 
-  await expect(heading(page)).toHaveText('Shots and meds for Takumi')
+  await expect(heading(page)).toHaveText('Vaccines and meds for Takumi')
   await expect(heading(page)).toBeFocused()
   await field(page, 'Name').fill('Rabies')
-  await page.getByLabel('This is the rabies shot').check()
+  await page.getByLabel('This is the rabies vaccine').check()
   await field(page, 'Next due').fill(shift(day, 20))
-  await button(page, 'Add shot').click()
+  await button(page, 'Add vaccine').click()
   const added = page.getByRole('list', { name: 'Added so far' }).getByRole('listitem')
   await expect(added).toHaveCount(1)
   await expect(field(page, 'Name')).toHaveValue('')
@@ -105,7 +105,7 @@ test('setup can add another dog', async ({ page, request }) => {
   await fillDog(page, 'Enzo')
   await button(page, 'Add dog').click()
 
-  await expect(heading(page)).toHaveText('Shots and meds for Enzo')
+  await expect(heading(page)).toHaveText('Vaccines and meds for Enzo')
   expect(await list<Dog>(request, '/dogs')).toMatchObject([{ name: 'Takumi' }, { name: 'Enzo' }])
 })
 
@@ -217,7 +217,7 @@ test('a second tap while saving does nothing', async ({ page, request }) => {
   await expect(button(page, 'Add dog')).toBeDisabled()
   release()
 
-  await expect(heading(page)).toHaveText('Shots and meds for Takumi')
+  await expect(heading(page)).toHaveText('Vaccines and meds for Takumi')
   expect(await list(request, '/dogs')).toHaveLength(1)
 })
 
@@ -244,11 +244,11 @@ test('settings edits a dog and adds another', async ({ page, request }) => {
   await expect(page.getByRole('link', { name: 'Edit Enzo' })).toBeVisible()
   await expect(button(page, 'Add a dog')).toBeFocused()
 
-  await button(page, 'Add a shot or med for Enzo').click()
+  await button(page, 'Add a vaccine or med for Enzo').click()
   await field(page, 'Name').fill('DHPP')
-  await button(page, 'Add shot').click()
+  await button(page, 'Add vaccine').click()
   await expect(page.getByRole('link', { name: /DHPP/ })).toBeVisible()
-  await expect(button(page, 'Add a shot or med for Enzo')).toBeFocused()
+  await expect(button(page, 'Add a vaccine or med for Enzo')).toBeFocused()
 })
 
 test('editing a name keeps the other fields, as they are now', async ({ page, request }) => {
@@ -391,7 +391,7 @@ test('stopping asks first when there are unsaved edits', async ({ page, request 
 async function startItems(page: Page, request: Parameters<typeof today>[0]): Promise<Dog> {
   const dog = await addDog(request)
   await page.goto(`/setup?dog=${dog.id}`)
-  await expect(heading(page)).toHaveText('Shots and meds for Takumi')
+  await expect(heading(page)).toHaveText('Vaccines and meds for Takumi')
   return dog
 }
 
@@ -405,7 +405,7 @@ for (const leave of ['Done', 'Add another dog']) {
     const dog = await startItems(page, request)
     const day = await today(request)
     await field(page, 'Name').fill('Rabies')
-    await page.getByLabel('This is the rabies shot').check()
+    await page.getByLabel('This is the rabies vaccine').check()
     await field(page, 'Next due').fill(shift(day, 20))
 
     await button(page, leave).click()
@@ -416,7 +416,7 @@ for (const leave of ['Done', 'Add another dog']) {
     await expect(page).toHaveURL(`/setup?dog=${dog.id}`)
     await expect(button(page, leave)).toBeFocused()
     await expect(field(page, 'Name')).toHaveValue('Rabies')
-    await expect(page.getByLabel('This is the rabies shot')).toBeChecked()
+    await expect(page.getByLabel('This is the rabies vaccine')).toBeChecked()
     await expect(field(page, 'Next due')).toHaveValue(shift(day, 20))
 
     await button(page, leave).click()
@@ -434,7 +434,7 @@ for (const leave of ['Done', 'Add another dog']) {
     await button(page, leave).click()
 
     await expect(
-      page.getByRole('dialog', { name: 'Leave without adding this shot or med?' }),
+      page.getByRole('dialog', { name: 'Leave without adding this vaccine or med?' }),
     ).toBeVisible()
   })
 
@@ -453,7 +453,7 @@ for (const leave of ['Done', 'Add another dog']) {
   test(`${leave} leaves at once after the shot is added`, async ({ page, request }) => {
     await startItems(page, request)
     await field(page, 'Name').fill('Rabies')
-    await button(page, 'Add shot').click()
+    await button(page, 'Add vaccine').click()
     await expect(field(page, 'Name')).toHaveValue('')
 
     await button(page, leave).click()
@@ -464,7 +464,7 @@ for (const leave of ['Done', 'Add another dog']) {
 
 for (const [open, save] of [
   ['Add a dog', 'Add dog'],
-  ['Add a shot or med for Takumi', 'Add shot'],
+  ['Add a vaccine or med for Takumi', 'Add vaccine'],
 ]) {
   test(`${open}: Cancel waits while saving`, async ({ page, request }) => {
     await addDog(request)
@@ -516,7 +516,7 @@ test('changing the kind clears the repeat errors', async ({ page, request }) => 
   await button(page, 'Add med').click()
   await expect(field(page, 'Unit')).toHaveAttribute('aria-invalid', 'true')
 
-  await page.getByRole('radio', { name: 'Shot' }).check()
+  await page.getByRole('radio', { name: 'Vaccine' }).check()
   await expect(page.getByRole('alert')).toHaveCount(0)
   await page.getByRole('radio', { name: 'Med' }).check()
   await expect(field(page, 'Unit')).not.toHaveAttribute('aria-invalid')
@@ -592,7 +592,7 @@ test('a dog whose answer is lost is found, not added twice', async ({ page, requ
   await page.goto('/setup')
   await fillDog(page, ' Takumi ')
   await button(page, 'Add dog').click()
-  await expect(heading(page)).toHaveText('Shots and meds for Takumi')
+  await expect(heading(page)).toHaveText('Vaccines and meds for Takumi')
   expect(await list(request, '/dogs')).toHaveLength(1)
 })
 
@@ -640,7 +640,7 @@ for (const path of ['/setup', '/settings']) {
     await addItem(request, { dog_id: dog.id, name: 'Chew' })
     await loseAnswer(page, 'care-items')
     await page.goto(path === '/setup' ? `/setup?dog=${dog.id}` : path)
-    if (path === '/settings') await button(page, 'Add a shot or med for Takumi').click()
+    if (path === '/settings') await button(page, 'Add a vaccine or med for Takumi').click()
     await page.getByRole('radio', { name: 'Med' }).check()
     await field(page, 'Name').fill('Chew')
     await field(page, 'Repeats every').fill('1')
@@ -667,13 +667,13 @@ test('a save that never arrived can simply be tried again', async ({ page, reque
   )
   await page.unroute('**/api/dogs')
   await button(page, 'Add dog').click()
-  await expect(heading(page)).toHaveText('Shots and meds for Takumi')
+  await expect(heading(page)).toHaveText('Vaccines and meds for Takumi')
   expect(await list(request, '/dogs')).toHaveLength(1)
 })
 
 for (const [open, save, path] of [
   ['Add a dog', 'Add dog', 'dogs'],
-  ['Add a shot or med for Takumi', 'Add shot', 'care-items'],
+  ['Add a vaccine or med for Takumi', 'Add vaccine', 'care-items'],
 ]) {
   test(`${open}: comes back open after signing in`, async ({ page, request }) => {
     await addDog(request)
@@ -712,7 +712,7 @@ test('nothing else can be pressed while a shot or med is saving', async ({ page,
   await hold()
   await page.goto(`/setup?dog=${dog.id}`)
   await field(page, 'Name').fill('Rabies')
-  await button(page, 'Add shot').click()
+  await button(page, 'Add vaccine').click()
   await expect(button(page, 'Done')).toBeDisabled()
   await expect(button(page, 'Add another dog')).toBeDisabled()
   release()
@@ -755,7 +755,7 @@ test('a lost dog is still found after signing in again', async ({ page, request 
 
   await expect(page.getByRole('status')).toHaveText('We kept what you typed')
   await button(page, 'Add dog').click()
-  await expect(heading(page)).toHaveText('Shots and meds for Takumi')
+  await expect(heading(page)).toHaveText('Vaccines and meds for Takumi')
   expect(await list(request, '/dogs')).toHaveLength(1)
 })
 
@@ -817,13 +817,13 @@ test('a dog that is there already is not added again', async ({ page, request })
   await fillDog(page, ' takumi')
   await button(page, 'Add dog').click()
   await expect(field(page, 'Name')).toHaveAccessibleDescription(
-    'Takumi has already been added. You can add its shots and meds in Settings.',
+    'Takumi has already been added. You can add its vaccines and meds in Settings.',
   )
   expect(await list(request, '/dogs')).toHaveLength(1)
 
   await field(page, 'Name').fill('Enzo')
   await button(page, 'Add dog').click()
-  await expect(heading(page)).toHaveText('Shots and meds for Enzo')
+  await expect(heading(page)).toHaveText('Vaccines and meds for Enzo')
 })
 
 test('a shot that is there already is not added again', async ({ page, request }) => {
@@ -842,12 +842,12 @@ test('a shot that is there already is not added again', async ({ page, request }
   }
   for (const [path, [active, inactive]] of Object.entries(words)) {
     await page.goto(path === '/setup' ? `/setup?dog=${dog.id}` : path)
-    if (path === '/settings') await button(page, 'Add a shot or med for Takumi').click()
+    if (path === '/settings') await button(page, 'Add a vaccine or med for Takumi').click()
     await field(page, 'Name').fill('rabies ')
-    await button(page, 'Add shot').click()
+    await button(page, 'Add vaccine').click()
     await expect(field(page, 'Name')).toHaveAccessibleDescription(active)
     await field(page, 'Name').fill('LYME')
-    await button(page, 'Add shot').click()
+    await button(page, 'Add vaccine').click()
     await expect(field(page, 'Name')).toHaveAccessibleDescription(inactive)
   }
   expect(await list(request, '/care-items')).toHaveLength(2)

@@ -83,7 +83,7 @@ test('an overdue shot leads the screen, with a way to log it', async ({ page, re
 
   await page.goto('/')
 
-  await expect(heading(page)).toHaveText('One shot is overdue')
+  await expect(heading(page)).toHaveText('One vaccine is overdue')
   await expect(page.getByRole('region', { name: 'Overdue' }).getByRole('strong')).toHaveText(
     'Bordetella for Takumi',
   )
@@ -114,12 +114,12 @@ test('the date, a ring for each dog and the way to Settings', async ({ page, req
     timeZone: 'UTC',
   }).format(new Date(day))
   await expect(page.getByText(written, { exact: true })).toBeVisible()
-  const ring = page.getByRole('link', { name: 'Takumi, 1 of 2 shots current', exact: true })
+  const ring = page.getByRole('link', { name: 'Takumi, 1 of 2 vaccines current', exact: true })
   await expect(ring).toHaveAttribute('href', `/dogs/${takumi.id}`)
-  await expect(ring).toContainText('1 of 2 shots current')
-  const empty = page.getByRole('link', { name: 'Enzo, No shots yet', exact: true })
+  await expect(ring).toContainText('1 of 2 vaccines current')
+  const empty = page.getByRole('link', { name: 'Enzo, No vaccines yet', exact: true })
   await expect(empty).toHaveAttribute('href', `/dogs/${enzo.id}`)
-  await expect(empty).toContainText('No shots yet')
+  await expect(empty).toContainText('No vaccines yet')
   await ring.click()
   await expect(heading(page)).toHaveText('Takumi')
   await page.goBack()

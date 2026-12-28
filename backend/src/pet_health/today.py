@@ -7,6 +7,8 @@ from datetime import date
 from pet_health.rules import Status
 
 NUMBER_WORDS = ("One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine")
+# What the app calls each kind.
+NOUNS = {"shot": "vaccine", "med": "med"}
 
 
 @dataclass(frozen=True)
@@ -96,7 +98,7 @@ def _can_join(item: Due, entry: list[Due]) -> bool:
 def _counted(items: Sequence[Due]) -> str:
     """How many there are and of what, such as "Two meds"."""
     kinds = {item.kind for item in items}
-    noun = kinds.pop() if len(kinds) == 1 else "thing"
+    noun = NOUNS[kinds.pop()] if len(kinds) == 1 else "thing"
     count = len(items)
     number = NUMBER_WORDS[count - 1] if count <= len(NUMBER_WORDS) else str(count)
     return f"{number} {noun}{'' if count == 1 else 's'}"

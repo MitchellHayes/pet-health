@@ -107,7 +107,7 @@ export function Dog() {
         {dog && isLoaded && (
           <>
             <WeightCard key={dog.id} name={dog.name} weights={weights.data!} />
-            <Items title="Shots" kind="shot" items={items.data!} today={today.data!.today} />
+            <Items title="Vaccines" kind="shot" items={items.data!} today={today.data!.today} />
             <Items title="Meds" kind="med" items={items.data!} today={today.data!.today} />
             <History items={items.data!} events={events.data!} visits={visits.data!} />
           </>
@@ -217,7 +217,7 @@ function History({
     .reverse()
   // An item added while the screen was loading may be missing from the list.
   const nameOf = (event: CareEvent) =>
-    items.find((item) => item.id === event.care_item_id)?.name ?? 'Shot or med'
+    items.find((item) => item.id === event.care_item_id)?.name ?? 'Vaccine or med'
 
   return (
     <section className="card" aria-labelledby="history">

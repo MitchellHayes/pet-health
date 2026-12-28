@@ -163,12 +163,12 @@ export function Today() {
       {error && <LoadError error={error} reload={reload} />}
       {data && (
         <>
-          <section className="rings" aria-label="Shots up to date">
+          <section className="rings" aria-label="Vaccines up to date">
             {data.dogs.map((dog) => {
               const count =
                 dog.shots_total === 0
-                  ? 'No shots yet'
-                  : `${dog.shots_ok} of ${dog.shots_total} ${dog.shots_total === 1 ? 'shot' : 'shots'} current`
+                  ? 'No vaccines yet'
+                  : `${dog.shots_ok} of ${dog.shots_total} ${dog.shots_total === 1 ? 'vaccine' : 'vaccines'} current`
               return (
                 <Link
                   key={dog.id}

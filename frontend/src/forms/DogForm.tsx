@@ -68,7 +68,7 @@ export function DogForm({
     return `${name} has already been added. ${
       inSettings
         ? 'Edit it above, or use another name.'
-        : 'You can add its shots and meds in Settings.'
+        : 'You can add its vaccines and meds in Settings.'
     }`
   }
 

@@ -108,7 +108,7 @@ def _check(body: ItemFields, kind: str, today: date) -> None:
     if every is not None and not 1 <= every <= LONGEST_REPEAT[unit]:
         raise invalid("repeat_every", f"Must be between 1 and {LONGEST_REPEAT[unit]}")
     if kind != "shot" and body.is_rabies:
-        raise invalid("is_rabies", "Only a shot can be a rabies shot")
+        raise invalid("is_rabies", "Only a vaccine can be a rabies vaccine")
 
 
 def _out(session: Session, item: CareItem, today: date) -> ItemOut:

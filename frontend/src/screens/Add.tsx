@@ -16,7 +16,7 @@ import type { CareItem, Today } from '../types'
 import { useLoad } from '../useLoad'
 
 const TABS = [
-  ['shot', 'Shot'],
+  ['shot', 'Vaccine'],
   ['med', 'Med'],
   ['visit', 'Visit'],
   ['weight', 'Weight'],

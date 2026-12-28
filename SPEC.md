@@ -1,14 +1,14 @@
 # Pet health tracker: phase 1 spec
 
 A self-hosted PWA for two people to track health records for two dogs, Takumi and Enzo.
-It must do three things well: never miss a shot or med, add a record in under a minute, and show vaccine proof on a phone with no signal: rabies first, then every other shot with its dates.
+It must do three things well: never miss a vaccine or med, add a record in under a minute, and show vaccine proof on a phone with no signal: rabies first, then every other vaccine with its dates.
 
 `mockups/` holds the approved screens as HTML. Match their layout and look. All health data in them is fake: never seed it.
 Read them as source for markup, sizes and colors. They use a template syntax and will not render on their own in a browser. `Dark` in a file name means the OLED version. Where a mockup and this spec disagree, the spec wins.
 
 ## Scope
 
-**Build now:** dogs, shots, meds, vet visits, weights, PDF and photo uploads, offline vaccine proof, calendar feed, read-only API token, backups.
+**Build now:** dogs, vaccines, meds, vet visits, weights, PDF and photo uploads, offline vaccine proof, calendar feed, read-only API token, backups.
 
 **Later, do not build:** labs and lab charts (phase 2), the Home Assistant integration (phase 3), PDF autofill (phase 4). Hide the Labs tab, the Lab form and every link to labs until phase 2.
 
@@ -52,7 +52,7 @@ Dates with no time are stored as `YYYY-MM-DD`. "Today" uses the `TZ` setting, ne
 **dogs:** id, name, sex, breed, birth_date (nullable), birth_date_is_estimate, photo_document_id (nullable)
 
 **care_items:** something a dog needs on a schedule
-- id, dog_id, kind (`shot` or `med`), name
+- id, dog_id, kind (`shot` or `med`; the app shows `shot` as "vaccine"), name
 - initial_next_due (nullable): the due date entered by hand, before any event
 - next_due (nullable): the working due date, set by the rules below
 - repeat_every and repeat_unit (nullable, meds only)
@@ -69,15 +69,15 @@ Dates with no time are stored as `YYYY-MM-DD`. "Today" uses the `TZ` setting, ne
 
 **documents:** id, dog_id, original_name, stored_name, mime_type, size, sha256, created_at
 
-A care item can have a `next_due` before it has ever been given. That covers a puppy's first rabies shot.
+A care item can have a `next_due` before it has ever been given. That covers a puppy's first rabies vaccine.
 
 ### Rules
 
 1. Status comes from `next_due`: before today is **overdue**, within 30 days is **due soon**, later is **current**. No date is **date needed**. An item never given is never "current".
 2. Saving an event updates its item's `next_due`. An event older than the latest one must not change it. Rule 7 covers two events on one day.
-3. **Never calculate a shot's next due date.** If the paperwork has none, leave it blank and show "date needed".
+3. **Never calculate a vaccine's next due date.** If the paperwork has none, leave it blank and show "date needed".
 4. Meds with a repeat may suggest a next date, which the user can change before saving. A monthly med given on Jan 31 is next due on the last day of February.
-5. The dog ring counts active shots that have been given and are not past their due date, out of all active shots. "Due soon" counts. "Overdue", "date needed" and never given do not.
+5. The dog ring counts active vaccines that have been given and are not past their due date, out of all active vaccines. "Due soon" counts. "Overdue", "date needed" and never given do not.
 6. Editing, deleting or undoing an event recalculates the item from its remaining events. If none remain, `next_due` goes back to `initial_next_due`. Confirm before deleting; Undo needs no confirmation.
 7. Two events for one item on the same day are both kept and both shown, each with its own details. Neither replaces the other. The item's `next_due` is the earliest date among them, ignoring any with no date, so a reminder can come early but never late.
 
@@ -88,7 +88,7 @@ All under `/api`, JSON, with an OpenAPI schema.
 - Create, read, update and delete for `dogs`, `care-items`, `care-events`, `visits`, `weights`
 - `POST /documents`, `GET /documents/{id}/file`, `DELETE /documents/{id}`
 - `GET /today`: status headline, dog rings, overdue items, upcoming items
-- `GET /dogs/{id}/vaccine-proof`: dog details, plus the latest event for every active shot (every event from the latest date, if there are several) with given date, next due, status and document ID. Rabies comes first and includes its tag number.
+- `GET /dogs/{id}/vaccine-proof`: dog details, plus the latest event for every active vaccine (every event from the latest date, if there are several) with given date, next due, status and document ID. Rabies comes first and includes its tag number.
 - `GET /dogs/{id}/vaccine-summary.pdf`: the same facts as a one-page PDF to share
 - `GET /summary`: per dog, the next due item, days left, overdue flag and latest weight. No clinic, notes, tag numbers or documents.
 - `POST /calendar/rotate`: makes a new feed URL and kills the old one
@@ -113,9 +113,9 @@ Send `Cache-Control: private, no-store` on every API, document and calendar resp
 | Screen | Mockup | Notes |
 | --- | --- | --- |
 | Today | `Main` | The headline states the most urgent fact. Design the all-clear state too. |
-| Dog profile | `Takumi` | One shared screen for both dogs, with weight chart, shots, meds and visits. Lists every event with who added it, including two on the same day. |
-| Vaccine proof | `Certificate` | Rabies on top, all other shots with dates below, and a switch between dogs. Always light mode, for bright front desks. |
-| Add a record | `Add` | Tabs for shot, med, visit and weight. The mockup has no Visit tab yet, so match the others. Remembers the last clinic. |
+| Dog profile | `Takumi` | One shared screen for both dogs, with weight chart, vaccines, meds and visits. Lists every event with who added it, including two on the same day. |
+| Vaccine proof | `Certificate` | Rabies on top, all other vaccines with dates below, and a switch between dogs. Always light mode, for bright front desks. |
+| Add a record | `Add` | Tabs for vaccine, med, visit and weight. The mockup has no Visit tab yet, so match the others. Remembers the last clinic. |
 | Settings | None | Edit dogs and care items, theme, calendar URL, backup status. |
 
 - Tab bar for phase 1: Today, Dogs, Add, Proof. Settings opens from Today.
@@ -125,16 +125,16 @@ Send `Cache-Control: private, no-store` on every API, document and calendar resp
 
 ### Vaccine proof
 
-- List every active shot, including expired ones and ones with no record. Never hide a gap.
-- If a shot's latest date has more than one event, show them all, on the screen and in the summary PDF.
+- List every active vaccine, including expired ones and ones with no record. Never hide a gap.
+- If a vaccine's latest date has more than one event, show them all, on the screen and in the summary PDF.
 - Label the summary PDF "Owner's record" with the date it was made. It must not look like a vet's document. Original paperwork stays one tap away.
 - Leave out notes, meds, weights and home address.
 
 ### Offline
 
 - Installable to the Home Screen. The app shell loads with no connection.
-- After every successful sync, save each dog's vaccine proof, summary PDF, and the paperwork for the latest event of each shot, or for every event from the latest date if there are several. Show when it was last updated.
-- Work out each shot's status from today's date on the phone, so an old saved copy never shows an expired shot as current.
+- After every successful sync, save each dog's vaccine proof, summary PDF, and the paperwork for the latest event of each vaccine, or for every event from the latest date if there are several. Show when it was last updated.
+- Work out each vaccine's status from today's date on the phone, so an old saved copy never shows an expired vaccine as current.
 - Say "Saved offline" only after reading the saved copy back.
 - Offline is read-only. Disable saving and say why. No sync queue.
 - iOS can clear this storage, so offer "Save a copy to Files".
@@ -228,14 +228,14 @@ Stop for review after each step.
 
 ## Done when
 
-- [ ] A shot can be added on a phone, with its PDF, in under a minute
+- [ ] A vaccine can be added on a phone, with its PDF, in under a minute
 - [ ] Vaccine proof, the summary PDF and the rabies certificate open in airplane mode after closing the app, for both dogs
-- [ ] A shot that expires while the phone is offline shows as expired
+- [ ] A vaccine that expires while the phone is offline shows as expired
 - [ ] Requests with no JWT, a forged JWT, an expired JWT or the wrong audience are all refused
 - [ ] The Home Assistant token cannot read records or write anything
 - [ ] The feed works in Apple Calendar and Home Assistant, and rotating it kills the old URL
 - [ ] An expired Access session shows "Sign in again" and keeps the form
-- [ ] A shot with no printed due date shows "date needed", not a guess
+- [ ] A vaccine with no printed due date shows "date needed", not a guess
 - [ ] Tests cover today, yesterday, 30 days out, month ends, leap years and the hours around midnight
 - [ ] A backup restores onto a fresh LXC
 - [ ] The app comes back by itself after the LXC reboots

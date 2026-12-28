@@ -8,6 +8,22 @@ import { expectWellBuilt } from './measure.ts'
 // sometimes.spec.ts, so that the two can run side by side.
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1 })
+/** The app says "vaccine", also where only a screen reader hears it. `shot` is only a stored value. */
+async function expectNoShot(page: Page): Promise<void> {
+  const found = await page.evaluate(() => {
+    const said = [document.title]
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) said.push((walker.currentNode as Text).data)
+    for (const element of document.body.querySelectorAll('*')) {
+      for (const name of ['aria-label', 'aria-description', 'title', 'alt', 'placeholder']) {
+        said.push(element.getAttribute(name) ?? '')
+      }
+    }
+    return said.filter((text) => /\bshots?\b/i.test(text))
+  })
+  expect.soft(found, 'says "shot"').toEqual([])
+}
+
 const openDetails = (page: Page) => page.getByText('More details').click()
 
 /** The address of each screen, and what tells that all of it is there. */
@@ -24,7 +40,7 @@ const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) 
     },
   ],
   ['Add, opened from the tab bar', () => '/add', (page) => expect(page.getByLabel('Vaccine')).toBeVisible()],
-  ['a new shot', ({ rabies }) => `/add?item=${rabies.id}`, openDetails],
+  ['a new vaccine', ({ rabies }) => `/add?item=${rabies.id}`, openDetails],
   ['a new dose', ({ drops }) => `/add?item=${drops.id}`, openDetails],
   ['a new visit', () => '/add?type=visit', (page) => expect(page.getByLabel('Reason')).toBeVisible()],
   ['a new weight', () => '/add?type=weight', (page) => expect(page.getByLabel('Weight (lb)')).toBeVisible()],
@@ -36,7 +52,7 @@ const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) 
     (page) => expect(page.getByText('Nothing logged yet')).toBeVisible(),
   ],
   [
-    'a shot that was given',
+    'a vaccine that was given',
     ({ event }) => `/events/${event.id}`,
     (page) => expect(page.getByLabel('Lot number')).toBeVisible(),
   ],
@@ -53,7 +69,7 @@ const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) 
     (page) => expect(page.getByLabel('Breed')).toBeVisible(),
   ],
   [
-    'the settings of a shot never given',
+    'the settings of a vaccine with no record',
     ({ overdue }) => `/settings/items/${overdue.id}`,
     (page) => expect(page.getByLabel('Next due')).toBeVisible(),
   ],
@@ -63,7 +79,7 @@ const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) 
     (page) => expect(page.getByRole('link', { name: 'latest record' })).toBeVisible(),
   ],
   [
-    'setup, with shots and meds',
+    'setup, with vaccines and meds',
     ({ dog }) => `/setup?dog=${dog.id}`,
     (page) => expect(page.getByRole('list', { name: 'Added so far' })).toBeVisible(),
   ],
@@ -83,6 +99,7 @@ test('setup is well built', async ({ page, request }) => {
   await expect(page).toHaveURL('/setup')
   await expect(heading(page)).toHaveText('Add a dog')
 
+  await expectNoShot(page)
   await expectWellBuilt(page)
 })
 
@@ -98,6 +115,7 @@ test.describe('with the longest names', () => {
       await page.goto(path(long))
       await ready(page)
 
+      await expectNoShot(page)
       await expectWellBuilt(page)
     })
   }

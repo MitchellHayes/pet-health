@@ -48,7 +48,7 @@ def test_today_lists(api, dog):
     add_item(api, dog, name="Stopped", initial_next_due=day(-9), active=False)
 
     answer = read(api)
-    assert answer["headline"] == "One shot is overdue"
+    assert answer["headline"] == "One vaccine is overdue"
     assert names(answer["overdue"]) == ["Late"]
     assert names(answer["needs_date"]) == ["Unknown"]
     assert names(answer["upcoming"]) == ["Soon"]

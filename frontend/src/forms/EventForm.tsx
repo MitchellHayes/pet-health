@@ -257,7 +257,7 @@ export function EventForm({
         </div>
       </details>
       <button type="submit" className="button large" disabled={submit.saving}>
-        {event ? 'Save' : kind === 'shot' ? 'Save shot' : 'Save dose'}
+        {event ? 'Save' : kind === 'shot' ? 'Save vaccine' : 'Save dose'}
       </button>
       {asking && (
         <ConfirmDialog

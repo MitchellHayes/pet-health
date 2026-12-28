@@ -190,7 +190,7 @@ def test_status_follows_the_clock(api, dog, now):
         ("shot", {"repeat_unit": "year"}, "repeat_every", "Only meds can repeat"),
         ("med", {"repeat_every": 1}, "repeat_unit", "Set both repeat fields, or neither"),
         ("med", {"repeat_unit": "day"}, "repeat_every", "Set both repeat fields, or neither"),
-        ("med", {"is_rabies": True}, "is_rabies", "Only a shot can be a rabies shot"),
+        ("med", {"is_rabies": True}, "is_rabies", "Only a vaccine can be a rabies vaccine"),
         *[
             ("med", {"repeat_every": every, "repeat_unit": unit}, "repeat_every",
              f"Must be between 1 and {limit}")

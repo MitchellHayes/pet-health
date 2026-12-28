@@ -196,7 +196,7 @@ export function ItemForm({
                 checked={kind === value}
                 onChange={() => change({ kind: value })}
               />
-              {value === 'shot' ? 'Shot' : 'Med'}
+              {value === 'shot' ? 'Vaccine' : 'Med'}
             </label>
           ))}
         </fieldset>
@@ -205,7 +205,7 @@ export function ItemForm({
         <input autoComplete="off" value={name} onChange={(e) => change({ name: e.target.value })} />
       </Field>
       {kind === 'shot' ? (
-        <Field label="This is the rabies shot" name="is_rabies" error={errors.is_rabies}>
+        <Field label="This is the rabies vaccine" name="is_rabies" error={errors.is_rabies}>
           <input
             type="checkbox"
             checked={typed.isRabies}
@@ -262,7 +262,7 @@ export function ItemForm({
         disabled={submit.saving}
         onClick={short ? save : undefined}
       >
-        {item ? 'Save' : `Add ${kind}`}
+        {item ? 'Save' : kind === 'shot' ? 'Add vaccine' : 'Add med'}
       </button>
       {onCancel && <CancelButton submit={submit} onCancel={cancel} />}
     </Wrapper>

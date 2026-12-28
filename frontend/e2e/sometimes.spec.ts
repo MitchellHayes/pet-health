@@ -130,10 +130,10 @@ test('the question before saving a dose with no next date', async ({ page, reque
 test('errors in a shot and in the new vaccine inside it', async ({ page, request }) => {
   await seedLong(request)
   await page.goto('/add?type=shot&item=new')
-  await button(page, 'Add shot').click()
+  await button(page, 'Add vaccine').click()
   await expect(field(page, 'Name')).toHaveAttribute('aria-invalid', 'true')
   await field(page, 'Date given').fill('')
-  await button(page, 'Save shot').click()
+  await button(page, 'Save vaccine').click()
   await expect(field(page, 'Date given')).toHaveAttribute('aria-invalid', 'true')
 
   await expectWellBuilt(page)
@@ -163,7 +163,7 @@ test('a record that could not be saved', async ({ page, request }) => {
 test('Settings, with both forms open and wrong', async ({ page, request }) => {
   const { dog } = await seedLong(request)
   await page.goto('/settings')
-  await button(page, `Add a shot or med for ${dog.name}`).click()
+  await button(page, `Add a vaccine or med for ${dog.name}`).click()
   await page.getByRole('radio', { name: 'Med', exact: true }).check()
   await field(page, 'Repeats every').fill('1.5')
   await button(page, 'Add med').click()
@@ -209,7 +209,7 @@ test('focus in what stays at the bottom does not move the page', async ({ page, 
 test('on a phone 360 wide, a repeat fits beside its unit in a card', async ({ page, request }) => {
   const { dog } = await seedLong(request)
   await page.goto('/settings')
-  await button(page, `Add a shot or med for ${dog.name}`).click()
+  await button(page, `Add a vaccine or med for ${dog.name}`).click()
   await page.getByRole('radio', { name: 'Med', exact: true }).check()
   for (const width of [360, 375]) {
     await page.setViewportSize({ width, height: 700 })

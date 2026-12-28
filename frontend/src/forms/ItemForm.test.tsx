@@ -14,7 +14,7 @@ const labels = () => [...document.querySelectorAll('label')].map((label) => labe
 
 test('the short form for a shot asks for its name and whether it is rabies', async () => {
   await render(<ItemForm dogId={1} kind="shot" short onSaved={() => {}} />)
-  expect(labels()).toEqual(['Name', 'This is the rabies shot'])
+  expect(labels()).toEqual(['Name', 'This is the rabies vaccine'])
 })
 
 test('the short form for a med asks for its name and repeat', async () => {
