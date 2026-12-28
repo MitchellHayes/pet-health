@@ -1,0 +1,81 @@
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from pet_health.config import Settings
+
+
+def test_issuer(settings):
+    assert settings.issuer == "https://team.cloudflareaccess.com"
+
+
+def test_defaults(settings_values):
+    del settings_values["frontend_dir"]
+    s = Settings(_env_file=None, **settings_values)
+    assert s.auth_mode == "cloudflare"
+    assert s.tz == "America/New_York"
+    assert s.host == "127.0.0.1"
+    assert s.port == 8000
+    repo = Path(__file__).resolve().parents[2]
+    assert s.frontend_dir == repo / "frontend" / "dist"
+
+
+def test_origin_trailing_slash_is_removed(settings_values):
+    s = Settings(_env_file=None, **settings_values | {"app_origin": "https://pets.example.com/"})
+    assert s.app_origin == "https://pets.example.com"
+
+
+@pytest.mark.parametrize("bad", [
+    {"cf_team_domain": ""}, {"cf_access_aud": ""}, {"ha_token": ""}, {"ha_token": "short"},
+    {"tz": "Mars/Base"}, {"auth_mode": "off"},
+    {"app_origin": "http://pets.example.com"}, {"app_origin": "https://pets.example.com/app"},
+])
+def test_bad_settings_are_refused(settings_values, bad):
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, **settings_values | bad)
+
+
+@pytest.mark.parametrize("host", ["0.0.0.0", "::", "192.168.1.20", "pets.example.com"])
+def test_dev_mode_refuses_non_local_host(settings_values, host):
+    with pytest.raises(ValidationError, match="localhost"):
+        Settings(_env_file=None, **settings_values | {"auth_mode": "dev", "host": host})
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "::1", "localhost"])
+def test_dev_mode_needs_no_cloudflare_settings(host, tmp_path):
+    Settings(_env_file=None, auth_mode="dev", host=host, data_dir=tmp_path,
+             app_origin="http://localhost:5173", cf_team_domain="", cf_access_aud="", ha_token="")
+
+
+def test_errors_do_not_print_secrets(settings_values):
+    with pytest.raises(ValidationError) as error:
+        Settings(_env_file=None, **settings_values | {"ha_token": "hunter2"})
+    assert "HA_TOKEN" in str(error.value)
+    assert "hunter2" not in str(error.value)
+
+
+def test_dot_env_is_read_from_working_directory(tmp_path, monkeypatch):
+    (tmp_path / ".env").write_text(
+        "AUTH_MODE=dev\nAPP_ORIGIN=http://localhost:5173\nDATA_DIR=./data\nPORT=\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    s = Settings()
+    assert s.data_dir == Path("data")
+    assert s.port == 8000  # an empty value means "use the default"
+
+
+def test_empty_data_dir_is_refused(settings_values, monkeypatch):
+    # Path("") would silently mean the working directory.
+    del settings_values["data_dir"]
+    monkeypatch.setenv("DATA_DIR", "")
+    with pytest.raises(ValidationError, match="data_dir"):
+        Settings(_env_file=None, **settings_values)
+
+
+def test_env_example_lists_every_setting():
+    example = Path(__file__).resolve().parents[2] / ".env.example"
+    lines = example.read_text().splitlines()
+    names = [line.split("=")[0] for line in lines if line and not line.startswith("#")]
+    assert sorted(names) == sorted(name.upper() for name in Settings.model_fields)
+    assert all(line.endswith("=") for line in lines if line and not line.startswith("#"))
