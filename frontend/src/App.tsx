@@ -1,21 +1,38 @@
-import { useEffect, useState } from 'react'
+import { BrowserRouter, Route, Routes } from 'react-router'
 
-import { apiFetch } from './api'
+import { Heading } from './components/Heading'
+import { Layout } from './components/Layout'
+import { LoadError } from './components/LoadError'
+import { MessageProvider } from './components/Message'
+import { SessionProvider } from './session'
+import type { Today } from './types'
+import { useLoad } from './useLoad'
 
 export default function App() {
-  const [status, setStatus] = useState('')
-
-  useEffect(() => {
-    apiFetch<{ email: string }>('/me').then(
-      ({ email }) => setStatus(`Signed in as ${email}`),
-      (error: Error) => setStatus(error.message),
-    )
-  }, [])
-
   return (
-    <main>
-      <h1>Pet health</h1>
-      <p>{status}</p>
-    </main>
+    <BrowserRouter>
+      <SessionProvider>
+        <MessageProvider>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route index element={<TodayPlaceholder />} />
+              <Route path="add" element={<Heading title="Add a record" />} />
+              <Route path="dogs" element={<Heading title="Dogs" />} />
+            </Route>
+          </Routes>
+        </MessageProvider>
+      </SessionProvider>
+    </BrowserRouter>
+  )
+}
+
+/** Stands in until the Today screen is built. */
+function TodayPlaceholder() {
+  const { data, error, reload } = useLoad<Today>('/today')
+  return (
+    <>
+      <Heading title="Today">{data?.headline}</Heading>
+      {error && <LoadError error={error} reload={reload} />}
+    </>
   )
 }

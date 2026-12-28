@@ -5,7 +5,7 @@ It is still being built and is not ready to use.
 
 ## Local development
 
-You need Python 3.13 or newer and Node 22.12 or newer. Run these from the top
+You need Python 3.13 or newer and Node 22.22 or newer. Run these from the top
 of the repo unless a step changes folder.
 
 ### First-time setup
@@ -58,4 +58,16 @@ cd backend
 .venv/bin/pytest -W error
 cd ../frontend
 npm test
+npm run e2e
 ```
+
+`npm run e2e` builds the app and tests it in a browser, on an empty database of its
+own. It needs a browser and its system libraries once:
+
+```bash
+npx playwright install chromium
+sudo env "PATH=$PATH" npx playwright install-deps chromium
+```
+
+`npm run e2e:only` skips the build. To run test files side by side, give each its
+own port: `E2E_PORT=8021 npm run e2e:only -- shell`.

@@ -3,6 +3,11 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    // The oldest browsers with light-dark(). For older ones the build would rewrite it in a way
+    // that ignores a color-scheme set on part of a page.
+    cssTarget: ['chrome123', 'firefox120', 'safari17.5'],
+  },
   server: {
     host: 'localhost',
     port: 5173,

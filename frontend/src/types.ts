@@ -1,0 +1,89 @@
+/** The API's answers, with its field names. Dates are written YYYY-MM-DD. */
+
+export type Kind = 'shot' | 'med'
+export type Unit = 'day' | 'week' | 'month' | 'year'
+export type Status = 'overdue' | 'due_soon' | 'current' | 'date_needed' | 'not_given'
+
+export type Dog = {
+  id: number
+  name: string
+  sex: 'female' | 'male'
+  breed: string
+  birth_date: string | null
+  birth_date_is_estimate: boolean
+  photo_document_id: number | null
+}
+
+export type CareEvent = {
+  id: number
+  care_item_id: number
+  given_on: string
+  next_due_as_printed: string | null
+  product: string | null
+  lot_number: string | null
+  tag_number: string | null
+  duration_label: string | null
+  clinic: string | null
+  notes: string | null
+  document_id: number | null
+  created_by: string
+  created_at: string
+}
+
+export type CareItem = {
+  id: number
+  dog_id: number
+  kind: Kind
+  name: string
+  initial_next_due: string | null
+  next_due: string | null
+  repeat_every: number | null
+  repeat_unit: Unit | null
+  is_rabies: boolean
+  active: boolean
+  status: Status
+  /** Every event from the latest day it was given. Empty if it never was. */
+  latest_events: CareEvent[]
+}
+
+export type Visit = {
+  id: number
+  dog_id: number
+  visited_on: string
+  clinic: string | null
+  reason: string | null
+  notes: string | null
+  document_id: number | null
+}
+
+export type Weight = {
+  id: number
+  dog_id: number
+  weighed_on: string
+  weight_lb: number
+}
+
+/** One row on Today. A med that several dogs share has one row with an item for each. */
+export type Entry = {
+  kind: Kind
+  name: string
+  due: string | null
+  /** Days from today until it is due: negative when overdue, null with no due date. */
+  days: number | null
+  items: {
+    id: number
+    dog_id: number
+    dog_name: string
+    suggested_next_due: string | null
+  }[]
+}
+
+export type Today = {
+  today: string
+  headline: string
+  dogs: { id: number; name: string; breed: string; shots_ok: number; shots_total: number }[]
+  overdue: Entry[]
+  needs_date: Entry[]
+  upcoming: Entry[]
+  next_later: Entry | null
+}

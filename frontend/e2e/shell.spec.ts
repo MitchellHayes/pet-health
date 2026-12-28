@@ -1,0 +1,129 @@
+import type { Page } from '@playwright/test'
+
+import { addDog, addEvent, addItem, expect, expectAccessible, reset, shift, test, today } from './helpers.ts'
+
+const LIGHT = 'rgb(241, 243, 241)'
+const DARK = 'rgb(0, 0, 0)'
+
+test.beforeEach(({ request }) => reset(request))
+
+const tabs = (page: Page) => page.getByRole('navigation', { name: 'Main' }).getByRole('link')
+
+test('the tab bar opens each screen and marks the current one', async ({ page }) => {
+  await page.goto('/')
+  await expect(tabs(page)).toHaveCount(3)
+  const [first, second, third] = await tabs(page).all()
+  await expect(first).toHaveAccessibleName('Today')
+  await expect(second).toHaveAccessibleName('Add a record')
+  await expect(third).toHaveAccessibleName('Dogs')
+
+  for (const [tab, path] of [[second, '/add'], [third, '/dogs'], [first, '/']] as const) {
+    await tab.click()
+    await expect(page).toHaveURL(path)
+    await expect(tab).toHaveAttribute('aria-current', 'page')
+    await expect(page.locator('[aria-current]')).toHaveCount(1)
+  }
+  await expect(page.getByText(/labs|proof/i)).toHaveCount(0)
+})
+
+test('a new screen sets the title and takes focus to its heading', async ({ page }) => {
+  await page.goto('/')
+  await expect(page).toHaveTitle('Today · Pet health')
+  await expect(page.locator('body')).toBeFocused()
+
+  await tabs(page).nth(2).click()
+
+  await expect(page).toHaveTitle('Dogs · Pet health')
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
+})
+
+test('uses Figtree, served by the app', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('body')).toHaveCSS('font-family', /^"?Figtree/)
+
+  const loaded = await page.evaluate(async () => {
+    await document.fonts.ready
+    return [...document.fonts].filter((font) => font.status === 'loaded').map((font) => font.family)
+  })
+
+  expect(loaded.join()).toContain('Figtree')
+})
+
+test('follows the system theme until one is chosen', async ({ page }) => {
+  const body = page.locator('body')
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto('/')
+  await expect(body).toHaveCSS('background-color', LIGHT)
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(body).toHaveCSS('background-color', DARK)
+
+  await page.evaluate(() => localStorage.setItem('theme', 'light'))
+  await page.reload()
+  await expect(body).toHaveCSS('background-color', LIGHT)
+
+  await page.evaluate(() => localStorage.setItem('theme', 'dark'))
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.reload()
+  await expect(body).toHaveCSS('background-color', DARK)
+})
+
+test('an expired session offers to sign in again', async ({ page }) => {
+  await page.route('**/api/**', (route) => route.fulfill({ status: 401, json: { detail: 'No' } }))
+  await page.goto('/')
+
+  const notice = page.getByRole('region', { name: 'Your session has expired' })
+  await expect(notice).toBeVisible()
+  await expect(notice).toBeFocused()
+  await expectAccessible(page)
+
+  const signIn = page.waitForRequest('**/api/sign-in')
+  await notice.getByRole('button', { name: 'Sign in again' }).click()
+  expect((await signIn).isNavigationRequest()).toBe(true)
+})
+
+test('says when the server is out of reach, and tries again', async ({ page, context }) => {
+  await page.goto('/dogs')
+  await context.setOffline(true)
+  await tabs(page).first().click()
+
+  const problem = page.getByRole('alert')
+  await expect(problem).toHaveText("Can't reach the server. Check your connection.")
+  await expectAccessible(page)
+
+  const retry = page.getByRole('button', { name: 'Try again' })
+  await retry.click()
+  await expect(problem).toHaveText("Can't reach the server. Check your connection.")
+  await expect(retry).toBeFocused()
+
+  await context.setOffline(false)
+  await retry.click()
+  await expect(problem).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
+})
+
+test('the empty shell is accessible', async ({ page }) => {
+  for (const path of ['/', '/add', '/dogs']) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expectAccessible(page)
+  }
+})
+
+test('the helpers add and clear records', async ({ request }) => {
+  const day = await today(request)
+  expect(shift('2027-02-28', 1)).toBe('2027-03-01')
+  expect(shift('2027-01-01', -1)).toBe('2026-12-31')
+
+  const dog = await addDog(request)
+  const item = await addItem(request, { dog_id: dog.id, name: 'Rabies', is_rabies: true })
+  await addEvent(request, {
+    care_item_id: item.id,
+    given_on: day,
+    next_due_as_printed: shift(day, 365),
+  })
+  const items = await request.get('/api/care-items')
+  expect(await items.json()).toMatchObject([{ next_due: shift(day, 365), status: 'current' }])
+
+  await reset(request)
+  expect(await (await request.get('/api/dogs')).json()).toEqual([])
+})

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiError, apiFetch, SessionExpiredError } from './api'
+import { ApiError, apiFetch, send, SessionExpiredError, UnreachableError } from './api'
 
 function stubFetch(response: Response) {
   const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(response)
@@ -72,5 +72,65 @@ describe('apiFetch', () => {
     stubFetch(new Response(null, { status: 204 }))
 
     await expect(apiFetch('/me')).resolves.toBeUndefined()
+  })
+
+  it("keeps each field's error from a 422, by the field's name", async () => {
+    const detail = [
+      { type: 'string_too_short', loc: ['body', 'name'], msg: 'Fill this in' },
+      { type: 'date_parsing', loc: ['body', 'birth_date'], msg: "That date doesn't exist" },
+    ]
+    stubFetch(Response.json({ detail }, { status: 422 }))
+
+    const error = await failure('/dogs')
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({
+      status: 422,
+      fields: { name: 'Fill this in', birth_date: "That date doesn't exist" },
+    })
+  })
+
+  it('has no field errors when the detail is one message', async () => {
+    stubFetch(Response.json({ detail: 'That dog no longer exists' }, { status: 404 }))
+
+    expect(await failure('/dogs/1')).toMatchObject({
+      message: 'That dog no longer exists',
+      fields: {},
+    })
+  })
+
+  it('says so when the server is out of reach', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+
+    const error = await failure('/me')
+
+    expect(error).toBeInstanceOf(UnreachableError)
+    expect(error).toMatchObject({ message: "Can't reach the server. Check your connection." })
+  })
+})
+
+describe('send', () => {
+  it('sends the body as JSON', async () => {
+    const fetch = stubFetch(Response.json({ id: 1 }, { status: 201 }))
+
+    await expect(send('POST', '/dogs', { name: 'Rex' })).resolves.toEqual({ id: 1 })
+
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/dogs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"name":"Rex"}',
+      redirect: 'manual',
+    })
+  })
+
+  it('sends no body when there is none', async () => {
+    const fetch = stubFetch(new Response(null, { status: 204 }))
+
+    await send('DELETE', '/dogs/1')
+
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/dogs/1', {
+      method: 'DELETE',
+      redirect: 'manual',
+    })
   })
 })

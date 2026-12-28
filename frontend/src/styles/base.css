@@ -1,0 +1,212 @@
+/* Text sizes are in rem, so that they follow the reader's own text size. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* Keeps a focused control clear of the tab bar and a message above it. */
+  scroll-padding-bottom: 11rem;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font-family: 'Figtree Variable', system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  font-size: 2rem;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+a {
+  color: var(--accent);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  max-width: 480px;
+  min-height: 100dvh;
+  margin: 0 auto;
+}
+
+main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 22px;
+  padding: 28px 20px 16px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--card-outline);
+}
+
+.button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 2px solid var(--accent);
+  border-radius: 22px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* What stays at the bottom of the screen: a message, if there is one, then the tab bar. */
+.dock {
+  position: sticky;
+  bottom: 0;
+}
+
+.message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0 12px 12px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 20px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* The live region has to be in the page before its text, so an empty one takes no room. */
+.message:not(:has(button)) {
+  margin: 0;
+  padding: 0;
+}
+
+.message p {
+  flex: 1 1 9rem;
+  font-weight: 600;
+}
+
+.message :focus-visible {
+  outline-color: currentColor;
+}
+
+.message .button {
+  border-color: currentColor;
+}
+
+.message .dismiss {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-color: transparent;
+}
+
+.message svg {
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  padding: 8px 12px 18px;
+  border-top: 1px solid var(--tab-bar-line);
+  background: var(--tab-bar);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.tabs a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.tabs a[aria-current] {
+  color: var(--accent);
+}
+
+.tabs svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.tabs a[aria-current] .home {
+  fill: currentColor;
+}
+
+.tabs .add,
+.tabs .add[aria-current] {
+  justify-self: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 27px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.tabs .add svg {
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.session-notice {
+  width: min(100% - 40px, 440px);
+  margin: 20px auto 0;
+}
