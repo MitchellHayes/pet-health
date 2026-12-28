@@ -51,17 +51,22 @@ class Settings(BaseSettings):
     def _bare_origin(cls, value: str) -> str:
         """Checks the origin and writes it as browsers send it in the Origin header."""
         value = value.removesuffix("/")
-        parts = urlsplit(value)
+        malformed = "APP_ORIGIN must look like https://pets.example.com, with no path"
+        try:
+            parts = urlsplit(value)
+            port = parts.port
+        except ValueError:
+            # The library's messages quote the input, so replace them.
+            raise ValueError(malformed) from None
         if (
             parts.scheme not in DEFAULT_PORTS
             or not parts.hostname
             or "@" in parts.netloc
             or value.lower() != f"{parts.scheme}://{parts.netloc}".lower()
         ):
-            raise ValueError("APP_ORIGIN must look like https://pets.example.com, with no path")
+            raise ValueError(malformed)
         # urlsplit lowercases the scheme and hostname, and strips IPv6 brackets.
         host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
-        port = parts.port  # raises ValueError if it isn't a valid port number
         if port is None or port == DEFAULT_PORTS[parts.scheme]:
             return f"{parts.scheme}://{host}"
         return f"{parts.scheme}://{host}:{port}"
