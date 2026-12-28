@@ -12,7 +12,7 @@ import { send } from '../api'
 import { Field } from '../components/Field'
 import { useMessage } from '../components/Message'
 import type { CareItem, Kind } from '../types'
-import { useAddOnce } from './useAddOnce'
+import { addOnce, isUnresolved } from './addOnce'
 import { useDraft } from './useDraft'
 import { CancelButton, FormProblem, numberOrText, sayAdded, useSubmit } from './useSubmit'
 
@@ -106,7 +106,6 @@ export function ItemForm({
 
   // Until the caller replaces the form, another tap must not add the item again.
   const saved = useRef(false)
-  const once = useAddOnce<CareItem>(`/care-items?dog_id=${dogId}`)
   const message = useMessage()
 
   function save(event: FormEvent | KeyboardEvent) {
@@ -117,13 +116,13 @@ export function ItemForm({
       async () => {
         const result = await (item
           ? send<CareItem>('PUT', `/care-items/${item.id}`, body)
-          : once.add({ ...body, dog_id: dogId, kind }))
+          : addOnce<CareItem>(`/care-items?dog_id=${dogId}`, { ...body, dog_id: dogId, kind }, draft))
         saved.current = true
         draft.clear()
         return result
       },
       onSaved,
-      item ? {} : { gone: (error) => message.show(sayAdded(name, error, once.isUnresolved())) },
+      item ? {} : { gone: (error) => message.show(sayAdded(name, error, isUnresolved(draft, name))) },
     )
   }
 

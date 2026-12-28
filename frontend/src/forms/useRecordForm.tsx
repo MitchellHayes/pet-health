@@ -49,8 +49,9 @@ export function useRecordForm<T extends { id: number }, Values extends object>({
   const { data, reload } = useLoad<T[]>(isNew ? list : null)
   const isSameDay = (record: T) => dayOf(record) === day
   const sameDay = data?.filter(isSameDay) ?? []
-  // Whether an earlier try got no clear answer, so that it may have been saved.
-  const unresolved = useRef(false)
+  // Whether an earlier try got no clear answer, so that it may have been saved. Tries are noted
+  // by their list, which is that of the item or dog they were for.
+  const isUnresolved = () => draft.tries<string>().includes(list!)
   const saved = useRef(false)
 
   /**
@@ -61,7 +62,7 @@ export function useRecordForm<T extends { id: number }, Values extends object>({
     const records = await apiFetch<T[]>(list!).catch((error: unknown) => {
       if (error instanceof SessionExpiredError) throw error
       throw new Error(
-        unresolved.current
+        isUnresolved()
           ? CANNOT_CHECK
           : "Couldn't check what is already logged, so nothing was saved. Try again.",
       )
@@ -88,8 +89,9 @@ export function useRecordForm<T extends { id: number }, Values extends object>({
     const { name, dogName } = what
     const whole = dogName ? `${name} for ${dogName}` : name
     if (error === undefined) message.show(`${name} saved${dogName ? ` for ${dogName}` : ''}`)
-    else if (unresolved.current || mayHaveHappened(error)) message.show(`Couldn't confirm ${whole} was saved`)
-    else message.show(`${whole} wasn't saved`)
+    else if (isUnresolved() || mayHaveHappened(error)) {
+      message.show(`Couldn't confirm ${whole} was saved`)
+    } else message.show(`${whole} wasn't saved`)
   }
 
   return {
@@ -113,8 +115,11 @@ export function useRecordForm<T extends { id: number }, Values extends object>({
       void submit.run(
         async () => {
           if (isNew) await checkDay()
+          const before = draft.tries<string>()
+          // Noted first, because signing in again can cut the save off before it is answered.
+          if (isNew) draft.setTries([...before, list!])
           const record = await work().catch((error: unknown) => {
-            if (mayHaveHappened(error)) unresolved.current = true
+            if (!mayHaveHappened(error)) draft.setTries(before)
             throw error
           })
           saved.current = true

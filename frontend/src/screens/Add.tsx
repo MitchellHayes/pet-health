@@ -3,11 +3,13 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 
 import { DogPicker } from '../components/DogPicker'
 import { Field } from '../components/Field'
-import { Heading } from '../components/Heading'
+import { focusHeading, Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
 import { useMessage } from '../components/Message'
 import { EventForm } from '../forms/EventForm'
 import { ItemForm } from '../forms/ItemForm'
+import { useSetPending } from '../forms/pending'
+import { useOpening } from '../forms/useDraft'
 import { VisitForm } from '../forms/VisitForm'
 import { WeightForm } from '../forms/WeightForm'
 import type { CareItem, Today } from '../types'
@@ -33,6 +35,16 @@ export function Add() {
   const today = useLoad<Today>('/today')
   const items = useLoad<CareItem[]>('/care-items')
   const error = today.error ?? items.error
+  const opening = useOpening()
+  const shownOpening = useRef(opening)
+
+  // Opened again from itself: the path is the same, so the heading has to be focused from here.
+  useEffect(() => {
+    if (shownOpening.current === opening) return
+    shownOpening.current = opening
+    window.scrollTo(0, 0)
+    focusHeading()
+  }, [opening])
 
   return (
     <>
@@ -46,7 +58,12 @@ export function Add() {
       </div>
       {error && <LoadError error={error} reload={today.error ? today.reload : items.reload} />}
       {today.data && today.data.dogs.length > 0 && items.data && (
-        <Record today={today.data} items={items.data} reloadItems={items.reload} />
+        <Record
+          key={opening}
+          today={today.data}
+          items={items.data}
+          reloadItems={items.reload}
+        />
       )}
     </>
   )
@@ -70,6 +87,7 @@ function Record({
   const [savingRecord, setSavingRecord] = useState(false)
   const [savingItem, setSavingItem] = useState(false)
   const saving = savingRecord || savingItem
+  useSetPending(saving)
   const list = useRef<HTMLSelectElement>(null)
   const focusList = useRef(false)
 

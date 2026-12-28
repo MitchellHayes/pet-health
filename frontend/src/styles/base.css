@@ -201,6 +201,11 @@ main {
   color: var(--on-accent);
 }
 
+.tabs .add[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .tabs .add svg {
   stroke-width: 3;
   stroke-linecap: round;

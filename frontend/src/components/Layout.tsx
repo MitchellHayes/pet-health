@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router'
 
+import { usePending } from '../forms/pending'
 import { useForgetDrafts } from '../forms/useDraft'
 import { MessageRegion } from './Message'
 
@@ -21,6 +22,7 @@ export function Layout() {
 
 /** The icons are from the mockups. NavLink marks the current tab with `aria-current`. */
 function TabBar() {
+  const pending = usePending()
   return (
     <nav aria-label="Main" className="tabs">
       <NavLink to="/" end>
@@ -29,7 +31,17 @@ function TabBar() {
         </svg>
         Today
       </NavLink>
-      <NavLink to="/add" aria-label="Add a record" className="add">
+      {/* Never replaced, even on the same address: that is what opens a fresh form. */}
+      <NavLink
+        to="/add"
+        replace={false}
+        aria-label="Add a record"
+        className="add"
+        aria-disabled={pending || undefined}
+        onClick={(event) => {
+          if (pending) event.preventDefault()
+        }}
+      >
         <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
           <path d="M13 4 V22 M4 13 H22" />
         </svg>

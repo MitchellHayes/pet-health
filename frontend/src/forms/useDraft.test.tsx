@@ -108,10 +108,73 @@ test('clearing late leaves what a newer form has typed', async () => {
   expect(draft.get('visit')).toBeNull()
 })
 
+test('what was tried goes wherever the typing does', async () => {
+  await start('/add')
+  await type('Checkup')
+  current[2].setTries(['/visits'])
+  // Shown again, as after another tab.
+  await unmount()
+  unmount = await render(<Shell />)
+  expect(current[2].tries()).toEqual(['/visits'])
+
+  leaveToSignIn()
+  await start('/')
+  expect(current[2].tries()).toEqual(['/visits'])
+
+  current[2].clear()
+  leaveToSignIn()
+  await start('/')
+  expect(current[2].tries()).toEqual([])
+})
+
+test('a form that was left can still tell what it tried, but not a newer one', async () => {
+  await start('/add')
+  const late = current[2]
+  await act(async () => void navigate('/dogs'))
+  await unmount()
+  await act(async () => void navigate('/add'))
+  unmount = await render(<Shell />)
+
+  late.setTries(['/visits'])
+
+  expect(late.tries()).toEqual(['/visits'])
+  await unmount()
+  unmount = await render(<Shell />)
+  expect(current[2].tries()).toEqual([])
+})
+
+test('a save clears its draft even after another form has shown it', async () => {
+  await start('/add')
+  await type('Old')
+  const { clear } = current[2]
+  await unmount()
+  unmount = await render(<Shell />)
+
+  clear()
+
+  await unmount()
+  unmount = await render(<Shell />)
+  expect(current[0].name).toBe('')
+})
+
+test('opening the page again starts fresh, but replacing the address does not', async () => {
+  await start('/add')
+  await type('Checkup')
+  await act(async () => void navigate('/add?type=shot', { replace: true }))
+  await unmount()
+  unmount = await render(<Shell />)
+  expect(current[0].name).toBe('Checkup')
+
+  await act(async () => void navigate('/add?type=shot'))
+  await unmount()
+  unmount = await render(<Shell />)
+  expect(current[0].name).toBe('')
+})
+
 test('typing lasts while the page does, and no longer', async () => {
   await start('/add')
   await type('Checkup')
-  await act(async () => void navigate('/add?type=shot'))
+  await act(async () => void navigate('/add?type=shot', { replace: true }))
   expect(draft.get('visit')).not.toBeNull()
 
   await act(async () => void navigate('/dogs'))

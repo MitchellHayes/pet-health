@@ -4,7 +4,7 @@ import { send } from '../api'
 import { Field } from '../components/Field'
 import { useMessage } from '../components/Message'
 import type { Dog } from '../types'
-import { useAddOnce } from './useAddOnce'
+import { addOnce, isUnresolved } from './addOnce'
 import { useDraft } from './useDraft'
 import { CancelButton, FormProblem, sayAdded, useSubmit } from './useSubmit'
 
@@ -32,7 +32,6 @@ export function DogForm({
   })
   const change = (part: Partial<typeof values>) => setValues({ ...values, ...part })
   const submit = useSubmit()
-  const once = useAddOnce<Dog>('/dogs')
   const message = useMessage()
   const { errors } = submit
 
@@ -41,12 +40,12 @@ export function DogForm({
     const body = { ...values, birth_date: values.birth_date || null }
     void submit.run(
       async () => {
-        const saved = await (dog ? send<Dog>('PUT', `/dogs/${dog.id}`, body) : once.add(body))
+        const saved = await (dog ? send<Dog>('PUT', `/dogs/${dog.id}`, body) : addOnce<Dog>('/dogs', body, draft))
         draft.clear()
         return saved
       },
       onSaved,
-      dog ? {} : { gone: (error) => message.show(sayAdded(body.name, error, once.isUnresolved())) },
+      dog ? {} : { gone: (error) => message.show(sayAdded(body.name, error, isUnresolved(draft, body.name))) },
     )
   }
 

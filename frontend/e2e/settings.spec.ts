@@ -613,7 +613,7 @@ test('a dog that cannot be looked for yet is looked for before a retry', async (
   expect(await list(request, '/dogs')).toHaveLength(2)
 })
 
-test('a dog changed after a lost answer is not added beside the first', async ({ page, request }) => {
+test('a dog tried again under another name is another dog', async ({ page, request }) => {
   await addDog(request, { name: 'Enzo' })
   const { restore } = await loseAnswer(page, 'dogs', true)
   await page.goto('/settings')
@@ -624,10 +624,10 @@ test('a dog changed after a lost answer is not added beside the first', async ({
   restore()
   await field(page, 'Name').fill('Takumi')
   await button(page, 'Add dog').click()
-  await expect(page.locator('[data-problem]')).toHaveText(
-    'Takummi has already been added, with different details. You can change it in Settings.',
-  )
-  expect(await list(request, '/dogs')).toHaveLength(2)
+  await expect(page.getByRole('status')).toHaveText('Added Takumi')
+  // The first one is shown, so that it can be put right.
+  await expect(page.getByRole('heading', { name: 'Takummi' })).toBeVisible()
+  expect(await list(request, '/dogs')).toHaveLength(3)
 })
 
 for (const path of ['/setup', '/settings']) {
@@ -727,4 +727,59 @@ test('nothing else can be pressed while a shot or med is saving', async ({ page,
     release()
     await expect(page).toHaveURL('/settings')
   }
+})
+
+test('a lost dog is still found after signing in again', async ({ page, request }) => {
+  let mode = 'lose'
+  await page.route('**/api/dogs', async (route) => {
+    if (mode === 'lose' && route.request().method() === 'POST') {
+      mode = 'off'
+      await route.fetch()
+      return route.abort()
+    }
+    if (mode === 'off') return route.abort()
+    if (mode === 'expired') return route.fulfill({ status: 401, json: {} })
+    return route.continue()
+  })
+  await page.goto('/setup')
+  await fillDog(page, 'Takumi')
+  await button(page, 'Add dog').click()
+  await expect(page.locator('[data-problem]')).toHaveText(/^Couldn't confirm Takumi was added/)
+  mode = 'expired'
+  await button(page, 'Add dog').click()
+  await button(page, 'Sign in again').click()
+  mode = 'on'
+
+  await expect(page.getByRole('status')).toHaveText('We kept what you typed')
+  await button(page, 'Add dog').click()
+  await expect(heading(page)).toHaveText('Shots and meds for Takumi')
+  expect(await list(request, '/dogs')).toHaveLength(1)
+})
+
+test('signing in again in the middle of a save does not add the dog twice', async ({ page, request }) => {
+  await addDog(request, { name: 'Enzo' })
+  await page.goto('/settings')
+  await button(page, 'Add a dog').click()
+  await fillDog(page, 'Takumi')
+  // The save arrives, but is never answered. Meanwhile something else finds the session expired.
+  let arrived = () => {}
+  const saved = new Promise<void>((resolve) => (arrived = resolve))
+  await page.route('**/api/dogs', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    await route.fetch()
+    arrived()
+  })
+  await button(page, 'Add dog').click()
+  await saved
+  await page.route('**/api/care-items', (route) => route.fulfill({ status: 401, json: {} }))
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(button(page, 'Sign in again')).toBeVisible()
+  await page.unroute('**/api/care-items')
+  await button(page, 'Sign in again').click()
+
+  await expect(field(page, 'Name')).toHaveValue('Takumi')
+  await page.unroute('**/api/dogs')
+  await button(page, 'Add dog').click()
+  await expect(page.getByRole('status')).toHaveText('Added Takumi')
+  expect(await list(request, '/dogs')).toHaveLength(2)
 })

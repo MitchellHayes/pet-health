@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigationType } from 'react-router'
 
 import { useMessage } from '../components/Message'
 import { draft, returnTo } from '../storage'
@@ -8,94 +8,135 @@ import { draft, returnTo } from '../storage'
  * What is typed into forms lasts while the person stays on the page, and through signing in
  * again. Any other way of opening a form starts it fresh. It is kept here and also in storage,
  * which is all that is left after signing in.
+ *
+ * A form's tries, the saves that may have worked without an answer, are kept beside its typing
+ * and share its fate. Without them the same typing could be saved a second time.
  */
-const typed = new Map<string, { value: unknown; owner: object }>()
-/** The path that what was typed belongs to. */
-let page = window.location.pathname
-/** Whether the app has come back to `page` from signing in, so that storage may be read. */
+const kept = new Map<string, unknown>()
+/** Goes up each time a page is opened. What an earlier opening left behind is not touched. */
+let opening = 0
+/** The entry in the browser's history that is shown, and its path. */
+let shown: { key: string; pathname: string } | null = null
+/** Whether the app has come back from signing in, so that storage may be read. */
 let resumed = false
 let announced = false
+
+const triesKey = (key: string) => `${key}:tries`
+
+function find(key: string): unknown {
+  return kept.has(key) ? kept.get(key) : resumed ? draft.get(key) : null
+}
+
+function keep(key: string, value: unknown): void {
+  kept.set(key, value)
+  draft.set(key, value)
+}
+
+function forget(key: string): void {
+  kept.delete(key)
+  draft.clear(key)
+}
 
 /** Call before the app renders. After signing in, it goes back to the page that was left. */
 export function resume(): void {
   const address = ownAddress(returnTo.get())
   returnTo.clear()
-  typed.clear()
+  kept.clear()
+  opening++
+  shown = null
   announced = false
   resumed = address !== null
   if (address === null) draft.clearAll()
   else window.history.replaceState(null, '', address)
-  page = window.location.pathname
 }
 
 /** Call right before going to the sign-in page. */
 export function leaveToSignIn(): void {
-  typed.forEach(({ value }, key) => draft.set(key, value))
+  kept.forEach((value, key) => draft.set(key, value))
   returnTo.set(window.location.pathname + window.location.search)
 }
 
-/** Forgets what was typed once the person goes to another page. For what is around them all. */
+/**
+ * Forgets what was typed whenever a page is opened, even the same one again. Only replacing the
+ * address, as picking something on the Add screen does, stays on the page. Call it in what is
+ * around every page: that renders first, so a form never sees what was typed before.
+ */
 export function useForgetDrafts(): void {
-  const { pathname } = useLocation()
-  useEffect(() => {
-    if (pathname === page) return
-    page = pathname
-    resumed = false
-    typed.clear()
-    draft.clearAll()
-    returnTo.clear()
-  }, [pathname])
+  const { key, pathname } = useLocation()
+  const isReplaced = useNavigationType() === 'REPLACE'
+  if (shown?.key === key) return
+  const isNew = shown !== null && (!isReplaced || shown.pathname !== pathname)
+  shown = { key, pathname }
+  if (!isNew) return
+  opening++
+  resumed = false
+  kept.clear()
+  draft.clearAll()
+  returnTo.clear()
+}
+
+/** Changes each time a page is opened. As a `key`, it makes a form start fresh then. */
+export function useOpening(): number {
+  useLocation()
+  return opening
 }
 
 /** Whether a form with this key would open with something typed in it. */
 export function hasDraft(key: string): boolean {
-  if (window.location.pathname !== page) return false
-  return typed.has(key) || (resumed && draft.get(key) !== null)
+  return find(key) !== null
 }
 
-/** Like `useState`, for what is typed into a form. `clear` it once it has been saved. */
-export function useDraft<T>(
-  key: string,
-  initial: T,
-): [T, (next: T) => void, { restored: boolean; clear(): void }] {
+type Draft = {
+  restored: boolean
+  /** Forgets what is kept, once it has been saved. */
+  clear(): void
+  /** The saves that may have worked, as whoever saves describes them. */
+  tries<Try>(): Try[]
+  setTries(tries: unknown[]): void
+}
+
+/** Like `useState`, for what is typed into a form. */
+export function useDraft<T>(key: string, initial: T): [T, (next: T) => void, Draft] {
   const message = useMessage()
-  // Tells this form from a later one with the same key, which it mustn't clear.
-  const owner = useRef({}).current
   const [start] = useState(() => {
-    // On the way to a new page, before what was typed on the last one is forgotten.
-    if (window.location.pathname !== page) return { value: initial, restored: false }
-    if (typed.has(key)) return { value: typed.get(key)!.value as T, restored: false }
-    const stored = resumed ? draft.get<T>(key) : null
-    return stored === null
-      ? { value: initial, restored: false }
-      : { value: withDefaults(initial, stored), restored: true }
+    const found = find(key) as T | null
+    return {
+      opening,
+      value: found === null ? initial : withDefaults(initial, found),
+      restored: found !== null && !kept.has(key),
+    }
   })
   const [value, setValue] = useState(start.value)
+  // Its own copy too, because a save can end after the page has gone.
+  const [tries] = useState(() => ({ current: (find(triesKey(key)) ?? []) as unknown[] }))
+  const isCurrent = () => start.opening === opening
 
   useEffect(() => {
-    // It shows what is there, so that is now its own. It may have changed it already.
-    const there = typed.get(key) ?? (start.restored ? { value: start.value } : undefined)
-    if (there) typed.set(key, { value: there.value, owner })
     if (!start.restored) return
+    if (!kept.has(key)) kept.set(key, start.value)
     // A page can have several drafts, and once is enough.
     if (announced) return
     announced = true
     message.show('We kept what you typed')
-  }, [key, start, message, owner])
+  }, [key, start, message])
 
   return [
     value,
     (next) => {
-      typed.set(key, { value: next, owner })
-      draft.set(key, next)
+      if (isCurrent()) keep(key, next)
       setValue(next)
     },
     {
       restored: start.restored,
       clear() {
-        if (typed.get(key)?.owner !== owner) return
-        typed.delete(key)
-        draft.clear(key)
+        if (!isCurrent()) return
+        forget(key)
+        forget(triesKey(key))
+      },
+      tries: <Try,>() => tries.current as Try[],
+      setTries(next) {
+        tries.current = next
+        if (isCurrent()) keep(triesKey(key), next)
       },
     },
   ]
