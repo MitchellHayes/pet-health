@@ -1520,6 +1520,11 @@ details[open] summary {
   gap: 18px;
 }
 
+/* With a tall text the button goes under the words, and stays on the right. */
+.meds .given-today {
+  margin-left: auto;
+}
+
 .meds li + li {
   border-top: 1px solid var(--divider);
 }

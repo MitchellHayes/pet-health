@@ -19,8 +19,11 @@ import { join } from './words'
  */
 const saving = makeStore<string | null>(null)
 
-/** Logs a repeating med as given today, says how it went, and offers Undo. */
-export function useMarkGiven() {
+/**
+ * Logs a repeating med as given today, says how it went, and offers Undo. With `isPart`, an entry
+ * can leave out dogs that share the med.
+ */
+export function useMarkGiven({ isPart = false } = {}) {
   const message = useMessage()
   const { check } = useSession()
   const busy = saving.use()
@@ -35,7 +38,7 @@ export function useMarkGiven() {
     // An older Undo would be replaced by what comes of this.
     message.clear()
     try {
-      const outcome = await markGiven(entry)
+      const outcome = await markGiven(entry, isPart)
       // What the items are due now is for the server to say: it may not be the date just sent.
       const [items] = await Promise.all([
         outcome.result === 'logged'

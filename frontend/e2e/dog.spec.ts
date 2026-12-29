@@ -166,7 +166,7 @@ test('every status appears with its words', async ({ page, request }) => {
     `Rabies Until ${longDay(shift(day, 400))}. Log it`,
   ])
   await expect(rows(page, 'Meds')).toHaveText([
-    'Chew Every 3 months, due today',
+    'Chew Every 3 months, due todayMark given Chew for Takumi',
     `Pill Next ${nearDay(shift(day, 60), day)}`,
   ])
   await expect(section(page, 'Vaccines')).toContainText('1 of 5 current')
@@ -630,6 +630,111 @@ test('with no weights there is a way to add one for this dog', async ({ page, re
   await expect(page).toHaveURL(`/add?type=weight&dog=${enzo.id}`)
   await expect(button(page, 'Enzo')).toHaveAttribute('aria-pressed', 'true')
   await expect(field(page, 'Weight (lb)')).toBeVisible()
+})
+
+/** A monthly med that Takumi and Enzo share, due in 4 days. */
+async function seedShared(request: APIRequestContext) {
+  const day = await today(request)
+  const takumi = await addDog(request)
+  const enzo = await addDog(request, { name: 'Enzo' })
+  const [mine, other] = await Promise.all(
+    [takumi, enzo].map((dog) =>
+      addItem(request, {
+        dog_id: dog.id,
+        kind: 'med',
+        name: 'Chew',
+        repeat_every: 1,
+        repeat_unit: 'month',
+        initial_next_due: shift(day, 4),
+      }),
+    ),
+  )
+  return { day, takumi, enzo, mine, other }
+}
+
+const mark = (page: Page) => section(page, 'Meds').getByRole('button', { name: 'Mark given Chew for Takumi' })
+
+test('Mark given logs a shared med for the dog on the page only, and Undo takes it back', async ({ page, request }) => {
+  const { day, takumi, mine } = await seedShared(request)
+  await page.goto(`/dogs/${takumi.id}`)
+  await expect(rows(page, 'Meds')).toContainText(`Every month, next ${shortDay(shift(day, 4))}`)
+
+  await mark(page).dblclick()
+
+  await expect(message(page)).toContainText('Chew logged for Takumi. Next due')
+  await expect(rows(page, 'Meds')).toContainText('Given today')
+  await expect(mark(page)).toHaveCount(0)
+  await expect(heading(page)).toBeFocused()
+  await expect(rows(page, 'History')).toHaveCount(1)
+  expect(await events(request)).toMatchObject([{ care_item_id: mine.id, given_on: day }])
+
+  await button(page, 'Undo').click()
+  await expect(message(page)).toHaveText('Undone: Chew for Takumi.')
+  await expect(mark(page)).toBeVisible()
+  expect(await events(request)).toEqual([])
+})
+
+test('a stale page logs nothing when the other person already has', async ({ page, request }) => {
+  const { day, takumi, mine } = await seedShared(request)
+  await page.goto(`/dogs/${takumi.id}`)
+  await expect(mark(page)).toBeVisible()
+  await addEvent(request, { care_item_id: mine.id, given_on: day, next_due_as_printed: shift(day, 30) })
+
+  await mark(page).click()
+
+  await expect(message(page)).toHaveText('This has already been updated. Nothing was logged.')
+  await expect(rows(page, 'Meds')).toContainText('Given today')
+  expect(await events(request)).toHaveLength(1)
+})
+
+test('Mark given with a lost answer, an expired session and no connection', async ({ page, context, request }) => {
+  const { takumi } = await seedShared(request)
+  // The save arrives and its answer doesn't: it is found, not logged again.
+  await page.route('**/api/care-events', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    await route.fetch()
+    await route.abort()
+  })
+  await page.goto(`/dogs/${takumi.id}`)
+  await mark(page).click()
+  await expect(message(page)).toContainText('Chew logged for Takumi.')
+  expect(await events(request)).toHaveLength(1)
+  await button(page, 'Undo').click()
+  await expect(message(page)).toHaveText('Undone: Chew for Takumi.')
+
+  await page.unroute('**/api/care-events')
+  await page.route('**/api/care-events', (route) => route.fulfill({ status: 401, json: {} }))
+  await mark(page).click()
+  await expect(button(page, 'Sign in again')).toBeVisible()
+  expect(await events(request)).toEqual([])
+  await page.unroute('**/api/care-events')
+
+  await page.reload()
+  await expect(mark(page)).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await context.setOffline(true)
+  await expect(mark(page)).toHaveAttribute('aria-disabled', 'true')
+  await mark(page).dispatchEvent('click')
+  await context.setOffline(false)
+  await expect(mark(page)).toHaveAttribute('aria-disabled', 'false')
+  expect(await events(request)).toEqual([])
+})
+
+test('only a med that repeats and is due within 30 days can be marked given', async ({ page, request }) => {
+  const day = await today(request)
+  const dog = await addDog(request)
+  const med = { dog_id: dog.id, kind: 'med' as const }
+  const monthly = { ...med, repeat_every: 1, repeat_unit: 'month' as const }
+  await addItem(request, { ...monthly, name: 'Late', initial_next_due: shift(day, -2) })
+  await addItem(request, { ...monthly, name: 'Undated' })
+  await addItem(request, { ...monthly, name: 'Far', initial_next_due: shift(day, 31) })
+  await addItem(request, { ...med, name: 'Once', initial_next_due: shift(day, 3) })
+  await page.goto(`/dogs/${dog.id}`)
+  await expect(section(page, 'Meds').getByRole('button')).toHaveText([
+    'Mark given Late for Takumi',
+    'Mark given Undated for Takumi',
+  ])
+  await expect(rows(page, 'Meds').first()).toContainText('Every month, overdue 2 days')
 })
 
 test('nothing is left out without a word when part of it cannot be loaded', async ({ page, request }) => {

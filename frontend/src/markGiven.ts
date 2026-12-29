@@ -19,8 +19,11 @@ export type Given = {
 /**
  * Logs today's dose of a repeating med, for each dog in the entry. It asks the server again
  * first, so that nothing is logged twice if the screen is out of date.
+ *
+ * With `isPart`, the entry may be only some of the dogs that share the med, and the others are left
+ * alone. Otherwise a dog more or less means that it has changed.
  */
-export async function markGiven(entry: Entry): Promise<Given> {
+export async function markGiven(entry: Entry, isPart = false): Promise<Given> {
   const events: CareEvent[] = []
   const failed: string[] = []
   const unconfirmed: string[] = []
@@ -38,9 +41,12 @@ export async function markGiven(entry: Entry): Promise<Given> {
     return { result: 'unsent', events, failed, unconfirmed, already, error: problem as Error }
   }
 
-  const fresh = [...now.overdue, ...now.needs_date, ...now.upcoming].find((other) =>
-    isSame(other, entry),
-  )
+  const ids = new Set(entry.items.map((item) => item.id))
+  const fresh = [...now.overdue, ...now.needs_date, ...now.upcoming]
+    .map((other) =>
+      isPart ? { ...other, items: other.items.filter((item) => ids.has(item.id)) } : other,
+    )
+    .find((other) => isSame(other, entry))
   if (!fresh) return { result: 'changed', events, failed, unconfirmed, already }
 
   for (const item of fresh.items) {

@@ -263,3 +263,26 @@ it('counts as already updated when the other person logged every dose in the sam
 
   expect(await markGiven(entry)).toMatchObject({ result: 'changed', events: [], failed: [] })
 })
+
+it('logs only the dog that was asked for, if the entry is a part of what is shared', async () => {
+  const [takumi, enzo] = entry.items
+  const outcome = await markGiven({ ...entry, items: [enzo] }, true)
+  expect(outcome).toMatchObject({ result: 'logged', failed: [] })
+  expect(posted).toMatchObject([{ care_item_id: enzo.id }])
+
+  // Without that, a dog more means that the screen is out of date.
+  posted = []
+  expect((await markGiven({ ...entry, items: [takumi] })).result).toBe('changed')
+  expect(posted).toEqual([])
+})
+
+it.each([
+  ['was given it today', { items: [entry.items[0], { ...entry.items[1], given_today: true }] }],
+  ['is no longer in it', { items: [entry.items[0]] }],
+  ['has another due date', { due: '2030-03-06' }],
+])('logs nothing for one dog that %s', async (_, change) => {
+  fresh = answer({ upcoming: [{ ...entry, ...change }] })
+  const outcome = await markGiven({ ...entry, items: [entry.items[1]] }, true)
+  expect(outcome.result).toBe('changed')
+  expect(posted).toEqual([])
+})
