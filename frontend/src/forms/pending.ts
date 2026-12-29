@@ -1,26 +1,17 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect } from 'react'
+
+import { makeStore } from '../store'
 
 /** Whether the Add screen is saving, for the tab bar, which is outside it. */
-let pending = false
-const watchers = new Set<() => void>()
+const pending = makeStore(false)
 
-function set(value: boolean) {
-  pending = value
-  watchers.forEach((watcher) => watcher())
-}
-
-function watch(watcher: () => void) {
-  watchers.add(watcher)
-  return () => void watchers.delete(watcher)
-}
-
-export const usePending = () => useSyncExternalStore(watch, () => pending)
+export const usePending = pending.use
 
 /** Says that something is being saved, until it ends or the screen goes. */
 export function useSetPending(saving: boolean): void {
   useEffect(() => {
     if (!saving) return
-    set(true)
-    return () => set(false)
+    pending.set(true)
+    return () => pending.set(false)
   }, [saving])
 }

@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigationType } from 'react-router'
 
 import { useMessage } from '../components/Message'
-import { draft, returnTo } from '../storage'
+import { draft, lastTyped, returnTo } from '../storage'
 
 /**
  * What is typed into forms lasts while the person stays on the page, and through signing in
- * again. Any other way of opening a form starts it fresh. It is kept here and also in storage,
- * which is all that is left after signing in.
+ * again or loading the same page again, which phones do by themselves. Any other way of opening
+ * a form starts it fresh. It is kept here and also in storage, which is all that is left after
+ * a page load, and which counts for a day.
  *
  * A form's tries, the saves that may have worked without an answer, are kept beside its typing
  * and share its fate. Without them the same typing could be saved a second time.
@@ -17,9 +18,14 @@ const kept = new Map<string, unknown>()
 let opening = 0
 /** The entry in the browser's history that is shown, and its path. */
 let shown: { key: string; pathname: string } | null = null
-/** Whether the app has come back from signing in, so that storage may be read. */
+/** Whether this page load goes on from where typing was left, so that storage may be read. */
 let resumed = false
 let announced = false
+
+/** How long typing is worth coming back to after a page load, in ms. */
+const KEPT_FOR = 24 * 60 * 60 * 1000
+
+const here = () => window.location.pathname + window.location.search
 
 const triesKey = (key: string) => `${key}:tries`
 
@@ -30,6 +36,7 @@ function find(key: string): unknown {
 function keep(key: string, value: unknown): void {
   kept.set(key, value)
   draft.set(key, value)
+  lastTyped.set(here(), Date.now())
 }
 
 function forget(key: string): void {
@@ -37,23 +44,37 @@ function forget(key: string): void {
   draft.clear(key)
 }
 
-/** Call before the app renders. After signing in, it goes back to the page that was left. */
+function forgetAll(): void {
+  kept.clear()
+  draft.clearAll()
+  lastTyped.clear()
+  returnTo.clear()
+}
+
+/**
+ * Call before the app renders. After signing in, it goes back to the page that was left. That
+ * page, or one that is only loaded again, gets what was typed back unless it is too old.
+ */
 export function resume(): void {
-  const address = ownAddress(returnTo.get())
+  const last = lastTyped.get()
+  const isRecent = last !== null && Date.now() - last.at < KEPT_FOR
+  const address = isRecent ? ownAddress(returnTo.get()) : null
   returnTo.clear()
   kept.clear()
   opening++
   shown = null
   announced = false
-  resumed = address !== null
-  if (address === null) draft.clearAll()
-  else window.history.replaceState(null, '', address)
+  resumed = address !== null || (isRecent && last.address === here())
+  if (!resumed) forgetAll()
+  else if (address !== null) window.history.replaceState(null, '', address)
 }
 
 /** Call right before going to the sign-in page. */
 export function leaveToSignIn(): void {
   kept.forEach((value, key) => draft.set(key, value))
-  returnTo.set(window.location.pathname + window.location.search)
+  // Also with nothing typed, because the page to go back to is worth as little after a day.
+  lastTyped.set(here(), Date.now())
+  returnTo.set(here())
 }
 
 /**
@@ -62,17 +83,20 @@ export function leaveToSignIn(): void {
  * around every page: that renders first, so a form never sees what was typed before.
  */
 export function useForgetDrafts(): void {
-  const { key, pathname } = useLocation()
+  const { key, pathname, search } = useLocation()
   const isReplaced = useNavigationType() === 'REPLACE'
   if (shown?.key === key) return
   const isNew = shown !== null && (!isReplaced || shown.pathname !== pathname)
   shown = { key, pathname }
-  if (!isNew) return
+  if (!isNew) {
+    // The same page under another address, which is the one that would be loaded again.
+    const last = lastTyped.get()
+    if (last) lastTyped.set(pathname + search, last.at)
+    return
+  }
   opening++
   resumed = false
-  kept.clear()
-  draft.clearAll()
-  returnTo.clear()
+  forgetAll()
 }
 
 /** Changes each time a page is opened. As a `key`, it makes a form start fresh then. */
@@ -87,7 +111,6 @@ export function hasDraft(key: string): boolean {
 }
 
 type Draft = {
-  restored: boolean
   /** Forgets what is kept, once it has been saved. */
   clear(): void
   /** The saves that may have worked, as whoever saves names them. */
@@ -127,7 +150,6 @@ export function useDraft<T>(key: string, initial: T): [T, (next: T) => void, Dra
       setValue(next)
     },
     {
-      restored: start.restored,
       clear() {
         if (!isCurrent()) return
         forget(key)

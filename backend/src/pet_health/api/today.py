@@ -119,10 +119,11 @@ def _answer(session: Session, today: date) -> TodayOut:
     def entries(*statuses: Status) -> list[EntryOut]:
         return [_entry(each) for each in group([i for i in items if i.status in statuses])]
 
+    rings_full = all(0 < shots_total[id] == shots_ok[id] for id in dogs)
     later = entries(Status.CURRENT, Status.NOT_GIVEN)
     return TodayOut(
         today=today,
-        headline=headline(items),
+        headline=headline(items, rings_full=rings_full),
         dogs=[
             DogOut(
                 id=dog.id,

@@ -18,6 +18,7 @@ from pet_health.api.common import (
     check_past,
     delete,
     find,
+    refuse_taken,
 )
 from pet_health.db import reading, writing
 from pet_health.models import Dog
@@ -60,6 +61,7 @@ def list_dogs(sessions: Sessions) -> list[DogOut]:
 def add_dog(body: DogIn, sessions: Sessions, today: Today) -> DogOut:
     check_past("birth_date", body.birth_date, today)
     with writing(sessions) as session:
+        refuse_taken(body.name, session.scalars(select(Dog.name)))
         dog = Dog(**body.model_dump())
         session.add(dog)
         session.flush()

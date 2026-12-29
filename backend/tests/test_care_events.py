@@ -315,3 +315,46 @@ def test_failure_saves_nothing(app, api, shot, monkeypatch):
 
     assert response.status_code == 500
     assert api.get("/api/care-events").json() == []
+
+
+def test_a_dose_the_user_has_not_seen_refuses_theirs(api, med):
+    first = add_event(api, med, seen_ids=[])
+    add_event(api, med, "2027-02-01")
+
+    refused = api.post("/api/care-events", json=new_event(med, seen_ids=[]))
+    assert refused.status_code == 409
+    assert refused.json() == {"detail": "Something else is already logged for that day"}
+    assert len(api.get("/api/care-events").json()) == 2
+
+    # Once it has been seen, a second record is a choice. Another day never matters.
+    second = add_event(api, med, seen_ids=[first["id"]])
+    assert api.post(
+        "/api/care-events", json=new_event(med, seen_ids=[second["id"]])
+    ).status_code == 409
+    add_event(api, med, "2027-03-02", seen_ids=[])
+
+
+def test_another_items_dose_does_not_refuse(api, med, shot):
+    add_event(api, shot)
+    add_event(api, med, seen_ids=[])
+
+
+def test_two_phones_at_once_log_one_dose(app, api, med):
+    count = 8
+    barrier = threading.Barrier(count, timeout=10)
+    statuses: list[int] = []
+
+    def log() -> None:
+        client = TestClient(app, headers=dict(api.headers))
+        barrier.wait()
+        body = new_event(med, seen_ids=[])
+        statuses.append(client.post("/api/care-events", json=body).status_code)
+
+    threads = [threading.Thread(target=log) for _ in range(count)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert sorted(statuses) == [201] + [409] * (count - 1)
+    assert len(api.get("/api/care-events").json()) == 1

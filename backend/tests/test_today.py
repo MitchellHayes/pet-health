@@ -1,5 +1,6 @@
 from datetime import date, datetime, timedelta
 
+import pytest
 from test_care_items import add_item
 
 TODAY = date(2027, 3, 10)  # where the `now` fixture starts
@@ -233,3 +234,23 @@ def test_undated_meds_of_two_dogs_share_an_entry(api, dog):
         (first["id"], None),
         (second["id"], event),
     ]
+
+
+@pytest.mark.parametrize(
+    ("other_dog", "never_given", "expected"),
+    [
+        (False, False, "Everyone is up to date"),
+        # Nothing at all is tracked for the second dog.
+        (True, False, "Nothing is due soon"),
+        # The vaccine has a due date far off, but no record.
+        (False, True, "Nothing is due soon"),
+    ],
+)
+def test_up_to_date_needs_every_vaccine_on_record(api, dog, other_dog, never_given, expected):
+    new = {"dog_id": dog["id"], "kind": "shot", "name": "Rabies", "initial_next_due": "2028-03-01"}
+    given = {} if never_given else {"last_given_on": "2027-03-01"}
+    assert api.post("/api/care-items", json=new | given).status_code == 201
+    if other_dog:
+        body = {"name": "Mo", "sex": "male", "breed": "Mixed"}
+        assert api.post("/api/dogs", json=body).status_code == 201
+    assert api.get("/api/today").json()["headline"] == expected

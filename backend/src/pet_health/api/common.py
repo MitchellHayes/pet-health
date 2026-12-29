@@ -1,6 +1,7 @@
 """What the endpoints share: field types, date limits and finding or deleting rows."""
 
 import re
+from collections.abc import Iterable
 from datetime import date, timedelta
 from typing import Annotated, get_type_hints
 from zoneinfo import ZoneInfo
@@ -189,6 +190,15 @@ def find_dog(session: Session, dog_id: int) -> Dog:
     if dog is None:
         raise invalid("dog_id", "That dog no longer exists")
     return dog
+
+
+def refuse_taken(name: str, names: Iterable[str]) -> None:
+    """Answers 409 if the name is among those there already, in any mix of capitals.
+
+    Call it inside `writing`, so that nobody can add the name between the check and the save.
+    """
+    if name.casefold() in {each.casefold() for each in names}:
+        raise HTTPException(409, f"{name} has already been added")
 
 
 def delete(session: Session, row: Base, conflict: str) -> None:

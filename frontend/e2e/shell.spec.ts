@@ -147,6 +147,7 @@ test('the empty shell is accessible', async ({ page }) => {
 })
 
 test('the helpers add and clear records', async ({ request }) => {
+  await reset(request)
   const day = await today(request)
   expect(shift('2027-02-28', 1)).toBe('2027-03-01')
   expect(shift('2027-01-01', -1)).toBe('2026-12-31')

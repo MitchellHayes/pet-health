@@ -81,7 +81,13 @@ def test_ring(status, ever_given, counts):
     ],
 )
 def test_headline(items, expected):
-    assert headline(items) == expected
+    assert headline(items, rings_full=True) == expected
+
+
+def test_nothing_due_is_not_up_to_date_while_a_ring_has_a_gap():
+    assert headline([due(200)], rings_full=False) == "Nothing is due soon"
+    # Anything more urgent still comes first.
+    assert headline([due(200), due(-1)], rings_full=False) == "One vaccine is overdue"
 
 
 def chew(dog_id: int, **fields) -> Due:

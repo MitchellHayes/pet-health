@@ -737,3 +737,38 @@ test('every kind of row is accessible', async ({ page, request }) => {
   await expect(undo(page)).toBeVisible()
   await expectAccessible(page)
 })
+
+test('a dose the other person logs in the same moment is not doubled', async ({ page, request }) => {
+  const { day, second } = await seedPair(request)
+  let done = false
+  await page.route('**/api/care-events', async (route) => {
+    const isSecond = route.request().postDataJSON()?.care_item_id === second.id
+    if (isSecond && !done) {
+      done = true
+      await addEvent(request, { care_item_id: second.id, given_on: day })
+    }
+    await route.continue()
+  })
+  await page.goto('/')
+  await markButton(page).click()
+
+  await expect(message(page)).toContainText('Saved for Takumi. It was already logged for Enzo.')
+  expect(await events(request)).toHaveLength(2)
+  // Undo takes back only this phone's own.
+  await undo(page).click()
+  await expect(message(page)).toContainText('Undone: Chew for Takumi.')
+  expect(await events(request)).toMatchObject([{ care_item_id: second.id }])
+})
+
+test('a dose given today can still be undone from Today later on', async ({ page, request }) => {
+  const { day, first, second } = await seedPair(request, { repeat_every: 1, repeat_unit: 'day' })
+  await partnerLogs(request, [first.id, second.id], shift(day, 1))
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Undo or change for Enzo' }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
+
+  await expect.poll(async () => (await events(request)).map((each) => each.care_item_id)).toEqual([first.id])
+  await page.goto('/')
+  await expect(markButton(page)).toBeVisible()
+})

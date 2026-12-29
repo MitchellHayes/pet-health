@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -53,6 +53,9 @@ class EventIn(EventFields):
     """A new event. Its item is set once and can't be changed."""
 
     care_item_id: Id
+    # The events the user has been shown for this item and day. If there are others, nothing
+    # is saved, so two phones can't log one dose twice. Left out, nothing is checked.
+    seen_ids: list[Id] | None = None
 
 
 def _check(body: EventFields, today: date) -> None:
@@ -62,6 +65,17 @@ def _check(body: EventFields, today: date) -> None:
     due = body.next_due_as_printed
     if due is not None and due <= body.given_on:
         raise invalid("next_due_as_printed", "Must be after the date it was given")
+
+
+def _refuse_unseen(session: Session, body: EventIn) -> None:
+    """Answers 409 if the day has an event that the user hasn't been shown."""
+    if body.seen_ids is None:
+        return
+    of_day = select(CareEvent.id).where(
+        CareEvent.care_item_id == body.care_item_id, CareEvent.given_on == body.given_on
+    )
+    if not set(session.scalars(of_day)).issubset(body.seen_ids):
+        raise HTTPException(409, "Something else is already logged for that day")
 
 
 def _recalculate_item(session: Session, item_id: int) -> None:
@@ -92,8 +106,9 @@ def add_event(body: EventIn, request: Request, sessions: Sessions, today: Today)
     with writing(sessions) as session:
         if session.get(CareItem, body.care_item_id) is None:
             raise invalid("care_item_id", "That care item no longer exists")
+        _refuse_unseen(session, body)
         event = CareEvent(
-            **body.model_dump(),
+            **body.model_dump(exclude={"seen_ids"}),
             created_by=request.state.user_email,
             created_at=request.app.state.now(),
         )

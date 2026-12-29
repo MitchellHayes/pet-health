@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 
+import { ApiError, mayHaveHappened, send } from '../api'
 import { DogPicker } from '../components/DogPicker'
 import { Field } from '../components/Field'
 import { focusHeading, Heading } from '../components/Heading'
@@ -12,8 +13,9 @@ import { useSetPending } from '../forms/pending'
 import { useOpening } from '../forms/useDraft'
 import { VisitForm } from '../forms/VisitForm'
 import { WeightForm } from '../forms/WeightForm'
+import { useSession } from '../session'
 import type { CareItem, Today } from '../types'
-import { useLoad } from '../useLoad'
+import { reloadShown, useLoad } from '../useLoad'
 
 const TABS = [
   ['shot', 'Vaccine'],
@@ -84,6 +86,7 @@ function Record({
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const message = useMessage()
+  const { check } = useSession()
   // Kept apart from the list, so that a new item stays chosen even if that can't be reloaded.
   const [added, setAdded] = useState<CareItem[]>([])
   // While something is saved, what it is for can't change.
@@ -125,9 +128,33 @@ function Record({
     setParams(next.item ? { ...search, item: next.item } : search, { replace: true })
   }
 
-  function saved(name: string) {
-    message.show(`${name} saved for ${dog.name}`)
+  /** `path` is where the new record is in the API. */
+  function saved(name: string, path: string) {
+    message.show(`${name} saved for ${dog.name}`, { label: 'Undo', run: () => void undo(name, path) })
     navigate(`/dogs/${dog.id}`)
+  }
+
+  /** Deletes what was just saved. This screen has gone by then, and another shows the result. */
+  async function undo(name: string, path: string) {
+    const what = `${name} for ${dog.name}`
+    try {
+      await send('DELETE', path)
+    } catch (error) {
+      // Already gone is what was wanted.
+      if (!(error instanceof ApiError && error.status === 404)) {
+        message.show(
+          mayHaveHappened(error)
+            ? `Couldn't confirm the undo. ${what} may still be saved.`
+            : `Couldn't undo it. ${what} is still saved.`,
+          { label: 'Undo', run: () => void undo(name, path) },
+        )
+        // Last, so that the notice takes focus.
+        check(error)
+        return
+      }
+    }
+    await reloadShown()
+    message.show(`Undone: ${what}.`)
   }
 
   const isShot = tab === 'shot'
@@ -203,7 +230,7 @@ function Record({
           dogName={dog.name}
           onSaving={setSavingRecord}
           picker={picker(tab)}
-          onSaved={() => saved(item!.name)}
+          onSaved={({ id }) => saved(item!.name, `/care-events/${id}`)}
         />
       )}
       {tab === 'visit' && (
@@ -212,7 +239,7 @@ function Record({
           today={today}
           dogName={dog.name}
           onSaving={setSavingRecord}
-          onSaved={() => saved('Visit')}
+          onSaved={({ id }) => saved('Visit', `/visits/${id}`)}
         />
       )}
       {tab === 'weight' && (
@@ -221,7 +248,7 @@ function Record({
           today={today}
           dogName={dog.name}
           onSaving={setSavingRecord}
-          onSaved={() => saved('Weight')}
+          onSaved={({ id }) => saved('Weight', `/weights/${id}`)}
         />
       )}
     </>

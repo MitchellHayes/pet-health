@@ -1,4 +1,4 @@
-import { ApiError, apiFetch, send, SessionExpiredError, UnreachableError } from './api'
+import { apiFetch, isConflict, mayHaveHappened, send, SessionExpiredError } from './api'
 import type { CareEvent, Entry, Today } from './types'
 
 export type Given = {
@@ -10,6 +10,8 @@ export type Given = {
   failed: string[]
   /** The dogs whose dose may or may not have been saved. */
   unconfirmed: string[]
+  /** The dogs whose dose someone else logged in the same moment, so that it was not saved. */
+  already: string[]
   /** What went wrong. An expired session is preferred, so that its notice opens. */
   error?: Error
 }
@@ -22,6 +24,7 @@ export async function markGiven(entry: Entry): Promise<Given> {
   const events: CareEvent[] = []
   const failed: string[] = []
   const unconfirmed: string[] = []
+  const already: string[] = []
   let error: Error | undefined
   const note = (problem: unknown) => {
     if (!error || problem instanceof SessionExpiredError) error = problem as Error
@@ -32,13 +35,13 @@ export async function markGiven(entry: Entry): Promise<Given> {
     now = await apiFetch<Today>('/today')
   } catch (problem) {
     failed.push(...entry.items.map((item) => item.dog_name))
-    return { result: 'unsent', events, failed, unconfirmed, error: problem as Error }
+    return { result: 'unsent', events, failed, unconfirmed, already, error: problem as Error }
   }
 
   const fresh = [...now.overdue, ...now.needs_date, ...now.upcoming].find((other) =>
     isSame(other, entry),
   )
-  if (!fresh) return { result: 'changed', events, failed, unconfirmed }
+  if (!fresh) return { result: 'changed', events, failed, unconfirmed, already }
 
   for (const item of fresh.items) {
     try {
@@ -47,9 +50,15 @@ export async function markGiven(entry: Entry): Promise<Given> {
           care_item_id: item.id,
           given_on: now.today,
           next_due_as_printed: item.suggested_next_due,
+          // `isSame` made sure of it. The server refuses if that has changed since.
+          seen_ids: [],
         }),
       )
     } catch (problem) {
+      if (isConflict(problem)) {
+        already.push(item.dog_name)
+        continue
+      }
       note(problem)
       if (!mayHaveHappened(problem)) {
         failed.push(item.dog_name)
@@ -66,18 +75,14 @@ export async function markGiven(entry: Entry): Promise<Given> {
       }
     }
   }
-  if (events.length === fresh.items.length) return { result: 'logged', events, failed, unconfirmed }
+  if (events.length === fresh.items.length) {
+    return { result: 'logged', events, failed, unconfirmed, already }
+  }
+  if (already.length === fresh.items.length) {
+    return { result: 'changed', events, failed, unconfirmed, already }
+  }
   const result = events.length > 0 ? 'partial' : 'failed'
-  return { result, events, failed, unconfirmed, error }
-}
-
-/**
- * Whether a change that threw may have been made anyway: the answer was lost or made no sense,
- * or the server failed. A refusal, or an expired session, means it was not.
- */
-export function mayHaveHappened(error: unknown): boolean {
-  if (error instanceof UnreachableError) return true
-  return error instanceof ApiError && (error.status < 400 || error.status >= 500)
+  return { result, events, failed, unconfirmed, already, error }
 }
 
 /**

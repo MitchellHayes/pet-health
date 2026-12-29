@@ -31,6 +31,7 @@ const offline = () => {
 }
 const expired = () => new Response(null, { status: 401 })
 const broken = () => new Response(null, { status: 502 })
+const conflict = () => Response.json({ detail: 'Already' }, { status: 409 })
 const rejected = () => Response.json({ detail: 'No' }, { status: 422 })
 
 /** An event the server already has, for the second dog. */
@@ -83,8 +84,8 @@ it('logs one event for each dog, dated by the server', async () => {
   expect(outcome.events.map((event) => event.id)).toEqual([111, 112])
   expect(outcome.failed).toEqual([])
   expect(posted).toEqual([
-    { care_item_id: 11, given_on: '2030-03-01', next_due_as_printed: '2030-04-01' },
-    { care_item_id: 12, given_on: '2030-03-01', next_due_as_printed: '2030-04-01' },
+    { care_item_id: 11, given_on: '2030-03-01', next_due_as_printed: '2030-04-01', seen_ids: [] },
+    { care_item_id: 12, given_on: '2030-03-01', next_due_as_printed: '2030-04-01', seen_ids: [] },
   ])
 })
 
@@ -95,8 +96,8 @@ it('sends the next date exactly as the server now suggests it, not as the screen
   await markGiven(entry)
 
   expect(posted).toEqual([
-    { care_item_id: 11, given_on: '2030-03-02', next_due_as_printed: '2030-04-17' },
-    { care_item_id: 12, given_on: '2030-03-02', next_due_as_printed: '2030-04-17' },
+    { care_item_id: 11, given_on: '2030-03-02', next_due_as_printed: '2030-04-17', seen_ids: [] },
+    { care_item_id: 12, given_on: '2030-03-02', next_due_as_printed: '2030-04-17', seen_ids: [] },
   ])
 })
 
@@ -124,7 +125,7 @@ it.each<[string, Partial<Entry>]>([
 
   const outcome = await markGiven(entry)
 
-  expect(outcome).toEqual({ result: 'changed', events: [], failed: [], unconfirmed: [] })
+  expect(outcome).toEqual({ result: 'changed', events: [], failed: [], unconfirmed: [], already: [] })
   expect(posted).toEqual([])
 })
 
@@ -242,4 +243,21 @@ it('leaves an expired session to the notice, even one found while asking', async
 
   expect(outcome).toMatchObject({ unconfirmed: ['Enzo'] })
   expect(outcome.error).toBeInstanceOf(SessionExpiredError)
+})
+
+it('says whose dose the other person logged in the same moment', async () => {
+  refused.set(12, conflict)
+
+  const outcome = await markGiven(entry)
+
+  expect(outcome).toMatchObject({ result: 'partial', failed: [], unconfirmed: [], already: ['Enzo'] })
+  expect(outcome.events.map((event) => event.id)).toEqual([111])
+  expect(outcome.error).toBeUndefined()
+})
+
+it('counts as already updated when the other person logged every dose in the same moment', async () => {
+  refused.set(11, conflict)
+  refused.set(12, conflict)
+
+  expect(await markGiven(entry)).toMatchObject({ result: 'changed', events: [], failed: [] })
 })

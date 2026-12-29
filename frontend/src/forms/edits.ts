@@ -69,7 +69,7 @@ export async function saveOver<T>(path: string, toBody: (now: T) => unknown): Pr
   })
   return send<T>('PUT', path, toBody(now)).catch((error: unknown) => {
     // What it refuses may be the other person's value, which the form should then show.
-    if (error instanceof ApiError && error.status === 422) reloadShown()
+    if (error instanceof ApiError && error.status === 422) void reloadShown()
     throw error
   })
 }

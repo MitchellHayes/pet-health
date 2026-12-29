@@ -1,5 +1,11 @@
-import { ApiError, apiFetch, send, SessionExpiredError } from '../api'
-import { mayHaveHappened } from '../markGiven'
+import {
+  ApiError,
+  apiFetch,
+  isConflict,
+  mayHaveHappened,
+  send,
+  SessionExpiredError,
+} from '../api'
 import { reloadShown } from '../useLoad'
 
 /** The names of the adds that may have worked. They are kept with what was typed, by `useDraft`. */
@@ -64,7 +70,7 @@ export async function addOnce<T extends Row>(
     )
     if (same && isUnresolved(tries, name)) return same
     // The screen may not show it yet.
-    reloadShown()
+    void reloadShown()
     const message = taken(named.find((row) => row.active) ?? named[0])
     throw new ApiError(409, message, { name: message })
   }
@@ -80,6 +86,11 @@ export async function addOnce<T extends Row>(
   } catch (error) {
     if (!mayHaveHappened(error)) {
       tries.setTries(earlier)
+      if (isConflict(error)) {
+        // Added by someone else since `find` looked. It says where the one with the name is.
+        const theirs = await find()
+        if (theirs) return theirs
+      }
       throw error
     }
     const added = await find()

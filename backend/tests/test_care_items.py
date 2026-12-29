@@ -416,3 +416,15 @@ def test_delete_with_events_is_refused(app, api, shot):
     assert response.status_code == 409
     assert response.json() == {"detail": "This item has been logged. Stop tracking it instead."}
     assert api.get(url).status_code == 200
+
+
+def test_a_name_that_is_there_is_refused(api, dog, shot):
+    new = {"dog_id": dog["id"], "kind": "shot", "name": " dhpp "}
+    refused = api.post("/api/care-items", json=new)
+    assert refused.status_code == 409
+    assert refused.json() == {"detail": "dhpp has already been added"}
+
+    # A med may share the name, and so may another dog's vaccine.
+    assert api.post("/api/care-items", json=new | {"kind": "med"}).status_code == 201
+    other = api.post("/api/dogs", json={"name": "Mo", "sex": "male", "breed": "Mixed"}).json()
+    assert api.post("/api/care-items", json=new | {"dog_id": other["id"]}).status_code == 201

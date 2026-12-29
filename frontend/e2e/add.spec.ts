@@ -207,7 +207,7 @@ test('the suggestion follows the medicine', async ({ page, request }) => {
 test('with no suggestion the date is asked for, once', async ({ page, request }) => {
   const { med } = await seed(request)
   await page.route('**/suggested-next-due?*', (route) => route.fulfill({ status: 500, body: '' }))
-  await page.route('**/api/care-events', (route) => route.fulfill({ status: 409, json: { detail: 'No' } }))
+  await page.route('**/api/care-events', (route) => route.fulfill({ status: 400, json: { detail: 'No' } }))
   await open(page, med)
   await expect(field(page, 'Next due')).toHaveAccessibleDescription(
     "Couldn't suggest a date. Enter the next due date.",
@@ -268,7 +268,7 @@ test('a new vaccine is added in place, once, even if saving the shot fails', asy
   expect(await items(request)).toMatchObject([{ name: 'Lepto', dog_id: takumi.id, kind: 'shot' }])
   expect(await events(request)).toEqual([])
 
-  await page.route('**/api/care-events', (route) => route.fulfill({ status: 409, json: { detail: 'No' } }))
+  await page.route('**/api/care-events', (route) => route.fulfill({ status: 400, json: { detail: 'No' } }))
   await field(page, 'Clinic').fill('Elm Street')
   await button(page, 'Save vaccine').click()
   await expect(problem(page)).toHaveText('No')
@@ -537,7 +537,10 @@ test('only a page of this app is gone back to', async ({ page, request }) => {
   await seed(request)
   await page.goto('/')
   for (const address of ['https://example.com/', '//example.com/', '/\\example.com', '/x/..//example.com', 'javascript:alert(1)']) {
-    await page.evaluate((value) => localStorage.setItem('return-to', value), address)
+    await page.evaluate((value) => {
+      localStorage.setItem('return-to', value)
+      localStorage.setItem('last-typed', JSON.stringify({ address: value, at: Date.now() }))
+    }, address)
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/\w/)
     await expect(page).toHaveURL('/')
@@ -625,7 +628,7 @@ test('leaving during a save still says how it went', async ({ page, request }) =
   const hold = async () => {
     const released = new Promise<boolean>((resolve) => (release = resolve))
     await page.route('**/api/care-events', async (route) =>
-      (await released) ? route.fulfill({ status: 409, json: { detail: 'No' } }) : route.continue(),
+      (await released) ? route.fulfill({ status: 400, json: { detail: 'No' } }) : route.continue(),
     )
   }
   await hold()
@@ -788,7 +791,7 @@ test('going without a date is asked about for each medicine', async ({ page, req
     dog_id: takumi.id, kind: 'med', name: 'Pill', repeat_every: 1, repeat_unit: 'day',
   })
   await page.route('**/suggested-next-due?*', (route) => route.fulfill({ status: 500, body: '' }))
-  await page.route('**/api/care-events', (route) => route.fulfill({ status: 409, json: { detail: 'No' } }))
+  await page.route('**/api/care-events', (route) => route.fulfill({ status: 400, json: { detail: 'No' } }))
   await open(page, med)
   const dialog = page.getByRole('dialog', { name: 'Save without a next due date?' })
   await expect(field(page, 'Next due')).toHaveAccessibleDescription(/^Couldn't suggest/)
@@ -1106,7 +1109,7 @@ test('a refused shot after a lost one of another vaccine is simply not saved', a
   const released = new Promise<void>((resolve) => (release = resolve))
   await page.route('**/api/care-events', async (route) => {
     await released
-    await route.fulfill({ status: 409, json: { detail: 'No' } })
+    await route.fulfill({ status: 400, json: { detail: 'No' } })
   })
   await field(page, 'Vaccine').selectOption('Rabies')
   const sent = nextPost(page)
@@ -1170,7 +1173,7 @@ test('a lost new vaccine is picked after another tab', async ({ page, request })
   expect(await items(request)).toHaveLength(1)
 })
 
-test('reloading after a lost answer starts fresh, and says what was logged', async ({ page, request }) => {
+test('reloading after a lost answer keeps the form, and says what was logged', async ({ page, request }) => {
   const { shot } = await seed(request)
   await open(page, shot)
   await loseAnswer(page, 'care-events')
@@ -1178,7 +1181,8 @@ test('reloading after a lost answer starts fresh, and says what was logged', asy
   await button(page, 'Save vaccine').click()
   await expect(problem(page)).toBeVisible()
   await page.reload()
-  await expect(field(page, 'Clinic')).toHaveValue('')
+  await expect(message(page)).toHaveText('We kept what you typed')
+  await expect(field(page, 'Clinic')).toHaveValue('Elm Street')
   await expect(page.getByText(/^Already logged/)).toBeVisible()
 })
 
@@ -1251,4 +1255,119 @@ test('the + starts on the right day in an app left open past midnight', async ({
 
   await expect(field(page, 'Date given')).toHaveValue(shift(day, 1))
   await expect(field(page, 'Vaccine').locator('option').filter({ hasText: 'Lyme' })).toHaveCount(1)
+})
+
+test('reloading keeps a half-filled form, also after picking another vaccine', async ({ page, request }) => {
+  const { day, rabies } = await seed(request)
+  await page.goto('/add')
+  await field(page, 'Clinic').fill('Elm Street')
+  await field(page, 'Date given').fill(shift(day, -3))
+  await field(page, 'Vaccine').selectOption('Rabies')
+  await page.reload()
+
+  await expect(message(page)).toHaveText('We kept what you typed')
+  await expect(chosen(page, 'Vaccine')).toHaveText('Rabies')
+  await expect(field(page, 'Clinic')).toHaveValue('Elm Street')
+  await expect(field(page, 'Date given')).toHaveValue(shift(day, -3))
+  await button(page, 'Save vaccine').click()
+  await expect(message(page)).toHaveText('Rabies saved for Takumi')
+  expect(await events(request)).toMatchObject([
+    { care_item_id: rabies.id, given_on: shift(day, -3), clinic: 'Elm Street' },
+  ])
+})
+
+/** Does `work` after the page has looked at what is there, right before its save arrives. */
+async function beforeSave(page: Page, path: string, work: () => Promise<unknown>) {
+  let done = false
+  await page.route(`**/api/${path}`, async (route) => {
+    if (isPost(route) && !done) {
+      done = true
+      await work()
+    }
+    await route.continue()
+  })
+}
+
+test('a dose the other person logs in the same moment is shown, not doubled', async ({ page, request }) => {
+  const { day, med } = await seed(request)
+  await beforeSave(page, 'care-events', () =>
+    addEvent(request, { care_item_id: med.id, given_on: day }),
+  )
+  await open(page, med)
+  await expect(field(page, 'Next due')).toHaveValue(/^\d{4}-/)
+  await button(page, 'Save dose').click()
+
+  await expect(problem(page)).toHaveText(
+    'Something is already logged for that day. Save again to add another record.',
+  )
+  await expect(page.getByText(`Already logged for ${shortDay(day)} by`)).toBeVisible()
+  expect(await events(request)).toHaveLength(1)
+
+  await button(page, 'Save dose').click()
+  await expect(message(page)).toHaveText('Chew saved for Takumi')
+  expect(await events(request)).toHaveLength(2)
+})
+
+test('a vaccine the other person adds in the same moment is not added twice', async ({ page, request }) => {
+  const dog = await addDog(request)
+  await beforeSave(page, 'care-items', () => addItem(request, { dog_id: dog.id, name: 'lepto' }))
+  await page.goto('/add')
+  await field(page, 'Vaccine').selectOption(ADD_NEW)
+  await field(page, 'Name').fill('Lepto')
+  await button(page, 'Add vaccine').click()
+
+  await expect(field(page, 'Name')).toHaveAccessibleDescription(
+    'lepto is already in the list. Choose it above.',
+  )
+  expect(await items(request)).toHaveLength(1)
+})
+
+test('a dose logged here can be undone, also after a failed try', async ({ page, request }) => {
+  const { med } = await seed(request)
+  await open(page, med)
+  await expect(field(page, 'Next due')).toHaveValue(/^\d{4}-/)
+  await button(page, 'Save dose').click()
+  await expect(message(page)).toHaveText('Chew saved for Takumi')
+  await page.route('**/api/care-events/*', (route) => route.abort())
+  await button(page, 'Undo').click()
+  await expect(message(page)).toHaveText(
+    "Couldn't confirm the undo. Chew for Takumi may still be saved.",
+  )
+
+  await page.unroute('**/api/care-events/*')
+  await button(page, 'Undo').click()
+  await expect(message(page)).toHaveText('Undone: Chew for Takumi.')
+  await expect(page.getByText('Nothing logged yet')).toBeVisible()
+  expect(await events(request)).toEqual([])
+})
+
+test('a visit and a weight can be undone', async ({ page, request }) => {
+  await seed(request)
+  for (const [type, label, value, save, path] of [
+    ['visit', 'Reason', 'Checkup', 'Save visit', '/visits'],
+    ['weight', 'Weight (lb)', '20', 'Save weight', '/weights'],
+  ]) {
+    await page.goto(`/add?type=${type}`)
+    await field(page, label).fill(value)
+    await button(page, save).click()
+    await button(page, 'Undo').click()
+    await expect(message(page)).toContainText('Undone:')
+    expect(await list(request, path)).toEqual([])
+  }
+})
+
+test('dropdowns and dates are as tall as other fields, and stay in their columns', async ({ page, request }) => {
+  await seed(request)
+  await page.goto('/add')
+  const clinic = (await field(page, 'Clinic').boundingBox())!
+  for (const label of ['Vaccine', 'Date given', 'Next due']) {
+    const control = field(page, label)
+    // Safari on iPhone sizes them its own way unless this is off. No other browser shows that.
+    await expect(control).toHaveCSS('appearance', 'none')
+    expect((await control.boundingBox())!.height).toBe(clinic.height)
+  }
+  const given = (await field(page, 'Date given').boundingBox())!
+  const due = (await field(page, 'Next due').boundingBox())!
+  expect(given.x + given.width).toBeLessThan(due.x)
+  expect(due.x + due.width).toBeLessThanOrEqual(clinic.x + clinic.width + 0.5)
 })

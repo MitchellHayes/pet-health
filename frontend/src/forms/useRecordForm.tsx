@@ -1,9 +1,8 @@
 import { type ReactNode, useRef } from 'react'
 
-import { apiFetch, send, SessionExpiredError } from '../api'
+import { apiFetch, isConflict, mayHaveHappened, send, SessionExpiredError } from '../api'
 import { useMessage } from '../components/Message'
 import { shortDay } from '../dates'
-import { mayHaveHappened } from '../markGiven'
 import { lastClinic } from '../storage'
 import { useLoad } from '../useLoad'
 import { who } from '../words'
@@ -78,7 +77,7 @@ export function useRecordForm<T extends { id: number }, Values extends object>({
     const shown = new Set(sameDay.map(({ id }) => id))
     if (records.filter(isSameDay).every(({ id }) => shown.has(id))) return
     await reload()
-    throw new Error('Something is already logged for that day. Save again to add another record.')
+    throw new Error(ALREADY_THERE)
   }
 
   /** What to say when a save got no clear answer. */
@@ -135,8 +134,13 @@ export function useRecordForm<T extends { id: number }, Values extends object>({
             : saveOver<T>(`${path}/${record.id}`, (now) =>
                 toBody(over(valuesOf(now)), chosenDay ?? dayOf(now), now),
               )
-          const result = await work.catch((error: unknown) => {
+          const result = await work.catch(async (error: unknown) => {
             if (!mayHaveHappened(error)) draft.setTries(before)
+            if (isNew && isConflict(error)) {
+              // Logged by someone else since `checkDay` looked.
+              await reload()
+              throw new Error(ALREADY_THERE)
+            }
             throw error
           })
           saved.current = true
@@ -153,6 +157,9 @@ export function useRecordForm<T extends { id: number }, Values extends object>({
     },
   }
 }
+
+const ALREADY_THERE =
+  'Something is already logged for that day. Save again to add another record.'
 
 const CANNOT_CHECK =
   "Couldn't confirm it saved, or check what is already logged. Try again when you are back online."

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { useNavigate } from 'react-router'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { MessageRegion } from '../components/Message'
-import { draft, returnTo } from '../storage'
+import { draft, lastTyped, returnTo } from '../storage'
 import { render } from '../testing'
 import { leaveToSignIn, resume, useDraft, useForgetDrafts } from './useDraft'
 
@@ -43,11 +43,18 @@ beforeEach(() => localStorage.clear())
 afterEach(async () => {
   await unmount()
   unmount = async () => {}
+  vi.useRealTimers()
 })
+
+const HOUR = 60 * 60 * 1000
+/** Only the clock, so that everything else still runs. */
+function later(hours: number) {
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + hours * HOUR })
+}
 
 test('typing is stored as it changes, and restored after signing in', async () => {
   await start('/add?type=visit')
-  expect(current[2].restored).toBe(false)
+  expect(shown()).toBe('')
   await type('Checkup')
   expect(draft.get('visit')).toEqual({ name: 'Checkup', notes: '' })
   leaveToSignIn()
@@ -58,7 +65,6 @@ test('typing is stored as it changes, and restored after signing in', async () =
   expect(window.location.pathname + window.location.search).toBe('/add?type=visit')
   expect(returnTo.get()).toBeNull()
   expect(current[0]).toEqual({ name: 'Checkup', notes: '' })
-  expect(current[2].restored).toBe(true)
   expect(shown()).toBe('We kept what you typed')
 })
 
@@ -66,16 +72,58 @@ test('a form with nothing typed says nothing after signing in', async () => {
   await start('/add')
   leaveToSignIn()
   await start('/')
-  expect(current[2].restored).toBe(false)
   expect(shown()).toBe('')
 })
 
-test('an ordinary start is fresh, and throws old typing away', async () => {
+test('loading the same page again keeps what was typed and tried', async () => {
+  await start('/add?type=visit')
+  await type('Checkup')
+  current[2].setTries(['/visits'])
+  await start('/add?type=visit')
+  expect(current[0].name).toBe('Checkup')
+  expect(current[2].tries()).toEqual(['/visits'])
+  expect(shown()).toBe('We kept what you typed')
+})
+
+test('loading it again works after its address was replaced', async () => {
   await start('/add')
   await type('Checkup')
+  await act(async () => void navigate('/add?type=visit', { replace: true }))
+  await start('/add?type=visit')
+  expect(current[0].name).toBe('Checkup')
+})
+
+test.each(['/', '/add?type=shot'])('starting at %s instead throws old typing away', async (other) => {
+  await start('/add')
+  await type('Checkup')
+  await start(other)
+  expect(current[0].name).toBe('')
+  expect(draft.get('visit')).toBeNull()
+  await start('/add')
+  expect(current[0].name).toBe('')
+})
+
+test('typing is kept for a day', async () => {
+  await start('/add')
+  await type('Checkup')
+  later(23)
+  await start('/add')
+  expect(current[0].name).toBe('Checkup')
+  later(2)
   await start('/add')
   expect(current[0].name).toBe('')
   expect(draft.get('visit')).toBeNull()
+})
+
+test('a sign-in left for more than a day is not gone back to', async () => {
+  await start('/add')
+  await type('Checkup')
+  leaveToSignIn()
+  later(25)
+  await start('/')
+  expect(window.location.pathname).toBe('/')
+  expect(returnTo.get()).toBeNull()
+  expect(current[0].name).toBe('')
 })
 
 test('cleared typing does not come back', async () => {
@@ -186,6 +234,7 @@ test('typing lasts while the page does, and no longer', async () => {
 
 test('fields added since the draft was stored start as usual', async () => {
   returnTo.set('/add')
+  lastTyped.set('/add', Date.now())
   draft.set('visit', { name: 'Checkup' })
   await start('/')
   expect(current[0]).toEqual({ name: 'Checkup', notes: '' })
@@ -195,6 +244,7 @@ test.each(['https://example.com/', '//example.com/', '/\\example.com', '/x/..//e
   '%s is not gone to',
   async (address) => {
     returnTo.set(address)
+    lastTyped.set(address, Date.now())
     await start('/dogs')
     expect(window.location.href).toBe(`${window.location.origin}/dogs`)
     expect(returnTo.get()).toBeNull()

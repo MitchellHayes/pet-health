@@ -41,6 +41,20 @@ export const lastClinic = slot('last-clinic')
 /** The page to go back to after signing in, as a path with its search part. */
 export const returnTo = slot('return-to')
 
+/** Where and when something was last typed: the address, as in `returnTo`, and a time in ms. */
+export const lastTyped = {
+  get(): { address: string; at: number } | null {
+    try {
+      const found = JSON.parse(read('last-typed') ?? 'null')
+      return typeof found?.address === 'string' && typeof found.at === 'number' ? found : null
+    } catch {
+      return null
+    }
+  },
+  set: (address: string, at: number) => write('last-typed', JSON.stringify({ address, at })),
+  clear: () => remove('last-typed'),
+}
+
 /** What has been typed into a form, under a key for each form. */
 export const draft = {
   get<T>(key: string): T | null {

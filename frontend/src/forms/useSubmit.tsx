@@ -1,7 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 
-import { ApiError } from '../api'
-import { mayHaveHappened } from '../markGiven'
+import { ApiError, mayHaveHappened } from '../api'
 import { useSession } from '../session'
 import { reloadShown } from '../useLoad'
 
@@ -85,7 +84,7 @@ export function useSubmit(onSaving?: (saving: boolean) => void) {
 
     const leave = (error?: unknown) => {
       gone?.(error)
-      reloadShown()
+      void reloadShown()
     }
     busy.current = true
     setSaving(true)

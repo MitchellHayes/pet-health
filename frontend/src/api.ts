@@ -27,6 +27,20 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Whether a change that threw may have been made anyway: the answer was lost or made no sense,
+ * or the server failed. A refusal, or an expired session, means it was not.
+ */
+export function mayHaveHappened(error: unknown): boolean {
+  if (error instanceof UnreachableError) return true
+  return error instanceof ApiError && (error.status < 400 || error.status >= 500)
+}
+
+/** Whether the server refused because of what someone else has saved meanwhile. */
+export function isConflict(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 409
+}
+
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   // An expired session redirects to a login page on another domain. Following
   // that would fail with an error that looks like a network problem.

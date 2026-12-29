@@ -156,3 +156,10 @@ def test_today_is_local(api, now, utc, latest_allowed):
     good = api.post("/api/dogs", json=REX | {"birth_date": str(day)})
     bad = api.post("/api/dogs", json=REX | {"birth_date": str(day + timedelta(days=1))})
     assert (good.status_code, bad.status_code) == (201, 422)
+
+
+def test_a_name_that_is_there_is_refused(api, dog):
+    response = api.post("/api/dogs", json=REX | {"name": " rEX "})
+    assert response.status_code == 409
+    assert response.json() == {"detail": "rEX has already been added"}
+    assert api.get("/api/dogs").json() == [dog]

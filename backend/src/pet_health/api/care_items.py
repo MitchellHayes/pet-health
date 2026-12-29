@@ -24,6 +24,7 @@ from pet_health.api.common import (
     find,
     find_dog,
     invalid,
+    refuse_taken,
 )
 from pet_health.care import latest_events, recalculate
 from pet_health.db import reading, writing
@@ -143,6 +144,11 @@ def add_item(body: ItemIn, request: Request, sessions: Sessions, today: Today) -
         raise invalid("initial_next_due", "Must be after the date it was last given")
     with writing(sessions) as session:
         find_dog(session, body.dog_id)
+        # A shot and a med may share a name. One that is no longer tracked still has its own.
+        of_kind = select(CareItem.name).where(
+            CareItem.dog_id == body.dog_id, CareItem.kind == body.kind
+        )
+        refuse_taken(body.name, session.scalars(of_kind))
         item = CareItem(**body.model_dump(exclude={"last_given_on"}))
         session.add(item)
         session.flush()

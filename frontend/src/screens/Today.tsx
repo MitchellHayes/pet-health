@@ -1,7 +1,7 @@
-import { type MouseEvent, useEffect, useSyncExternalStore } from 'react'
+import type { MouseEvent } from 'react'
 import { Link } from 'react-router'
 
-import { ApiError, apiFetch, send } from '../api'
+import { ApiError, apiFetch, mayHaveHappened, send } from '../api'
 import { DogFace } from '../components/DogFace'
 import { focusHeading, Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
@@ -10,47 +10,32 @@ import { Ring } from '../components/Ring'
 import { StatusMark } from '../components/StatusMark'
 import { fullDay, longDay, shortDay } from '../dates'
 import { dueDateLink } from '../forms/dueDate'
-import { markGiven, mayHaveHappened } from '../markGiven'
+import { markGiven } from '../markGiven'
 import { useSession } from '../session'
+import { makeStore } from '../store'
 import type { CareEvent, CareItem, Entry, Today as Answer } from '../types'
-import { useLoad } from '../useLoad'
+import { reloadShown, useLoad } from '../useLoad'
 import { inDays } from '../words'
 
 /**
- * What is being saved: an entry, as `entryKey` names it, or `undo`. It and the reload are kept
- * outside the screen, because a save can outlast it. Whichever Today screen is shown then has
- * to look busy, stay unable to start another, and load what was saved.
+ * What is being saved: an entry, as `entryKey` names it, or `undo`. It is kept outside the
+ * screen, because a save can outlast it. Whichever Today screen is shown then has to look busy
+ * and stay unable to start another.
  */
-let saving: string | null = null
-const watchers = new Set<() => void>()
-let reloadShown: () => Promise<unknown>
-
-function setSaving(value: string | null) {
-  saving = value
-  watchers.forEach((watcher) => watcher())
-}
-
-function watchSaving(watcher: () => void) {
-  watchers.add(watcher)
-  return () => void watchers.delete(watcher)
-}
+const saving = makeStore<string | null>(null)
 
 export function Today() {
   const { data, error, reload } = useLoad<Answer>('/today')
   const message = useMessage()
   const { check } = useSession()
-  const busy = useSyncExternalStore(watchSaving, () => saving)
-
-  useEffect(() => {
-    reloadShown = reload
-  }, [reload])
+  const busy = saving.use()
 
   async function give(entry: Entry, event: MouseEvent<HTMLButtonElement>) {
     // The second click of a double tap, which may arrive after the first has been saved.
-    if (event.detail > 1 || saving !== null) return
+    if (event.detail > 1 || saving.get() !== null) return
     const button = event.currentTarget
     const dogs = data!.dogs.length
-    setSaving(entryKey(entry))
+    saving.set(entryKey(entry))
     // An older Undo would be replaced by what comes of this.
     message.clear()
     try {
@@ -70,16 +55,19 @@ export function Today() {
         focusHeading()
       }
       const saved = outcome.events.map((each) => dogName(entry, each))
-      const { failed, unconfirmed } = outcome
+      const { failed, unconfirmed, already } = outcome
       const notSaved = failed.length > 0 ? ` Not saved for ${join(failed)}.` : ''
+      const theirs = already.length > 0 ? ` It was already logged for ${join(already)}.` : ''
       const text = {
         logged: `${entry.name} logged for ${whom(entry, dogs)}.${nextDue(entry, items)}`,
         changed: 'This has already been updated. Nothing was logged.',
         partial:
           unconfirmed.length > 0
-            ? `Saved for ${join(saved)}, but couldn't confirm ${join(unconfirmed)}.${notSaved} Check the list before trying again.`
-            : `Saved for ${join(saved)}, but not for ${join(failed)}. Try again for ${join(failed)}.`,
-        failed: "Couldn't confirm it saved. Check the list before trying again.",
+            ? `Saved for ${join(saved)}, but couldn't confirm ${join(unconfirmed)}.${notSaved}${theirs} Check the list before trying again.`
+            : failed.length > 0
+              ? `Saved for ${join(saved)}, but not for ${join(failed)}.${theirs} Try again for ${join(failed)}.`
+              : `Saved for ${join(saved)}.${theirs}`,
+        failed: `Couldn't confirm it saved.${theirs} Check the list before trying again.`,
         unsent: 'Nothing was logged.',
       }[outcome.result]
       message.show(
@@ -91,13 +79,13 @@ export function Today() {
       // Last, so that the notice takes focus.
       check(outcome.error)
     } finally {
-      setSaving(null)
+      saving.set(null)
     }
   }
 
   /** Deletes what was just saved. Whatever can't be deleted is named, and can be tried again. */
   async function undo(entry: Entry, events: CareEvent[], dogs: number) {
-    setSaving('undo')
+    saving.set('undo')
     try {
       const left: CareEvent[] = []
       let problem: unknown
@@ -130,7 +118,7 @@ export function Today() {
       )
       check(problem)
     } finally {
-      setSaving(null)
+      saving.set(null)
     }
   }
 
@@ -289,6 +277,17 @@ function EntryRow({
             Given today
           </p>
         )}
+        {given &&
+          // Mark given offers Undo only at first. The record is where it can be deleted later on.
+          entry.items.map((item) => (
+            <Link key={item.id} to={`/events/${item.latest_event_id}`} className="button secondary">
+              {several ? `Undo or change for ${item.dog_name}` : 'Undo or change'}
+              <span className="visually-hidden">
+                {' '}
+                {several ? name : `${name} for ${item.dog_name}`}
+              </span>
+            </Link>
+          ))}
         {repeats && !given ? (
           // `aria-disabled`, because a disabled button would lose focus.
           <button

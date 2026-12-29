@@ -7,27 +7,17 @@ and the plan differ, this file is newer.
 
 ## Next, in order
 
-1. **Hand check on a phone, by the owner:** add a vaccine in under a minute, mark a med given and
-   undo it, and look at each screen in light and dark. Look closely at date fields, lists, focus and
-   the phone's larger text setting: every browser test runs in Chromium, none in Safari.
-2. **Two questions for the owner:**
-   - "Everyone is up to date" shows even when a dog has nothing tracked, or a vaccine has no
-     record and isn't due soon. Should it say less?
-   - Reloading the page empties a half-filled form, as the plan asks. Phones may reload an app after
-     switching away. Is that acceptable?
-3. **A small task before step 4:** a check on the server, so two phones saving in the same instant
-   can't log a dose, or add a dog or item, twice. Idea: `POST /care-events` takes the ids the phone
-   has seen for that day and answers 409 if there are others; adding a dog or item checks the name in
-   the same transaction. Tidy up at the same time: `mayHaveHappened` belongs in `api.ts`, there are
-   two functions called `reloadShown`, `pending.ts` and `Today.tsx` each have a small watcher store,
-   and `useDraft` returns a `restored` that only tests read.
-4. **Step 4:** uploads, vaccine proof and offline.
+1. **Step 4:** uploads, vaccine proof and offline.
 
 ## Notes for step 4 and later
 
+- The owner checked step 3 by hand on an iPhone on 2026-12-28. Every browser test runs in Chromium,
+  none in Safari, so new screens need the same check.
 - A Content-Security-Policy must allow the inline theme script in `index.html`.
 - The service worker must always pass `/api/sign-in` to the network.
 - Set upload size limits per route. An app-level limit answers outside the access middleware.
+- An installed app may start at its start address instead of the page that was open. Typing is
+  kept only for the address it was on, so decide what a restart should do with a half-filled form.
 - A missing root file such as `/sw.js` returns the page.
 - Step 6 is on hold until asked for. A release must set `FRONTEND_DIR`, and `DATA_DIR` must be 0700,
   because `app.db` is created 0644.
@@ -49,6 +39,15 @@ and the plan differ, this file is newer.
   number and unit count as one edit, and so do a birth date and "is a guess".
 - Picking another med clears an edited next due date. Switching dog clears next due, tag and lot.
 - `+` always opens a fresh form, and waits while a save is under way.
+- "Everyone is up to date" needs every dog to have vaccines, all of them given and current.
+  With nothing due but a gap in a ring, the headline is "Nothing is due soon".
+- Saving with `+` offers Undo too, as `Mark given` does. "Given today" on Today links to the
+  record, where it can be deleted later.
+- Loading the same address again keeps a half-filled form for a day. An abandoned sign-in is also
+  forgotten after a day.
+- Two phones saving in the same instant can't log a dose twice, or add a dog or item twice.
+  `POST /api/care-events` takes `seen_ids`, the records shown for that day, and answers 409 if there
+  are others. Without `seen_ids` it checks nothing. Adding a name that is there also answers 409.
 - Forms in Settings also keep their typing through sign-in, as the spec says.
 - Colors use CSS `light-dark()`, which needs iOS 17.5 or newer.
 - Browser tests run on two workers, each with its own server and database, without recording.
@@ -68,7 +67,6 @@ and the plan differ, this file is newer.
 ## Small things left
 
 - The expired-session notice stays after signing in from another tab. Its button still works.
-- An abandoned sign-in restores the form however much later. Expiring it after a day would be safer.
 - After midnight, typing before `+` has reloaded keeps yesterday's date, visible on the form.
 - If the other person deletes a record being edited, the typing is lost.
 - A long message gives no sign that it scrolls.

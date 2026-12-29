@@ -48,8 +48,12 @@ def group(items: Sequence[Due]) -> list[list[Due]]:
     return entries
 
 
-def headline(items: Sequence[Due]) -> str:
-    """The most urgent fact about the active items, in one line."""
+def headline(items: Sequence[Due], *, rings_full: bool) -> str:
+    """The most urgent fact about the active items, in one line.
+
+    `rings_full` is whether every dog has vaccines and all of them are current. Without that,
+    having nothing due doesn't mean that everyone is up to date.
+    """
     if not items:
         return "Nothing to track yet"
 
@@ -76,7 +80,7 @@ def headline(items: Sequence[Due]) -> str:
         when = "tomorrow" if first.days == 1 else f"in {first.days} days"
         return f"{first.name} is due {when}"
 
-    return "Everyone is up to date"
+    return "Everyone is up to date" if rings_full else "Nothing is due soon"
 
 
 def _urgency(item: Due) -> tuple:

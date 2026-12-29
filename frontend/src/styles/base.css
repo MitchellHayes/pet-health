@@ -309,14 +309,36 @@ a.button {
   font-weight: 500;
 }
 
-/* The browser adds some of its own, so this lines the words up with those in other fields. */
+/* Left to itself, Safari on iPhone ignores the height of these, and makes a date wider than its
+   column. This takes the browser's arrow away too, so the two gradients draw one. */
+.field select,
+.field input[type='date'] {
+  appearance: none;
+}
+
 .field select {
-  padding: 0 8px 0 10px;
+  padding-right: 24px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--text) 50%),
+    linear-gradient(-45deg, transparent 50%, var(--text) 50%);
+  background-position:
+    right 15px center,
+    right 9px center;
+  background-repeat: no-repeat;
+  background-size: 6px 6px;
+  text-overflow: ellipsis;
 }
 
 /* A date can't wrap or be scrolled. This only holds back large text on the narrowest phones. */
 .field input[type='date'] {
+  display: flex;
+  align-items: center;
   font-size: min(1rem, 8.5vw);
+}
+
+/* Safari on iPhone centers it. */
+.field input::-webkit-date-and-time-value {
+  text-align: left;
 }
 
 .field textarea {

@@ -174,7 +174,13 @@ export function EventForm({
         duration_label: text('duration_label', kind === 'shot'),
         clinic: text('clinic', kind === 'shot'),
         notes: values.notes,
-        ...(now ? {} : { care_item_id: item!.id }),
+        ...(now
+          ? {}
+          : {
+              care_item_id: item!.id,
+              // The server refuses if the day has others, which the person hasn't been told of.
+              seen_ids: form.sameDay.map(({ id }) => id),
+            }),
       }
     }, onSaved)
   }

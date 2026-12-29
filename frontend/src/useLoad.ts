@@ -6,9 +6,12 @@ import { useSession } from './session'
 /** The `reload` of everything on the screen. */
 const shown = new Set<() => Promise<unknown>>()
 
-/** For a save that ended after its own screen had gone: what is shown now may lack it. */
-export function reloadShown(): void {
-  shown.forEach((reload) => void reload())
+/**
+ * Loads everything on the screen again. A save can end after its own screen has gone, and what
+ * is shown by then may lack it. It never rejects, and ends when everything has loaded or failed.
+ */
+export function reloadShown(): Promise<unknown> {
+  return Promise.all([...shown].map((reload) => reload()))
 }
 
 type Loaded<T> = { path: string | null; data?: T; error?: Error }
