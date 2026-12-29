@@ -124,7 +124,7 @@ The drawings are in `mockups/redesign/`.
 | Settings | `NewSettings` | Edit dogs and care items, theme, calendar URL, backup status. |
 
 - Tab bar for phase 1: Today, Dogs, Add, Proof. Settings opens from Today.
-- "Mark given" on Today logs a med in one tap, then offers Undo. For two dogs, it logs one event each.
+- "Mark given" on Today logs a med in one tap, then offers Undo. For two dogs, it logs one event each. On a dog's page it logs only that dog.
 - First run opens a short setup for adding dogs and their due dates, with an optional last given date for what was given before the app.
 - On wide screens, cap the content width and keep it readable. No separate desktop layout.
 

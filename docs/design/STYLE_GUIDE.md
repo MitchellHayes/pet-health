@@ -106,12 +106,13 @@ Weight 700 is not used for headings. Size and space do that job.
 | Due soon | Clock | Due in 14 days | Until Jan 11, 2027 |
 | Overdue | Filled red triangle | Expired Dec 22 for a vaccine, Overdue 6 days for a med | Expired Dec 22, 2026 |
 | Date needed | Question mark | Date needed | Date needed |
-| Not given | Empty ring | No record, due Jan 18 | No record |
+| Not given | Empty ring | No record, due Jan 18. If late, the warning mark and No record, was due Dec 22 | No record |
 
 On the profile, a current vaccine's bar is its mark, so it needs no icon.
 
-**Coverage bar.** One for each vaccine on the profile. The bar runs from the day it was given to the printed due date, and a tick marks today.
-- All of a dog's bars share one scale: from shortly before the oldest dose shown to shortly after the last due date.
+**Coverage bar.** One for each vaccine on the profile. The bar runs from the day it was given to the printed due date, and a tick marks today. The tick is behind the bar and a little taller, so it never cuts a short bar or a ring in two.
+- All of a dog's bars share one scale: from shortly before the oldest dose shown to shortly after the last due date. It always holds today.
+- Under the bars are the first month, `Today` and the last month. A month that would run into `Today` is left out.
 - Teal if current or due soon, red if expired. Never given is an empty ring on its due date. With no due date, show only a dot on the day it was given.
 - It is decoration for screen readers (`aria-hidden`), because the words beside it say the same.
 - It draws printed dates only. It never works one out.
@@ -122,7 +123,10 @@ On the profile, a current vaccine's bar is its mark, so it needs no icon.
 
 **Dog tiles.** On Today: face, name, `3 of 4 current` and one segment per vaccine. Teal is current, red is overdue, gray is no record or no date. Above 8 vaccines, use one bar, split by how many there are of each. The parts are decoration for screen readers: the count says the same.
 
-**Weight chart.** One line in the dog's color on the page background, with no fill and no grid. Label the first value and the latest one. Keep the text summary and the list under `All weights`.
+**Weight chart.** One line in the dog's color on the page background, with no fill and no grid. Label the first value. The latest is in 44px type above, with the change since the last weight from an earlier day, `Up 0.4 lb since Nov 28`.
+- With weights from only one day there is no chart. The date stands where the change would.
+- A small dot for each weight, up to 12. Above that, only the last dot. The curve never goes above or below the weights it joins.
+- With no weights there is an `Add weight` button. Keep the text summary and the list under `All weights`.
 
 **Messages.** A `--primary` pill above the tab bar, with `Undo` underlined and a dismiss button. Never over a form's save button.
 
@@ -144,8 +148,15 @@ On the profile, a current vaccine's bar is its mark, so it needs no icon.
 - Keep `Needs a due date`, `Given today` and `Finished?`. They aren't drawn: make them rows in the same style.
 
 **Dog profile.** Vaccines come first, then weight, meds, history and other paperwork.
+- A vaccine's row opens the form to log it. `Date needed` opens the form where the date goes. `Vaccine proof` is a row under the vaccines.
+- `Expired` is only for a vaccine that was given. One that never was has nothing to expire.
+- `+` in the tab bar opens the form with the dog on the page chosen.
+- A med has `Mark given` when it would on Today, but it logs only the dog on the page.
+- A file under other paperwork is a row that opens it, with an icon to delete it.
 
 **History.** One block a day, with the date once on the left. Every record is its own 44px link. The clinic and who added it are said once if they are the same for all of them, otherwise on each. Two records of one vaccine on the same day are both shown. Paperwork is one icon button for the block if they share a file, otherwise one on each row.
+- A visit comes first in its day and is titled with its reason, or `Visit`. The app doesn't know who added a visit, so the line then says `Vaccines added by`.
+- With large text the date has a line of its own above the records.
 
 **Log a record.** Opened from an overdue item, the dog and vaccine are already chosen.
 
