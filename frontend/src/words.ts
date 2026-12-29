@@ -1,4 +1,4 @@
-import { daysBetween, longDay } from './dates'
+import { daysBetween, longDay, nearDay } from './dates'
 import type { CareItem, ProofVaccine, Unit } from './types'
 
 /** `today`, `tomorrow`, `in 4 days` or `Overdue by 1 day`. */
@@ -9,16 +9,36 @@ export function inDays(days: number): string {
   return `in ${days} days`
 }
 
-/** Where an item stands. The status is the server's; only the wording is worked out here. */
-export function statusText(item: Pick<CareItem, 'status' | 'next_due'>, today: string): string {
-  const { status, next_due: due } = item
+type Standing = Pick<CareItem, 'status' | 'next_due' | 'latest_events'>
+
+/**
+ * Where a vaccine stands. The status is the server's; only the wording is worked out here. One
+ * with no record can't have expired.
+ */
+export function vaccineText({ status, next_due: due, latest_events: events }: Standing, today: string): string {
   if (status === 'date_needed' || due === null) return 'Date needed'
   const days = daysBetween(today, due)
+  if (events.length === 0) {
+    if (days < 0) return `No record, was due ${nearDay(due, today)}`
+    return `No record, due ${days === 0 ? 'today' : nearDay(due, today)}`
+  }
   // A status from before midnight can be a day behind.
-  if (status === 'overdue' || days < 0) return `Overdue ${count(-days, 'day')}`
-  if (status === 'due_soon') return `Due ${inDays(days)}`
-  if (status === 'current') return `Until ${longDay(due)}`
-  return `No record yet, due ${longDay(due)}`
+  if (status === 'overdue' || days < 0) return `Expired ${nearDay(due, today)}`
+  return status === 'due_soon' ? `Due ${inDays(days)}` : `Until ${longDay(due)}`
+}
+
+/** When a med is due, after how often it repeats: `next Jan 1` or `overdue 6 days`. */
+export function medText({ status, next_due: due }: Omit<Standing, 'latest_events'>, today: string): string {
+  if (status === 'date_needed' || due === null) return 'date needed'
+  const days = daysBetween(today, due)
+  if (days < 0) return `overdue ${count(-days, 'day')}`
+  return days === 0 ? 'due today' : `next ${nearDay(due, today)}`
+}
+
+/** How many of a dog's vaccines are current: `1 of 2 current` or `All 4 current`. */
+export function currentText(ok: number, total: number): string {
+  if (total === 0) return 'No vaccines yet'
+  return ok === total && total > 1 ? `All ${total} current` : `${ok} of ${total} current`
 }
 
 type Given = Pick<ProofVaccine, 'status' | 'next_due' | 'events'>
@@ -65,4 +85,8 @@ export function count(number: number, noun: string): string {
 export function join(names: string[]): string {
   if (names.length < 2) return names.join('')
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
+export function capital(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
 }

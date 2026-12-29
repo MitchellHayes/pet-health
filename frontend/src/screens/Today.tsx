@@ -19,7 +19,7 @@ import { unfinished } from '../storage'
 import { makeStore } from '../store'
 import type { CareEvent, CareItem, Entry, Today as Answer } from '../types'
 import { reloadShown, useLoad } from '../useLoad'
-import { inDays, join } from '../words'
+import { capital, currentText, inDays, join } from '../words'
 
 /**
  * What is being saved: an entry, as `entryKey` names it, or `undo`. It is kept outside the
@@ -190,13 +190,7 @@ export function Today() {
           )}
           <section className="dog-tiles" aria-label="Vaccines up to date">
             {data.dogs.map((dog) => {
-              const { shots_ok: ok, shots_total: total } = dog
-              const count =
-                total === 0
-                  ? 'No vaccines yet'
-                  : ok === total && total > 1
-                    ? `All ${total} current`
-                    : `${ok} of ${total} current`
+              const count = currentText(dog.shots_ok, dog.shots_total)
               return (
                 <Link
                   key={dog.id}
@@ -499,10 +493,6 @@ function nextDue(entry: Entry, items: CareItem[] | undefined): string {
   if (dues.some(({ due }) => !due)) return ''
   if (dues.every(({ due }) => due === dues[0].due)) return ` Next due ${shortDay(dues[0].due!)}.`
   return ` Next due ${dues.map(({ name, due }) => `${shortDay(due!)} for ${name}`).join(', ')}.`
-}
-
-function capital(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 function lowerFirst(text: string): string {

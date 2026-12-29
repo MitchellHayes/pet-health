@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 
-import { longDay, shortDay } from '../src/dates.ts'
+import { longDay, nearDay, shortDay } from '../src/dates.ts'
 import type { CareEvent, Visit, Weight } from '../src/types.ts'
 import {
   addDocument,
@@ -158,18 +158,42 @@ test('every status appears with its words', async ({ page, request }) => {
   await page.goto(`/dogs/${dog.id}`)
 
   await expect(rows(page, 'Vaccines')).toHaveText([
-    'BordetellaOverdue 6 days',
-    'LymeDue in 9 days',
-    `DHPPNo record yet, due ${longDay(shift(day, 60))}`,
-    'LeptoDate needed',
-    `RabiesUntil ${longDay(shift(day, 400))}`,
+    // Never given, so it can't have expired.
+    `Bordetella No record, was due ${shortDay(shift(day, -6))}. Log it`,
+    `Lyme No record, due ${shortDay(shift(day, 9))}. Log it`,
+    `DHPP No record, due ${nearDay(shift(day, 60), day)}. Log it`,
+    'Lepto Date needed. Add it',
+    `Rabies Until ${longDay(shift(day, 400))}. Log it`,
   ])
   await expect(rows(page, 'Meds')).toHaveText([
-    'ChewEvery 3 monthsDue today',
-    `PillNo record yet, due ${longDay(shift(day, 60))}`,
+    'Chew Every 3 months, due today',
+    `Pill Next ${nearDay(shift(day, 60), day)}`,
   ])
-  await expect(section(page, 'Vaccines').locator('li svg.status-mark')).toHaveCount(5)
-  await expect(section(page, 'Meds').locator('li svg.status-mark')).toHaveCount(2)
+  await expect(section(page, 'Vaccines')).toContainText('1 of 5 current')
+  // The bar is the mark of the others: one that was given, and a ring for each that has only a date.
+  await expect(section(page, 'Vaccines').locator('li svg.status-mark')).toHaveCount(2)
+  await expect(section(page, 'Vaccines').locator('.coverage-bar')).toHaveCount(1)
+  await expect(section(page, 'Vaccines').locator('.coverage-dot.due')).toHaveCount(3)
+})
+
+test('a vaccine that was given expires, and its row opens the form to log it', async ({ page, request }) => {
+  const day = await today(request)
+  const dog = await addDog(request)
+  await addDog(request, { name: 'Enzo' })
+  const item = await addItem(request, { dog_id: dog.id, name: 'Bordetella' })
+  await addEvent(request, {
+    care_item_id: item.id,
+    given_on: shift(day, -371),
+    next_due_as_printed: shift(day, -6),
+  })
+  await page.goto(`/dogs/${dog.id}`)
+
+  const row = rows(page, 'Vaccines').getByRole('link')
+  await expect(row).toHaveText(`Bordetella Expired ${shortDay(shift(day, -6))}. Log it`)
+  await expect(row.locator('.coverage-bar.late')).toBeVisible()
+  await row.click()
+  await expect(page).toHaveURL(`/add?type=shot&dog=${dog.id}&item=${item.id}`)
+  await expect(field(page, 'Vaccine').locator('option:checked')).toHaveText('Bordetella')
 })
 
 test('"Date needed" leads to where the date goes', async ({ page, request }) => {
@@ -181,8 +205,8 @@ test('"Date needed" leads to where the date goes', async ({ page, request }) => 
 
   for (const [name, path] of [['Rabies', `/events/${event.id}`], ['Lepto', `/settings/items/${never.id}`]]) {
     await page.goto(`/dogs/${dog.id}`)
-    const link = page.getByRole('link', { name: `Date needed, add it for ${name}` })
-    await expect(link).toHaveText('Date needed')
+    const link = page.getByRole('link', { name: new RegExp(`^${name} Date needed`) })
+    await expect(link).toContainText('Date needed')
     expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     await link.click()
     await expect(page).toHaveURL(path)
@@ -196,7 +220,7 @@ test('statuses go by the date on the server, not on the phone', async ({ page, r
   await addItem(request, { dog_id: dog.id, name: 'Lyme', initial_next_due: shift(day, 9) })
   await page.clock.setFixedTime(new Date(`${shift(day, 20)}T12:00:00Z`))
   await page.goto(`/dogs/${dog.id}`)
-  await expect(rows(page, 'Vaccines')).toHaveText(['LymeDue in 9 days'])
+  await expect(rows(page, 'Vaccines')).toHaveText([`Lyme No record, due ${shortDay(shift(day, 9))}. Log it`])
 })
 
 test('two events for one item on one day are both kept, until one is deleted', async ({ page, request }) => {
@@ -205,7 +229,7 @@ test('two events for one item on one day are both kept, until one is deleted', a
   const by = `Added by ${email.split('@')[0]}`
 
   await page.goto(`/dogs/${dog.id}`)
-  await expect(rows(page, 'Vaccines')).toHaveText([`RabiesUntil ${longDay(shift(day, 100))}`])
+  await expect(rows(page, 'Vaccines')).toHaveText([`Rabies Until ${longDay(shift(day, 100))}. Log it`])
   await expect(section(page, 'History').getByRole('heading', { level: 3 })).toHaveText([longDay(day)])
   await expect(rows(page, 'History')).toHaveText([`Rabies${by}`, `Rabies${by}`])
 
@@ -223,7 +247,7 @@ test('two events for one item on one day are both kept, until one is deleted', a
   await expect(page).toHaveURL(`/dogs/${dog.id}`)
   await expect(message(page)).toHaveText('Deleted Rabies for Takumi')
   await expect(rows(page, 'History')).toHaveCount(1)
-  await expect(rows(page, 'Vaccines')).toHaveText([`RabiesUntil ${longDay(shift(day, 200))}`])
+  await expect(rows(page, 'Vaccines')).toHaveText([`Rabies Until ${longDay(shift(day, 200))}. Log it`])
   expect(await events(request)).toMatchObject([{ id: late.id }])
 })
 
@@ -280,7 +304,7 @@ test("editing an event's due date updates the status, and keeps the rest", async
 
   await expect(page).toHaveURL(`/dogs/${dog.id}`)
   await expect(message(page)).toHaveText('Rabies saved for Takumi')
-  await expect(rows(page, 'Vaccines')).toHaveText(['RabiesDue in 5 days'])
+  await expect(rows(page, 'Vaccines')).toHaveText(['Rabies Due in 5 days. Log it'])
   expect(await events(request)).toEqual([{ ...event, next_due_as_printed: shift(day, 5) }])
 })
 

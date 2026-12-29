@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 
-import { longDay } from '../src/dates.ts'
+import { nearDay } from '../src/dates.ts'
 import type { Today } from '../src/types.ts'
 import {
   addDocument,
@@ -268,7 +268,7 @@ test('a name is never squeezed until a word breaks', async ({ page, request }) =
 
   // The status goes under a name when it doesn't fit beside it, and starts where the name does.
   await page.goto(`/dogs/${dog_id}`)
-  const status = `No record yet, due ${longDay(shift(day, 217))}`
+  const status = `No record, due ${nearDay(shift(day, 217), day)}`
   for (const [name, width, isUnder] of [
     ['Leptospirosis 4-way', 320, true],
     ['Leptospirosis 4-way', 390, true],

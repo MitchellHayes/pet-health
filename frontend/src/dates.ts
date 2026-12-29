@@ -41,6 +41,17 @@ export function moment(written: string): string {
   return `${day} at ${time}`
 }
 
+/** `Jan 1`, or `Jan 1, 2028` if it is over a month away and in another year than today. */
+export function nearDay(day: string, today: string): string {
+  const isClear = day.slice(0, 4) === today.slice(0, 4) || Math.abs(daysBetween(today, day)) <= 30
+  return isClear ? shortDay(day) : longDay(day)
+}
+
+/** `Jan 2027` */
+export function monthOf(day: string): string {
+  return format(day, { month: 'short', year: 'numeric' })
+}
+
 /** `January 1` */
 export function monthDay(day: string): string {
   return format(day, { month: 'long', day: 'numeric' })

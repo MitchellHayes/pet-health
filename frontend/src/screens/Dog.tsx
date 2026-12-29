@@ -14,9 +14,11 @@ import type {
   Weight,
 } from '../types'
 import { useLoad } from '../useLoad'
+import { currentText } from '../words'
 import { History } from './dog/History'
-import { Items } from './dog/Items'
+import { Meds } from './dog/Meds'
 import { OtherPaperwork } from './dog/OtherPaperwork'
+import { Vaccines } from './dog/Vaccines'
 import { WeightCard } from './dog/WeightCard'
 import { SeeDogs } from './Missing'
 
@@ -64,6 +66,8 @@ export function Dog() {
   }
 
   const born = dog && today.data && age(dog.birth_date, dog.birth_date_is_estimate, today.data.today)
+  // Missing for a dog that was added while the screen was loading.
+  const counts = today.data?.dogs.find((each) => each.id === dog?.id)
   // All or nothing, because a list with something missing would look complete.
   const isLoaded = all.every((each) => each.data)
 
@@ -87,13 +91,14 @@ export function Dog() {
         {error && <LoadError error={error} reload={reload} offersProof />}
         {dog && isLoaded && (
           <>
-            <Items title="Vaccines" kind="shot" items={items.data!} today={today.data!.today} />
-            <Link to={`/proof/${dog.id}`} className="card tile">
-              <strong>Vaccine proof</strong>
-              <span className="muted">Opens offline</span>
-            </Link>
+            <Vaccines
+              dogId={dog.id}
+              current={counts && currentText(counts.shots_ok, counts.shots_total)}
+              items={items.data!}
+              today={today.data!.today}
+            />
             <WeightCard key={dog.id} name={dog.name} weights={weights.data!} />
-            <Items title="Meds" kind="med" items={items.data!} today={today.data!.today} />
+            <Meds items={items.data!} today={today.data!.today} />
             <History items={items.data!} events={events.data!} visits={visits.data!} />
             <OtherPaperwork documents={documents.data!.filter((each) => each.uses === 0)} />
           </>
