@@ -58,6 +58,23 @@ export const lastTyped = {
   clear: () => remove('last-typed'),
 }
 
+/** Typing that was left behind by a restart: where, when in ms, and every draft as stored. */
+export type Unfinished = { address: string; at: number; drafts: Record<string, unknown> }
+
+export const unfinished = {
+  get(): Unfinished | null {
+    try {
+      const found = JSON.parse(read('unfinished') ?? 'null')
+      const isWhole = typeof found?.address === 'string' && typeof found.at === 'number'
+      return isWhole && typeof found.drafts === 'object' ? found : null
+    } catch {
+      return null
+    }
+  },
+  set: (value: Unfinished) => write('unfinished', JSON.stringify(value)),
+  clear: () => remove('unfinished'),
+}
+
 /** What has been typed into a form, under a key for each form. */
 export const draft = {
   get<T>(key: string): T | null {
@@ -65,6 +82,15 @@ export const draft = {
       return JSON.parse(read(`draft:${key}`) ?? 'null') as T | null
     } catch {
       return null
+    }
+  },
+  /** Every form's, by its key. */
+  all(): Record<string, unknown> {
+    try {
+      const keys = Object.keys(localStorage).filter((key) => key.startsWith('draft:'))
+      return Object.fromEntries(keys.map((key) => [key.slice(6), draft.get(key.slice(6))]))
+    } catch {
+      return {}
     }
   },
   set(key: string, value: unknown): void {

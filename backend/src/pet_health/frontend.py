@@ -13,6 +13,9 @@ PAGE = "index.html"
 SERVER_ROOTS = frozenset({"api", "calendar", "healthz"})
 # The build puts its files here, so a missing one is an error, not a page.
 ASSETS_ROOT = "assets"
+# Files at the top of the build that browsers ask for by name. A page in place of a missing one
+# would only confuse them. Like the page they keep their name, so they must be checked too.
+NAMED = frozenset({"sw.js", "manifest.webmanifest"})
 
 
 def add_frontend(app: FastAPI, frontend_dir: Path) -> None:
@@ -34,11 +37,11 @@ def add_frontend(app: FastAPI, frontend_dir: Path) -> None:
         try:
             response = await files.get_response(path, scope)
         except HTTPException as error:
-            if error.status_code != 404 or root == ASSETS_ROOT:
+            if error.status_code != 404 or root == ASSETS_ROOT or path in NAMED:
                 raise
             path = PAGE
             response = await files.get_response(path, scope)
-        if path == PAGE:
+        if path == PAGE or path in NAMED:
             # The page names the current assets, so browsers must check it every time.
             response.headers["Cache-Control"] = "no-cache"
         await response(scope, receive, send)

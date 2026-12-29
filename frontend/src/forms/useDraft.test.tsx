@@ -4,9 +4,16 @@ import { useNavigate } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { MessageRegion } from '../components/Message'
-import { draft, lastTyped, returnTo } from '../storage'
+import { draft, lastTyped, returnTo, unfinished } from '../storage'
 import { render } from '../testing'
-import { leaveToSignIn, resume, useDraft, useForgetDrafts } from './useDraft'
+import {
+  continueUnfinished,
+  findUnfinished,
+  leaveToSignIn,
+  resume,
+  useDraft,
+  useForgetDrafts,
+} from './useDraft'
 
 let current: ReturnType<typeof useDraft<{ name: string; notes: string }>>
 let navigate: ReturnType<typeof useNavigate>
@@ -93,7 +100,7 @@ test('loading it again works after its address was replaced', async () => {
   expect(current[0].name).toBe('Checkup')
 })
 
-test.each(['/', '/add?type=shot'])('starting at %s instead throws old typing away', async (other) => {
+test.each(['/', '/add?type=shot'])('starting at %s instead starts fresh', async (other) => {
   await start('/add')
   await type('Checkup')
   await start(other)
@@ -101,6 +108,51 @@ test.each(['/', '/add?type=shot'])('starting at %s instead throws old typing awa
   expect(draft.get('visit')).toBeNull()
   await start('/add')
   expect(current[0].name).toBe('')
+})
+
+test('what a restart left behind can be continued, with its tries', async () => {
+  await start('/add?type=visit')
+  await type('Checkup')
+  current[2].setTries(['/visits'])
+  await start('/')
+  // Neither starting again nor typing something else loses it.
+  await start('/')
+  await type('Other')
+  await act(async () => void navigate('/dogs'))
+  const found = findUnfinished()!
+  expect(found.address).toBe('/add?type=visit')
+
+  continueUnfinished(found)
+  await act(async () => void navigate(found.address))
+  await unmount()
+  unmount = await render(<Shell />)
+  expect(current[0].name).toBe('Checkup')
+  expect(current[2].tries()).toEqual(['/visits'])
+  expect(shown()).toBe('We kept what you typed')
+  expect(findUnfinished()).toBeNull()
+  // From here on it is like any other typing.
+  await act(async () => void navigate('/dogs'))
+  await unmount()
+  unmount = await render(<Shell />)
+  expect(current[0].name).toBe('')
+})
+
+test('nothing is offered after a day, for nothing typed or for another site', async () => {
+  await start('/add')
+  await start('/')
+  expect(findUnfinished()).toBeNull()
+  await start('/add')
+  await type('Checkup')
+  await start('/')
+  expect(findUnfinished()).not.toBeNull()
+  unfinished.set({ ...findUnfinished()!, address: '//example.com/add' })
+  expect(findUnfinished()).toBeNull()
+
+  await start('/add')
+  await type('Checkup')
+  await start('/')
+  later(25)
+  expect(findUnfinished()).toBeNull()
 })
 
 test('typing is kept for a day', async () => {

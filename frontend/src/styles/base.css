@@ -86,6 +86,8 @@ textarea {
   max-width: 480px;
   min-height: 100dvh;
   margin: 0 auto;
+  /* And of the camera, with the phone on its side. */
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
 
 main {
@@ -180,7 +182,8 @@ main {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: center;
-  padding: 8px 12px 18px;
+  /* Clear of the bar at the bottom of an iPhone. */
+  padding: 8px 12px max(18px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--tab-bar-line);
   background: var(--tab-bar);
   font-size: 0.8125rem;
@@ -1626,4 +1629,10 @@ fieldset.line {
 
 html:has(.offline-note) {
   scroll-padding-bottom: 14rem;
+}
+
+.unfinished-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }

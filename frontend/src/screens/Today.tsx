@@ -1,5 +1,5 @@
-import type { MouseEvent } from 'react'
-import { Link } from 'react-router'
+import { type MouseEvent, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
 
 import { ApiError, apiFetch, mayHaveHappened, send } from '../api'
 import { DogFace } from '../components/DogFace'
@@ -10,9 +10,11 @@ import { Ring } from '../components/Ring'
 import { StatusMark } from '../components/StatusMark'
 import { fullDay, longDay, shortDay } from '../dates'
 import { dueDateLink } from '../forms/dueDate'
+import { continueUnfinished, findUnfinished } from '../forms/useDraft'
 import { markGiven } from '../markGiven'
 import { useOnline } from '../online'
 import { useSession } from '../session'
+import { unfinished } from '../storage'
 import { makeStore } from '../store'
 import type { CareEvent, CareItem, Entry, Today as Answer } from '../types'
 import { reloadShown, useLoad } from '../useLoad'
@@ -151,6 +153,7 @@ export function Today() {
         </div>
         <Heading title="Today">{data?.headline}</Heading>
       </header>
+      <Unfinished />
       {error && <LoadError error={error} reload={reload} offersProof />}
       {data && (
         <>
@@ -197,6 +200,41 @@ export function Today() {
         </>
       )}
     </>
+  )
+}
+
+/** A form that was left half filled when the app was closed, which phones do by themselves. */
+function Unfinished() {
+  const [found, setFound] = useState(findUnfinished)
+  const navigate = useNavigate()
+  if (!found) return null
+  return (
+    <section className="card" aria-labelledby="unfinished">
+      <h2 id="unfinished">You have an unfinished record</h2>
+      <div className="unfinished-actions">
+        <button
+          type="button"
+          className="button"
+          onClick={() => {
+            continueUnfinished(found)
+            navigate(found.address)
+          }}
+        >
+          Continue
+        </button>
+        <button
+          type="button"
+          className="button secondary"
+          onClick={() => {
+            unfinished.clear()
+            setFound(null)
+            focusHeading()
+          }}
+        >
+          Discard
+        </button>
+      </div>
+    </section>
   )
 }
 

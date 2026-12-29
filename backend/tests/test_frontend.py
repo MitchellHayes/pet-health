@@ -64,6 +64,23 @@ def test_built_file_is_served(signed_in):
     assert response.text == SCRIPT
 
 
+@pytest.mark.parametrize(
+    "name, kind",
+    [("sw.js", "text/javascript"), ("manifest.webmanifest", "application/manifest+json")],
+)
+def test_worker_and_manifest(signed_in, settings, name, kind):
+    """Browsers always check them, and a missing one is never the page."""
+    missing = signed_in.get(f"/{name}")
+    assert missing.status_code == 404
+    assert PAGE not in missing.text
+
+    (settings.frontend_dir / name).write_text("{}")
+    response = signed_in.get(f"/{name}")
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-cache"
+    assert response.headers["Content-Type"].split(";")[0] == kind
+
+
 def test_missing_asset_is_not_the_page(signed_in):
     response = signed_in.get("/assets/missing.js")
 

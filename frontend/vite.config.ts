@@ -1,8 +1,10 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+import { serviceWorker } from './sw-plugin.ts'
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), serviceWorker()],
   build: {
     // The oldest browsers with light-dark(). For older ones the build would rewrite it in a way
     // that ignores a color-scheme set on part of a page.

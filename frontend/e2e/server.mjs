@@ -22,6 +22,8 @@ const options = {
     PORT: port,
     DATA_DIR: join(folder, 'data'),
     APP_ORIGIN: `http://localhost:${port}`,
+    // For a test that changes the build.
+    ...(process.env.FRONTEND_DIR && { FRONTEND_DIR: process.env.FRONTEND_DIR }),
   },
   stdio: 'inherit',
 }

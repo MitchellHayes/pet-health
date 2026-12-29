@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigationType } from 'react-router'
 
 import { useMessage } from '../components/Message'
-import { draft, lastTyped, returnTo } from '../storage'
+import { draft, lastTyped, returnTo, type Unfinished, unfinished } from '../storage'
 
 /**
  * What is typed into forms lasts while the person stays on the page, and through signing in
  * again or loading the same page again, which phones do by themselves. Any other way of opening
- * a form starts it fresh. It is kept here and also in storage, which is all that is left after
+ * a form starts it fresh. If the app itself was started afresh, Today offers what was left. It is kept here and also in storage, which is all that is left after
  * a page load, and which counts for a day.
  *
  * A form's tries, the saves that may have worked without an answer, are kept beside its typing
@@ -21,6 +21,8 @@ let shown: { key: string; pathname: string } | null = null
 /** Whether this page load goes on from where typing was left, so that storage may be read. */
 let resumed = false
 let announced = false
+/** What the person chose to go on with, until its page opens. */
+let continuing: Unfinished | null = null
 
 /** How long typing is worth coming back to after a page load, in ms. */
 const KEPT_FOR = 24 * 60 * 60 * 1000
@@ -65,8 +67,31 @@ export function resume(): void {
   shown = null
   announced = false
   resumed = address !== null || (isRecent && last.address === here())
-  if (!resumed) forgetAll()
+  if (!resumed) {
+    if (isRecent) setAside(last)
+    forgetAll()
+  }
   else if (address !== null) window.history.replaceState(null, '', address)
+}
+
+/** Keeps what was typed for Today to offer. Newer typing replaces what was left before it. */
+function setAside({ address, at }: { address: string; at: number }): void {
+  const drafts = draft.all()
+  if (Object.keys(drafts).length > 0) unfinished.set({ address, at, drafts })
+}
+
+/** What was left half filled when the app was last closed, if that is worth offering. */
+export function findUnfinished(): Unfinished | null {
+  const found = unfinished.get()
+  if (!found) return null
+  if (Date.now() - found.at < KEPT_FOR && ownAddress(found.address)) return found
+  unfinished.clear()
+  return null
+}
+
+/** Call right before opening `found.address`, whose form then has everything that was typed. */
+export function continueUnfinished(found: Unfinished): void {
+  continuing = found
 }
 
 /** Call right before going to the sign-in page. */
@@ -97,6 +122,13 @@ export function useForgetDrafts(): void {
   opening++
   resumed = false
   forgetAll()
+  if (!continuing) return
+  for (const [key, value] of Object.entries(continuing.drafts)) draft.set(key, value)
+  lastTyped.set(pathname + search, continuing.at)
+  unfinished.clear()
+  continuing = null
+  announced = false
+  resumed = true
 }
 
 /** Changes each time a page is opened. As a `key`, it makes a form start fresh then. */

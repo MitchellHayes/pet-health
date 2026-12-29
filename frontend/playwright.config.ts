@@ -28,6 +28,8 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
     baseURL: origin,
     viewport: { width: 390, height: 844 },
+    // Only the tests for it have one, because it answers requests that the others look at.
+    serviceWorkers: 'block',
   },
   webServer: Array.from({ length: WORKERS }, (_, index) => ({
     command: `node e2e/server.mjs ${FIRST_PORT + index}`,

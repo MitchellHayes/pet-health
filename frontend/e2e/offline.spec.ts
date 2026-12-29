@@ -1,3 +1,9 @@
+import { spawn } from 'node:child_process'
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
 import type { APIRequestContext, BrowserContext, Page } from '@playwright/test'
 
 import {
@@ -225,4 +231,155 @@ test('Today and a profile say they need a connection, and lead to proof', async 
     await page.getByRole('link', { name: 'Open vaccine proof' }).click()
     await expect(card(page, 'Takumi')).toBeVisible()
   }
+})
+
+const heading = (page: Page) => page.getByRole('heading', { level: 1 })
+/** The service worker has saved the app. */
+const isInstalled = (page: Page) =>
+  page.evaluate(async () => void (await navigator.serviceWorker.ready))
+
+test.describe('opened again with no connection', () => {
+  test.use({ serviceWorkers: 'allow' })
+
+  test('after one visit, any address opens', async ({ page, context, request }) => {
+    const { takumi } = await seed(request)
+    await page.goto('/proof')
+    await isSaved(page)
+    await isInstalled(page)
+    await page.close()
+    await context.setOffline(true)
+
+    const again = await context.newPage()
+    await again.goto('/')
+    await expect(again.getByText('This screen needs a connection.')).toBeVisible()
+    await again.goto('/proof')
+    await expect(card(again, 'Takumi')).toContainText('Tag: T-Takumi')
+    await isSaved(again)
+    await button(again, 'Show rabies certificate').click()
+    await expect(again.getByRole('dialog').getByRole('img')).toHaveCount(2)
+    await expect(again.getByRole('dialog').getByRole('button', { name: 'Share original' })).toBeEnabled()
+    await again.goto(`/documents/${takumi.file.id}`)
+    await expect(again.getByRole('img')).toHaveCount(2)
+    await again.goto('/no-such-page')
+    await expect(heading(again)).toHaveText('Page not found')
+    const loaded = await again.evaluate(async () => {
+      await document.fonts.ready
+      return [...document.fonts].some((font) => font.status === 'loaded')
+    })
+    expect(loaded).toBe(true)
+  })
+
+  test('signing in still reaches the server', async ({ page, request }) => {
+    await seed(request)
+    await page.goto('/')
+    await isInstalled(page)
+    await page.reload()
+    expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
+    await page.goto('/api/sign-in')
+    // Only the server leads back to the app. The worker would have left the address as it was.
+    await expect(page).toHaveURL('/')
+    const missing = await page.goto('/api/no-such-thing')
+    expect(missing!.status()).toBe(404)
+  })
+
+  test('a new version waits until the old one is closed', async ({ browser }) => {
+    const address = `http://localhost:${8100 + test.info().parallelIndex}`
+    const folder = mkdtempSync(join(tmpdir(), 'pet-health-build-'))
+    cpSync(fileURLToPath(new URL('../dist', import.meta.url)), folder, { recursive: true })
+    const edit = (name: string, from: string | RegExp, to: string) => {
+      const before = readFileSync(join(folder, name), 'utf8')
+      expect(before).toMatch(from)
+      writeFileSync(join(folder, name), before.replace(from, to))
+    }
+    const server = spawn(
+      process.execPath,
+      [fileURLToPath(new URL('server.mjs', import.meta.url)), new URL(address).port],
+      { env: { ...process.env, FRONTEND_DIR: folder }, stdio: 'ignore' },
+    )
+    const stopped = new Promise((resolve) => server.once('exit', resolve))
+    const context = await browser.newContext({ baseURL: address, serviceWorkers: 'allow' })
+    try {
+      const isUp = () => fetch(`${address}/healthz`).then((answer) => answer.ok, () => false)
+      await expect.poll(isUp, { timeout: 15_000 }).toBe(true)
+      const build = (page: Page) => page.locator('meta[name=build]')
+      const page = await context.newPage()
+      await page.goto('/setup')
+      await isInstalled(page)
+      await page.reload()
+      await page.getByLabel('Name').fill('Takumi')
+
+      edit('index.html', '</title>', '</title><meta name="build" content="2">')
+      edit('sw.js', /"[0-9a-f]{16}"/, '"2222222222222222"')
+      await page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.ready
+        await registration.update()
+      })
+      const isWaiting = () =>
+        page.evaluate(async () => (await navigator.serviceWorker.ready).waiting !== null)
+      await expect.poll(isWaiting).toBe(true)
+      await expect(page.getByLabel('Name')).toHaveValue('Takumi')
+      await page.reload()
+      await expect(build(page)).toHaveCount(0)
+      await expect(page.getByLabel('Name')).toHaveValue('Takumi')
+
+      await page.close()
+      await expect
+        .poll(async () => {
+          const next = await context.newPage()
+          await next.goto('/setup')
+          const found = await build(next).count()
+          await next.close()
+          return found
+        })
+        .toBe(1)
+    } finally {
+      await context.close()
+      server.kill('SIGTERM')
+      await stopped
+      rmSync(folder, { recursive: true, force: true })
+    }
+  })
+})
+
+test('a record left half filled can be continued after a restart', async ({ page, context, request }) => {
+  const { takumi } = await seed(request)
+  await page.goto(`/add?type=shot&dog=${takumi.dog.id}&item=${takumi.item.id}`)
+  await page.getByLabel('Tag number').fill('T-9')
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'half.pdf', mimeType: 'application/pdf', buffer: pdf() })
+  const attached = (on: Page) => on.getByRole('group', { name: 'Paperwork' }).locator('strong')
+  await expect(attached(page)).toHaveText('half.pdf')
+  await page.close()
+
+  const again = await context.newPage()
+  await again.goto('/')
+  const offer = again.getByRole('region', { name: 'You have an unfinished record' })
+  await expect(offer).toBeVisible()
+  await expectAccessible(again)
+  await expectWellBuilt(again)
+  // Until one is chosen it stays, also after looking around.
+  await tab(again, 'Proof').click()
+  await tab(again, 'Today').click()
+  await button(again, 'Continue').click()
+  await expect(again.getByLabel('Tag number')).toHaveValue('T-9')
+  await expect(attached(again)).toHaveText('half.pdf')
+  await button(again, 'Save vaccine').click()
+  await expect(again.getByRole('status')).toHaveText('Rabies saved for Takumi')
+  await tab(again, 'Today').click()
+  await expect(offer).toHaveCount(0)
+})
+
+test('a record left half filled can be discarded', async ({ page, request }) => {
+  const { takumi } = await seed(request)
+  await page.goto(`/add?type=visit&dog=${takumi.dog.id}`)
+  await page.getByLabel('Reason').fill('Checkup')
+  await page.goto('/')
+  await button(page, 'Discard').click()
+  await expect(heading(page)).toBeFocused()
+  await page.reload()
+  await expect(heading(page)).not.toBeEmpty()
+  await expect(button(page, 'Continue')).toHaveCount(0)
+  await page.goto(`/add?type=visit&dog=${takumi.dog.id}`)
+  await expect(page.getByLabel('Reason')).toHaveValue('')
 })

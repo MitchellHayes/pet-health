@@ -41,6 +41,11 @@ class _Page(FPDF):
             0, size * 1.3, _one_line(text), align="L", new_x=XPos.LMARGIN, new_y=YPos.NEXT
         )
 
+    def close_fonts(self) -> None:
+        """The library reads the font files bit by bit, and never closes them itself."""
+        for font in self.fonts.values():
+            font.ttfont.close()
+
     def footer(self) -> None:
         self.set_y(-MARGIN - 8)
         self.set_font("Figtree", "", 9)
@@ -53,9 +58,11 @@ def summary_pdf(proof: ProofOut, made_at: datetime) -> bytes:
     """One page if it can be. Whatever doesn't fit goes on another: nothing is left out."""
     for size in SIZES:
         page = _draw(proof, made_at, size)
-        if page.pages_count == 1:
-            break
-    return bytes(page.output())
+        try:
+            if page.pages_count == 1 or size == SIZES[-1]:
+                return bytes(page.output())
+        finally:
+            page.close_fonts()
 
 
 def _draw(proof: ProofOut, made_at: datetime, size: float) -> _Page:
