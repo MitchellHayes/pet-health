@@ -1,4 +1,4 @@
-import { daysBetween, longDay, nearDay } from './dates'
+import { daysBetween, longDay, nearDay, timeLeft } from './dates'
 import type { CareItem, ProofVaccine, Unit } from './types'
 
 /** `today`, `tomorrow`, `in 4 days` or `Overdue by 1 day`. */
@@ -12,19 +12,32 @@ export function inDays(days: number): string {
 type Standing = Pick<CareItem, 'status' | 'next_due' | 'latest_events'>
 
 /**
- * Where a vaccine stands. The status is the server's; only the wording is worked out here. One
- * with no record can't have expired.
+ * Where a vaccine stands, and under it the date it counts until. The status is the server's; only
+ * the wording is worked out here. One with no record can't have expired.
  */
-export function vaccineText({ status, next_due: due, latest_events: events }: Standing, today: string): string {
-  if (status === 'date_needed' || due === null) return 'Date needed'
+export function vaccineText(
+  { status, next_due: due, latest_events: events }: Standing,
+  today: string,
+): { words: string; until?: string } {
+  if (status === 'date_needed' || due === null) return { words: 'Date needed' }
   const days = daysBetween(today, due)
   if (events.length === 0) {
-    if (days < 0) return `No record, was due ${nearDay(due, today)}`
-    return `No record, due ${days === 0 ? 'today' : nearDay(due, today)}`
+    if (days < 0) return { words: `No record, was due ${nearDay(due, today)}` }
+    return { words: `No record, due ${days === 0 ? 'today' : nearDay(due, today)}` }
   }
   // A status from before midnight can be a day behind.
-  if (status === 'overdue' || days < 0) return `Expired ${nearDay(due, today)}`
-  return status === 'due_soon' ? `Due ${inDays(days)}` : `Until ${longDay(due)}`
+  if (status === 'overdue' || days < 0) return { words: `Expired ${nearDay(due, today)}` }
+  if (days === 0) return { words: 'Due today' }
+  return { words: timeLeft(due, today), until: `Until ${longDay(due)}` }
+}
+
+/**
+ * How much of the coming year a vaccine still counts, from 0 to 1. A year or more is 1. Null if it
+ * has run out or has no date on record.
+ */
+export function yearLeft(due: string | null, today: string): number | null {
+  if (due === null || due < today) return null
+  return Math.min(daysBetween(today, due) / 365, 1)
 }
 
 /** When a med is due, after how often it repeats: `next Jan 1` or `overdue 6 days`. */

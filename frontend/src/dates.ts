@@ -47,11 +47,6 @@ export function nearDay(day: string, today: string): string {
   return isClear ? shortDay(day) : longDay(day)
 }
 
-/** `Jan 2027` */
-export function monthOf(day: string): string {
-  return format(day, { month: 'short', year: 'numeric' })
-}
-
 /** `January 1` */
 export function monthDay(day: string): string {
   return format(day, { month: 'long', day: 'numeric' })
@@ -81,6 +76,17 @@ export function age(birthDate: string | null, isEstimate: boolean, today: string
   if (months < 12) return `${about}${months} ${months === 1 ? 'month' : 'months'} old`
   const years = Math.floor(months / 6) / 2
   return `${about}${years} ${years === 1 ? 'year' : 'years'} old`
+}
+
+/**
+ * `33 days left`, `4 months left` or `2.5 years left`. Rounded down, so that it never promises
+ * more time than there is.
+ */
+export function timeLeft(due: string, today: string): string {
+  const say = (number: number, unit: string) => `${number} ${unit}${number === 1 ? '' : 's'} left`
+  const months = fullMonths(today, due)
+  if (months < 2) return say(daysBetween(today, due), 'day')
+  return months < 24 ? say(months, 'month') : say(Math.floor(months / 6) / 2, 'year')
 }
 
 function fullMonths(from: string, to: string): number {

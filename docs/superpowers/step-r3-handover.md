@@ -13,7 +13,8 @@ plan differ, this file is newer. The notes in [step-r2-handover.md](step-r2-hand
 ## What changed
 
 - `Dog.tsx` holds the names and loads the data. Each section is a file in `screens/dog/`.
-- `coverage.ts` places the vaccine bars, only from dates on record. `CoverageBar.tsx` draws them.
+- `Vaccines.tsx` puts late vaccines first, then those without a date, then the soonest to run out.
+  Each has the time left in words and as a bar, from `words.ts`.
 - `useMarkGiven.ts` holds the code behind `Mark given` and `Undo`, moved out of `Today.tsx`. With
   `isPart` it logs one dog of a shared med.
 - `history.ts` groups records by day, and says the clinic and who added them once if they agree.
@@ -23,8 +24,9 @@ The server and the API were not changed. Nor were Undo, the double-tap guard or 
 
 ## Changed from the plan
 
-- **The `Today` mark** is behind the bars, not over them as drawn. Over them it cut short bars and
-  the ring in two, and the owner said that the bars looked odd.
+- **The vaccine bars** show only the time left: they start today, and a full one is a year or more.
+  The drawn ones ran from dose to due date on one shared scale. The owner found that they said
+  little, and chose this instead. `coverage.ts` and `CoverageBar.tsx` are gone again.
 - **Weights from only one day** have no chart, only the date beside the weight. A dot alone in an
   empty space said nothing.
 - **`--chart-fill` stays,** because the `Already logged` note on the forms uses it. It can go in R4.
@@ -35,6 +37,7 @@ The server and the API were not changed. Nor were Undo, the double-tap guard or 
 - Those in the plan, for the reasons there.
 - `dog.spec.ts`, the chart: with one weight it now expects the date and no chart. The plan kept the
   chart there.
+- `dog.spec.ts`, `settings.spec.ts` and `words.test.ts`: the time left, the new order and the new bar.
 - `sometimes.spec.ts`: the new words for a vaccine with no record.
 - **`proof.spec.ts`, "the summary is shared, or downloaded",** which failed now and then in R2 with
   no cause found. When a new offline copy is saved, the Share button is disabled for about a

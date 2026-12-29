@@ -418,7 +418,7 @@ for (const { path, open } of FULL_FORMS) {
     ])
     await page.goto(`/dogs/${dog.id}`)
     await expect(page.getByRole('region', { name: 'Vaccines' }).getByRole('listitem')).toHaveText(
-      /^Leptospirosis Until /,
+      /^Leptospirosis \d months left Until /,
     )
     await expect(page.getByRole('region', { name: 'History' })).toContainText('Leptospirosis')
     await page.goto('/')

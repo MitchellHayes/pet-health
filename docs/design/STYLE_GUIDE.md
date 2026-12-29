@@ -102,20 +102,19 @@ Weight 700 is not used for headings. Size and space do that job.
 
 | Status | Mark | Words on the profile | Words on Proof |
 | --- | --- | --- | --- |
-| Current | Filled teal check | Until Oct 14, 2029 | Until Oct 14, 2029 |
-| Due soon | Clock | Due in 14 days | Until Jan 11, 2027 |
+| Current | Filled teal check | 2.5 years left, Until Oct 14, 2029 | Until Oct 14, 2029 |
+| Due soon | Clock | 14 days left, Until Jan 11, 2027 | Until Jan 11, 2027 |
 | Overdue | Filled red triangle | Expired Dec 22 for a vaccine, Overdue 6 days for a med | Expired Dec 22, 2026 |
 | Date needed | Question mark | Date needed | Date needed |
 | Not given | Empty ring | No record, due Jan 18. If late, the warning mark and No record, was due Dec 22 | No record |
 
 On the profile, a current vaccine's bar is its mark, so it needs no icon.
 
-**Coverage bar.** One for each vaccine on the profile. The bar runs from the day it was given to the printed due date, and a tick marks today. The tick is behind the bar and a little taller, so it never cuts a short bar or a ring in two.
-- All of a dog's bars share one scale: from shortly before the oldest dose shown to shortly after the last due date. It always holds today.
-- Under the bars are the first month, `Today` and the last month. A month that would run into `Today` is left out.
-- Teal if current or due soon, red if expired. Never given is an empty ring on its due date. With no due date, show only a dot on the day it was given.
+**Time left bar.** One for each vaccine on the profile, under its name and words. It starts today, and a full one is a year or more. The ends are labeled once, under the last bar.
+- Teal if current or due soon. If it has expired, or has no record or no due date, only the empty track shows.
+- It replaces the coverage bar in `NewDog` and `NewEnzo`, which ran from the dose to the due date on one scale for all. There the longest vaccine always filled the line, and the next to run out was the hardest to see.
 - It is decoration for screen readers (`aria-hidden`), because the words beside it say the same.
-- It draws printed dates only. It never works one out.
+- It goes by dates on record only. It never works one out.
 
 **30-day ruler.** On Today, above the list. One tick a day, and a dot in the dog's color for each due date. Dots on the same day sit side by side. If nothing is due within 30 days, leave it out.
 - It runs from today, a taller tick, to the day 30 days ahead. A dog has one dot a day, also with two things due. A dog other than Takumi and Enzo gets `--muted`.
@@ -149,6 +148,8 @@ On the profile, a current vaccine's bar is its mark, so it needs no icon.
 
 **Dog profile.** Vaccines come first, then weight, meds, history and other paperwork.
 - A vaccine's row opens the form to log it. `Date needed` opens the form where the date goes. `Vaccine proof` is a row under the vaccines.
+- Late vaccines come first, then those without a date, then whatever runs out soonest.
+- Time left is in days below two months, in months below two years, then in half years. It is rounded down.
 - `Expired` is only for a vaccine that was given. One that never was has nothing to expire.
 - `+` in the tab bar opens the form with the dog on the page chosen.
 - A med has `Mark given` when it would on Today, but it logs only the dog on the page.

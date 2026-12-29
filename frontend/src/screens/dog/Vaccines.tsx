@@ -1,14 +1,11 @@
-import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import { CoverageBar, CoverageMonths } from '../../components/CoverageBar'
 import { StatusMark } from '../../components/StatusMark'
-import { coverage } from '../../coverage'
 import { dueDateLink } from '../../forms/dueDate'
 import type { CareItem } from '../../types'
-import { vaccineText } from '../../words'
+import { vaccineText, yearLeft } from '../../words'
 
-/** The vaccines that are tracked, with how long each one counts. Whatever is overdue comes first. */
+/** The vaccines that are tracked, with how long each one still counts. */
 export function Vaccines({
   dogId,
   current,
@@ -21,11 +18,9 @@ export function Vaccines({
   items: CareItem[]
   today: string
 }) {
-  const isLate = (item: CareItem) => item.status === 'overdue'
   const shown = items
     .filter((item) => item.active && item.kind === 'shot')
-    .sort((a, b) => Number(isLate(b)) - Number(isLate(a)))
-  const scale = coverage(shown, today)
+    .sort(byUrgency)
   return (
     <section aria-labelledby="shot">
       <div className="section-title">
@@ -36,15 +31,16 @@ export function Vaccines({
       {shown.length > 0 && (
         <>
           <ul className="vaccines">
-            {shown.map((item, index) => (
+            {shown.map((item) => (
               <li key={item.id}>
-                <Vaccine item={item} today={today}>
-                  <CoverageBar bar={scale.bars[index]} today={scale.today} />
-                </Vaccine>
+                <Vaccine item={item} today={today} />
               </li>
             ))}
           </ul>
-          <CoverageMonths scale={scale} />
+          <p className="time-scale" aria-hidden="true">
+            <span>Today</span>
+            <span>1 year or more</span>
+          </p>
         </>
       )}
       <Link to={`/proof/${dogId}`} className="proof-link">
@@ -57,34 +53,40 @@ export function Vaccines({
   )
 }
 
+/** Late ones first, then those without a date, then whatever runs out soonest. */
+function byUrgency(a: CareItem, b: CareItem): number {
+  const place = ({ status, next_due }: CareItem) =>
+    status === 'overdue' ? 0 : status === 'date_needed' || next_due === null ? 1 : 2
+  return place(a) - place(b) || (a.next_due ?? '').localeCompare(b.next_due ?? '')
+}
+
 /** Opens the form to log it, or the place for its due date if that is what is missing. */
-function Vaccine({
-  item,
-  today,
-  children,
-}: {
-  item: CareItem
-  today: string
-  children: ReactNode
-}) {
+function Vaccine({ item, today }: { item: CareItem; today: string }) {
   const needsDate = item.status === 'date_needed'
-  const given = item.latest_events.length > 0
-  const words = vaccineText(item, today)
+  const { words, until } = vaccineText(item, today)
   const target = needsDate
     ? dueDateLink(item.id, item.latest_events.at(-1)?.id ?? null)
     : { to: `/add?type=shot&dog=${item.dog_id}&item=${item.id}` }
-  // For the others the bar is the mark.
-  const hasMark = item.status === 'overdue' || needsDate || (item.status === 'due_soon' && given)
+  // With no record it isn't current or soon to expire, whenever it is due.
+  const hasRecord = item.latest_events.length > 0
+  const status = hasRecord || needsDate || item.status === 'overdue' ? item.status : 'not_given'
+  const left = hasRecord ? yearLeft(item.next_due, today) : null
   return (
     <Link {...target} className="vaccine">
+      <strong>{item.name}</strong>{' '}
       <span className="vaccine-words">
-        <strong>{item.name}</strong>{' '}
-        <span className={hasMark ? `status-words ${item.status}` : 'status-words'}>
-          {hasMark && <StatusMark status={item.status} size={16} />}
+        <span className={`status-words ${status}`}>
+          {/* For the current ones the bar is the mark. */}
+          {status !== 'current' && <StatusMark status={status} size={16} />}
           {words}
         </span>
+        {until && ' '}
+        {until && <span className="muted">{until}</span>}
       </span>
-      {children}
+      {/* Decoration: the words say the same. */}
+      <span className="time-left" aria-hidden="true">
+        {left !== null && <span style={{ width: `${left * 100}%` }} />}
+      </span>
       <span className="visually-hidden">. {needsDate ? 'Add it' : 'Log it'}</span>
     </Link>
   )

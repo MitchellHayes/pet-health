@@ -1506,10 +1506,6 @@ details[open] summary {
   list-style: none;
 }
 
-.vaccines {
-  gap: 18px;
-}
-
 /* With a tall text the button goes under the words, and stays on the right. */
 .meds .given-today {
   margin-left: auto;
@@ -1519,28 +1515,71 @@ details[open] summary {
   border-top: 1px solid var(--divider);
 }
 
+/* What it says goes under the name when there isn't room for both on one line. */
 .vaccine {
   display: flex;
-  flex-direction: column;
-  gap: 9px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
   min-height: 44px;
   color: var(--text);
   text-decoration: none;
-}
-
-/* The words go under the name when there isn't room for both on one line. */
-.vaccine-words {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 12px;
   overflow-wrap: break-word;
 }
 
-.vaccine-words > * {
+.vaccine > strong,
+.vaccine-words {
   min-width: 0;
   max-width: 100%;
+}
+
+.vaccine-words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  text-align: right;
+}
+
+@container (max-width: 16rem) {
+  .vaccine-words {
+    text-align: left;
+  }
+}
+
+.vaccine-words .muted {
+  font-size: 0.875rem;
+}
+
+.vaccines {
+  gap: 20px;
+}
+
+/* How much of the coming year it still counts. */
+.time-left {
+  flex: 0 0 100%;
+  height: 8px;
+  margin-top: 8px;
+  border-radius: 4px;
+  background: var(--track);
+}
+
+/* Even on its last day there is something to see. */
+.time-left span {
+  display: block;
+  min-width: 8px;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--accent);
+}
+
+.time-scale {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.8125rem;
 }
 
 .vaccine strong {
@@ -1551,11 +1590,11 @@ details[open] summary {
   font-size: 0.9375rem;
 }
 
-.vaccine .status-words.due_soon,
-.vaccine .status-words.date_needed {
+.vaccine .status-words:not(.not_given) {
   font-weight: 600;
 }
 
+.vaccine .status-words.current,
 .vaccine .status-words.due_soon {
   color: var(--text);
 }
@@ -1567,77 +1606,6 @@ details[open] summary {
 .status-words .status-mark {
   margin-right: 6px;
   vertical-align: -2px;
-}
-
-/* A line of time with today on it, and on that how long one vaccine counts. */
-.coverage {
-  position: relative;
-  display: block;
-  height: 14px;
-  background: linear-gradient(var(--track), var(--track)) center / 100% 2px no-repeat;
-}
-
-.coverage span {
-  position: absolute;
-}
-
-.coverage-bar {
-  top: 3px;
-  min-width: 8px;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--accent);
-}
-
-.coverage-bar.late {
-  background: var(--overdue-accent);
-}
-
-.coverage-dot {
-  top: 1px;
-  width: 12px;
-  height: 12px;
-  margin-left: -6px;
-  border: 2px solid var(--muted);
-  border-radius: 6px;
-  background: var(--background);
-}
-
-.coverage-dot.given {
-  background: var(--muted);
-}
-
-.coverage-today {
-  top: -3px;
-  width: 2px;
-  height: 20px;
-  margin-left: -1px;
-  border-radius: 1px;
-  background: var(--text);
-}
-
-.coverage-months {
-  position: relative;
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 1.4em;
-  margin-top: 6px;
-  color: var(--muted);
-  font-size: 0.8125rem;
-}
-
-.coverage-months strong {
-  position: absolute;
-  color: var(--text);
-  transform: translateX(-50%);
-}
-
-@container (max-width: 16rem) {
-  /* No room for more than today. */
-  .coverage-months span {
-    visibility: hidden;
-  }
 }
 
 .proof-link {

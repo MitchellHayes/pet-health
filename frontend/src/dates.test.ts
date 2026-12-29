@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { age, daysBetween, fullDay, longDay, shortDay } from './dates'
+import { age, daysBetween, fullDay, longDay, shortDay, timeLeft } from './dates'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -51,4 +51,19 @@ describe('age', () => {
   it('is empty with no birth date', () => {
     expect(age(null, false, '2027-01-15')).toBe('')
   })
+})
+
+describe('timeLeft', () => {
+  it.each([
+    ['2026-12-29', '1 day left'],
+    ['2027-01-30', '33 days left'],
+    // A day short of two months, and then two.
+    ['2027-02-27', '61 days left'],
+    ['2027-02-28', '2 months left'],
+    ['2027-05-21', '4 months left'],
+    ['2028-07-11', '18 months left'],
+    ['2028-12-27', '23 months left'],
+    ['2028-12-28', '2 years left'],
+    ['2029-10-14', '2.5 years left'],
+  ])('until %s is "%s"', (due, words) => expect(timeLeft(due, '2026-12-28')).toBe(words))
 })
