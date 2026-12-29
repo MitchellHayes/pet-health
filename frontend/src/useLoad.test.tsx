@@ -21,6 +21,8 @@ beforeEach(async () => {
   vi.stubGlobal(
     'fetch',
     (url: string) =>
+      // A request that fails makes the app look whether the server is there at all.
+      url === '/api/me' ||
       new Promise<Response>((resolve, reject) => {
         requests.push({
           url,

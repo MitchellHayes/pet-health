@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } f
 import { ApiError, SessionExpiredError } from '../api'
 import { longDate } from '../dates'
 import { MAX_SIZE, TOO_BIG, upload } from '../files'
+import { useOnline } from '../online'
 import { useSession } from '../session'
 import type { DocumentInfo } from '../types'
 import { useLoad } from '../useLoad'
@@ -49,6 +50,7 @@ export function Attach({
   const [choosing, setChoosing] = useState(false)
   const { check } = useSession()
   const message = useMessage()
+  const online = useOnline()
   const input = useRef<HTMLInputElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const abort = useRef<AbortController | null>(null)
@@ -125,7 +127,12 @@ export function Attach({
   }
 
   const pick = (label: string, className: string) => (
-    <button type="button" className={className} onClick={() => input.current!.click()}>
+    <button
+      type="button"
+      className={className}
+      disabled={!online}
+      onClick={() => input.current!.click()}
+    >
       {className === 'attach-button' && (
         <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
           <path d="M3 8 H8 L10 5 H16 L18 8 H23 V21 H3Z" />
@@ -198,7 +205,12 @@ export function Attach({
             </div>
           )}
           {current?.error && canRetry(current.error) && (
-            <button type="button" className="button" onClick={() => void start(current.file)}>
+            <button
+              type="button"
+              className="button"
+              disabled={!online}
+              onClick={() => void start(current.file)}
+            >
               Try again
             </button>
           )}

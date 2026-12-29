@@ -287,7 +287,7 @@ export function EventForm({
           </Field>
         </div>
       </details>
-      <button type="submit" className="button large" disabled={submit.saving || uploading}>
+      <button type="submit" className="button large" disabled={submit.blocked || uploading}>
         {event ? 'Save' : kind === 'shot' ? 'Save vaccine' : 'Save dose'}
       </button>
       {asking && (

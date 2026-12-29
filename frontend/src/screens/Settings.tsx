@@ -210,7 +210,7 @@ function NotTracked({
               type="button"
               className="button secondary"
               aria-describedby={`stopped-${item.id}`}
-              disabled={submit.saving}
+              disabled={submit.blocked}
               onClick={() => trackAgain(item)}
             >
               Track again
@@ -382,7 +382,7 @@ function StopOrDelete({
         <button
           type="button"
           className={given ? 'button secondary' : 'button danger'}
-          disabled={saving || submit.saving}
+          disabled={saving || submit.blocked}
           onClick={() => {
             if (!given) setAsking('delete')
             // It saves the item as it was, so anything typed above would be lost.

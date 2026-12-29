@@ -1,15 +1,17 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 
-import { ApiError } from '../api'
+import { ApiError, apiBlob, SessionExpiredError, UnreachableError } from '../api'
 import { DogFace } from '../components/DogFace'
 import { Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
 import { PagesDialog } from '../components/Pages'
-import { ShareButton } from '../components/ShareButton'
+import { ShareButton, type ShareFile } from '../components/ShareButton'
 import { StatusMark } from '../components/StatusMark'
-import { longDay } from '../dates'
-import { summaryPath, useFile } from '../files'
+import { longDay, moment } from '../dates'
+import { loadFile } from '../files'
+import { originalPath, summaryPath } from '../paths'
+import { filesOf, reasonFor, savedFile, sync, useSavedProof } from '../proofStore'
 import { statusOn, todayIn } from '../status'
 import { lastProof } from '../storage'
 import type { DocumentInfo, Dog, Proof, ProofVaccine } from '../types'
@@ -17,11 +19,18 @@ import { useLoad } from '../useLoad'
 import { proofText, rabiesText } from '../words'
 import { SeeDogs } from './Missing'
 
+/** The dogs, from the server or as they were saved on the phone. */
+function useDogs() {
+  const { data, error, reload } = useLoad<Dog[]>('/dogs')
+  const { copy } = useSavedProof()
+  return { dogs: data ?? copy?.dogs, isEmpty: data?.length === 0, error, reload }
+}
+
 /** `/proof` shows the dog that was shown last, or the first one. */
 export function FirstProof() {
-  const { data, error, reload } = useLoad<Dog[]>('/dogs')
-  if (data?.length === 0) return <Navigate to="/setup" replace />
-  const dog = data && (data.find((each) => String(each.id) === lastProof.get()) ?? data[0])
+  const { dogs, isEmpty, error, reload } = useDogs()
+  if (isEmpty) return <Navigate to="/setup" replace />
+  const dog = dogs?.find((each) => String(each.id) === lastProof.get()) ?? dogs?.[0]
   if (dog) return <Navigate to={`/proof/${dog.id}`} replace />
   return (
     <ProofScreen>
@@ -31,16 +40,24 @@ export function FirstProof() {
   )
 }
 
-/** What a front desk asks for: rabies first, then every other vaccine. */
+/**
+ * What a front desk asks for: rabies first, then every other vaccine. The copy on the phone shows
+ * at once, and the server's answer replaces it.
+ */
 export function DogProof() {
   const { dogId } = useParams()
-  const dogs = useLoad<Dog[]>('/dogs')
-  const { data: proof, error, reload } = useLoad<Proof>(`/dogs/${dogId}/vaccine-proof`)
+  const { dogs, isEmpty } = useDogs()
+  const { copy } = useSavedProof()
+  const { data, error, reload } = useLoad<Proof>(`/dogs/${dogId}/vaccine-proof`)
+  const saved = copy?.proofs[dogId!]
+  const proof = data ?? saved
+  const shownId = proof?.dog.id
 
   useEffect(() => {
-    if (proof) lastProof.set(String(proof.dog.id))
-  }, [proof])
+    if (shownId !== undefined) lastProof.set(String(shownId))
+  }, [shownId])
 
+  if (isEmpty) return <Navigate to="/setup" replace />
   if (error instanceof ApiError && [404, 422].includes(error.status)) {
     return (
       <ProofScreen>
@@ -52,9 +69,11 @@ export function DogProof() {
   return (
     <ProofScreen>
       <Heading title="Vaccine proof" />
-      {dogs.data && dogs.data.length > 1 && (
+      {/* With nothing to show, the error below says enough. */}
+      {proof && <SavedLine isSaved={saved !== undefined} />}
+      {dogs && dogs.length > 1 && (
         <nav aria-label="Choose a dog" className="segments">
-          {dogs.data.map((each) => (
+          {dogs.map((each) => (
             <Link
               key={each.id}
               to={`/proof/${each.id}`}
@@ -67,9 +86,42 @@ export function DogProof() {
           ))}
         </nav>
       )}
-      {error && <LoadError error={error} reload={reload} />}
-      {proof && <Vaccines key={proof.dog.id} proof={proof} />}
+      {/* An old answer is still proof, and the line above says how old it is. */}
+      {error && !proof && <LoadError error={error} reload={reload} />}
+      {proof && <Vaccines key={proof.dog.id} proof={proof} fresh={data} saved={saved} />}
     </ProofScreen>
+  )
+}
+
+/** Whether this dog's proof would open without a connection. It never says so too early. */
+function SavedLine({ isSaved }: { isSaved: boolean }) {
+  const { copy, saving, problem } = useSavedProof()
+  // With no connection or session, the older copy is all there can be, and it is whole.
+  const isStuck =
+    problem !== null &&
+    !(problem instanceof UnreachableError || problem instanceof SessionExpiredError)
+  const isGood = isSaved && !isStuck
+  const updated = copy && moment(copy.savedAt)
+  return (
+    <div className="saved-line">
+      <p aria-live="polite" className={isGood ? 'is-saved' : undefined}>
+        {isGood && <StatusMark status="current" size={18} />}
+        <span>
+          {isGood
+            ? `Saved offline, updated ${updated}`
+            : saving
+              ? 'Saving for offline…'
+              : isSaved
+                ? `Not saved offline since ${updated}. ${reasonFor(problem!)}`
+                : `Not saved offline. ${problem ? reasonFor(problem) : ''}`}
+        </span>
+      </p>
+      {!isGood && !saving && (
+        <button type="button" className="button secondary" onClick={() => void sync()}>
+          Try again
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -95,10 +147,74 @@ function useToday(timeZone: string): string {
   return today
 }
 
-function Vaccines({ proof }: { proof: Proof }) {
+/**
+ * The summary PDF, and the day it was made. The one on the phone will do only if it says the same
+ * as the screen.
+ */
+function useSummary(proof: Proof, fresh?: Proof, saved?: Proof) {
+  const path = summaryPath(proof.dog.id)
+  const { copy } = useSavedProof()
+  const [made, setMade] = useState<{ blob: Blob; day: string } | null>(null)
+  const [error, setError] = useState<Error | null>(null)
+  const [tries, setTries] = useState(0)
+
+  useEffect(() => {
+    let isCurrent = true
+    setError(null)
+    setMade(null)
+    async function load() {
+      const isSame = saved && (!fresh || JSON.stringify(fresh) === JSON.stringify(saved))
+      const kept = isSame ? await savedFile(path) : null
+      if (kept) return { blob: kept, day: saved!.today }
+      return { blob: await apiBlob(path), day: proof.today }
+    }
+    load().then(
+      (result) => isCurrent && setMade(result),
+      (problem: Error) => isCurrent && setError(problem),
+    )
+    return () => {
+      isCurrent = false
+    }
+    // A new copy, or a new answer, may come with another summary.
+  }, [path, fresh, copy, tries])
+
+  return { made, error, reload: () => setTries((count) => count + 1) }
+}
+
+/** The rabies paperwork and the summary, or nothing until all of it has loaded. */
+function useToKeep(proof: Proof, summary?: ShareFile): ShareFile[] | undefined {
+  const [certificates, setCertificates] = useState<ShareFile[]>()
+  const { copy } = useSavedProof()
+  const files = filesOf({ ...proof, vaccines: proof.vaccines.filter((each) => each.is_rabies) })
+  const ids = files.map((each) => each.id).join()
+  useEffect(() => {
+    let isCurrent = true
+    setCertificates(undefined)
+    Promise.all(
+      files.map(async (file) => ({
+        blob: await loadFile(originalPath(file.id)),
+        name: file.original_name,
+      })),
+    ).then(
+      (loaded) => isCurrent && setCertificates(loaded),
+      // It comes with the next copy.
+      () => {},
+    )
+    return () => {
+      isCurrent = false
+    }
+  }, [ids, copy])
+  return certificates && summary && [...certificates, summary]
+}
+
+function Vaccines({ proof, fresh, saved }: { proof: Proof; fresh?: Proof; saved?: Proof }) {
   const { dog } = proof
   const today = useToday(proof.tz)
-  const summary = useFile(summaryPath(dog.id))
+  const { made, error, reload } = useSummary(proof, fresh, saved)
+  const summary = made
+    ? { blob: made.blob, name: `${dog.name} vaccine summary ${made.day}.pdf` }
+    : undefined
+  const toKeep = useToKeep(proof, summary)
   // Not the server's status, which was right on the day it answered.
   const vaccines = proof.vaccines.map((each) => ({
     ...each,
@@ -144,22 +260,22 @@ function Vaccines({ proof }: { proof: Proof }) {
         )}
       </section>
       <ShareButton
-        files={
-          summary.blob && [
-            { blob: summary.blob, name: `${dog.name} vaccine summary ${proof.today}.pdf` },
-          ]
-        }
+        files={summary && [summary]}
         label="Share vaccine summary"
         className="button secondary ink large"
       />
-      {summary.error && (
+      {error && !(error instanceof SessionExpiredError) && (
         <div className="card">
-          <p role="alert">Couldn't load the summary. {summary.error.message}</p>
-          <button type="button" className="button" onClick={summary.reload}>
+          <p role="alert">Couldn't load the summary. {error.message}</p>
+          <button type="button" className="button" onClick={reload}>
             Try again
           </button>
         </div>
       )}
+      <div className="keep-copy">
+        <ShareButton files={toKeep} label="Save a copy to Files" className="button quiet" />
+        <p className="hint">An iPhone can clear what an app has saved. A copy in Files stays.</p>
+      </div>
     </>
   )
 }

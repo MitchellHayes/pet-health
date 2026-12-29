@@ -1,5 +1,7 @@
 import { useState } from 'react'
 
+export type ShareFile = { blob: Blob; name: string }
+
 /**
  * Opens the phone's share sheet with a file, which is also where it can be saved. Browsers
  * without one download it. The file has to be there before the tap, because an iPhone refuses
@@ -11,7 +13,7 @@ export function ShareButton({
   className = 'button secondary',
 }: {
   /** Undefined until they have loaded. */
-  files: { blob: Blob; name: string }[] | undefined
+  files: ShareFile[] | undefined
   label: string
   className?: string
 }) {

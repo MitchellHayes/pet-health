@@ -73,7 +73,7 @@ export function WeightForm({
         </Field>
       </div>
       <AlreadyLogged day={day} count={form.sameDay.length} />
-      <button type="submit" className="button large" disabled={submit.saving}>
+      <button type="submit" className="button large" disabled={submit.blocked}>
         {weight ? 'Save' : 'Save weight'}
       </button>
     </form>

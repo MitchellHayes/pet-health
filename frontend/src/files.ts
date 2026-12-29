@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { ApiError, apiBlob, apiError, apiFetch, SessionExpiredError, UnreachableError } from './api'
+import { savedFile } from './proofStore'
 import { useSession } from './session'
 import type { DocumentInfo } from './types'
 
@@ -8,15 +9,6 @@ import type { DocumentInfo } from './types'
 export const MAX_SIZE = 25 * 1024 * 1024
 
 export const TOO_BIG = 'Files can be up to 25 MB'
-
-/** Where the picture of a page is, counted from 1. */
-export const pagePath = (id: number, page: number) => `/documents/${id}/pages/${page}`
-
-/** Where the file itself is, as it was uploaded. */
-export const originalPath = (id: number) => `/documents/${id}/file`
-
-/** Where a dog's summary PDF is. */
-export const summaryPath = (dogId: number) => `/dogs/${dogId}/vaccine-summary.pdf`
 
 /**
  * Uploads a file for a dog. `onProgress` hears how much of it has been sent, from 0 to 1.
@@ -54,9 +46,14 @@ export async function upload(
   return (await answer.json()) as DocumentInfo
 }
 
+/** An uploaded file or a picture of its page, which never change. From the phone if it has it. */
+export async function loadFile(path: string): Promise<Blob> {
+  return (await savedFile(path)) ?? apiBlob(path)
+}
+
 type Loaded = { path: string; blob?: Blob; url?: string; error?: Error }
 
-/** A file from the API, and an address to show it from for as long as the component is there. */
+/** An uploaded file or a picture of its page, and an address to show it from for as long as the component is there. */
 export function useFile(path: string | null): {
   blob?: Blob
   url?: string
@@ -71,7 +68,7 @@ export function useFile(path: string | null): {
     if (path === null) return
     let isCurrent = true
     let url: string | undefined
-    apiBlob(path).then(
+    loadFile(path).then(
       (blob) => {
         if (!isCurrent) return
         url = URL.createObjectURL(blob)

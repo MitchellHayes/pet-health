@@ -182,17 +182,17 @@ test('an error for a field that is not on the screen is still shown', async ({ p
   await expect(page.getByText('Request failed')).toHaveCount(0)
 })
 
-test('a lost connection or expired session keeps what was typed', async ({ page, context }) => {
+test('a lost request or expired session keeps what was typed', async ({ page }) => {
   await page.goto('/setup')
   await fillDog(page, 'Takumi')
 
-  await context.setOffline(true)
+  await page.route('**/api/dogs', (route) => route.abort())
   await button(page, 'Add dog').click()
   const problem = page.getByRole('alert')
   await expect(problem).toHaveText("Can't reach the server. Check your connection.")
   await expect(problem).toBeFocused()
   await expect(field(page, 'Name')).toHaveValue('Takumi')
-  await context.setOffline(false)
+  await page.unroute('**/api/dogs')
 
   await page.route('**/api/dogs', (route) => route.fulfill({ status: 401, json: { detail: 'No' } }))
   await button(page, 'Add dog').click()

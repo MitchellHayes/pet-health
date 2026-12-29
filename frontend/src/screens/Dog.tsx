@@ -12,6 +12,7 @@ import { StatusMark } from '../components/StatusMark'
 import { WeightChart } from '../components/WeightChart'
 import { age, longDate, longDay } from '../dates'
 import { dueDateLink } from '../forms/dueDate'
+import { useOnline } from '../online'
 import { useSession } from '../session'
 import type {
   CareEvent,
@@ -35,7 +36,7 @@ export function FirstDog() {
   return (
     <>
       <Heading title="Dogs" />
-      <LoadError error={error} reload={reload} />
+      <LoadError error={error} reload={reload} offersProof />
     </>
   )
 }
@@ -117,7 +118,7 @@ export function Dog() {
         )}
       </header>
       <div className="profile">
-        {error && <LoadError error={error} reload={reload} />}
+        {error && <LoadError error={error} reload={reload} offersProof />}
         {dog && isLoaded && (
           <>
             <WeightCard key={dog.id} name={dog.name} weights={weights.data!} />
@@ -285,6 +286,7 @@ function OtherPaperwork({ documents }: { documents: DocumentInfo[] }) {
   const { check } = useSession()
   const [asking, setAsking] = useState<DocumentInfo | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const online = useOnline()
 
   async function remove({ id, original_name: name }: DocumentInfo) {
     setAsking(null)
@@ -333,7 +335,7 @@ function OtherPaperwork({ documents }: { documents: DocumentInfo[] }) {
               type="button"
               className="button quiet"
               aria-label={`Delete ${each.original_name}`}
-              disabled={deleting}
+              disabled={deleting || !online}
               onClick={() => setAsking(each)}
             >
               Delete

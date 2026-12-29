@@ -11,6 +11,7 @@ import { StatusMark } from '../components/StatusMark'
 import { fullDay, longDay, shortDay } from '../dates'
 import { dueDateLink } from '../forms/dueDate'
 import { markGiven } from '../markGiven'
+import { useOnline } from '../online'
 import { useSession } from '../session'
 import { makeStore } from '../store'
 import type { CareEvent, CareItem, Entry, Today as Answer } from '../types'
@@ -29,10 +30,11 @@ export function Today() {
   const message = useMessage()
   const { check } = useSession()
   const busy = saving.use()
+  const online = useOnline()
 
   async function give(entry: Entry, event: MouseEvent<HTMLButtonElement>) {
     // The second click of a double tap, which may arrive after the first has been saved.
-    if (event.detail > 1 || saving.get() !== null) return
+    if (event.detail > 1 || saving.get() !== null || !online) return
     const button = event.currentTarget
     const dogs = data!.dogs.length
     saving.set(entryKey(entry))
@@ -130,6 +132,7 @@ export function Today() {
         entry={entry}
         dogs={data!.dogs.length}
         busy={busy}
+        online={online}
         onGive={give}
       />
     ))
@@ -148,7 +151,7 @@ export function Today() {
         </div>
         <Heading title="Today">{data?.headline}</Heading>
       </header>
-      {error && <LoadError error={error} reload={reload} />}
+      {error && <LoadError error={error} reload={reload} offersProof />}
       {data && (
         <>
           <section className="rings" aria-label="Vaccines up to date">
@@ -202,11 +205,13 @@ function EntryRow({
   entry,
   dogs,
   busy,
+  online,
   onGive,
 }: {
   entry: Entry
   dogs: number
   busy: string | null
+  online: boolean
   onGive(entry: Entry, event: MouseEvent<HTMLButtonElement>): void
 }) {
   const { days, due, kind, name } = entry
@@ -293,7 +298,7 @@ function EntryRow({
           <button
             type="button"
             className={needsDate ? 'button secondary' : look}
-            aria-disabled={busy !== null}
+            aria-disabled={busy !== null || !online}
             onClick={(event) => onGive(entry, event)}
           >
             {busy === entryKey(entry) ? 'Saving…' : 'Mark given'}

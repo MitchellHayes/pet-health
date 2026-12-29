@@ -7,8 +7,12 @@ import { createRoot } from 'react-dom/client'
 
 import App from './App.tsx'
 import { resume } from './forms/useDraft.ts'
+import { watchConnection } from './online.ts'
+import { keepProof } from './proofStore.ts'
 
 resume()
+watchConnection()
+keepProof()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

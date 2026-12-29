@@ -1,4 +1,5 @@
-import { originalPath, pagePath, useFile } from '../files'
+import { useFile } from '../files'
+import { originalPath, pagePath } from '../paths'
 import type { DocumentInfo } from '../types'
 import { Modal } from './Modal'
 import { ShareButton } from './ShareButton'

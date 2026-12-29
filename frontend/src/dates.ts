@@ -28,6 +28,19 @@ export function longDate(moment: string): string {
   }).format(new Date(moment))
 }
 
+/** A moment written with its time, where the phone is: `Jan 1 at 7:42 PM` */
+export function moment(written: string): string {
+  const date = new Date(written)
+  const time = new Intl.DateTimeFormat('en-US', { timeStyle: 'short' }).format(date)
+  const day = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    // Only when it could be mistaken.
+    year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+  }).format(date)
+  return `${day} at ${time}`
+}
+
 /** `Friday, January 1` */
 export function fullDay(day: string): string {
   return format(day, { weekday: 'long', month: 'long', day: 'numeric' })

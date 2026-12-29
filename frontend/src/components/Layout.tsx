@@ -1,7 +1,8 @@
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useLocation } from 'react-router'
 
 import { usePending } from '../forms/pending'
 import { useForgetDrafts } from '../forms/useDraft'
+import { useOnline } from '../online'
 import { MessageRegion } from './Message'
 
 /** What is around every screen. */
@@ -13,9 +14,23 @@ export function Layout() {
         <Outlet />
       </main>
       <div className="dock">
+        <OfflineNote />
         <MessageRegion />
         <TabBar />
       </div>
+    </div>
+  )
+}
+
+/** Why every save button is disabled. The proof screens have none, and say what they have saved. */
+function OfflineNote() {
+  const online = useOnline()
+  const { pathname } = useLocation()
+  return (
+    <div aria-live="polite">
+      {!online && !pathname.startsWith('/proof') && (
+        <p className="offline-note">You're offline, so nothing can be saved.</p>
+      )}
     </div>
   )
 }

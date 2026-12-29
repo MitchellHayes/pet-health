@@ -238,7 +238,7 @@ function DeleteRecord({
       <button
         type="button"
         className="button danger"
-        disabled={disabled || submit.saving}
+        disabled={disabled || submit.blocked}
         onClick={() => setAsking(true)}
       >
         Delete

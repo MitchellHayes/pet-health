@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 
 import { ApiError, mayHaveHappened } from '../api'
+import { useOnline } from '../online'
 import { useSession } from '../session'
 import { reloadShown } from '../useLoad'
 
@@ -11,6 +12,7 @@ import { reloadShown } from '../useLoad'
  */
 export function useSubmit(onSaving?: (saving: boolean) => void) {
   const { check } = useSession()
+  const online = useOnline()
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [problem, setProblem] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -122,6 +124,8 @@ export function useSubmit(onSaving?: (saving: boolean) => void) {
     errors,
     problem,
     saving,
+    /** Whether its save button has to wait: for this save, or for a connection. */
+    blocked: saving || !online,
     validate,
     run,
     clear,

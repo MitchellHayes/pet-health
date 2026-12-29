@@ -299,7 +299,7 @@ export function ItemForm({
       <button
         type={short ? 'button' : 'submit'}
         className="button large"
-        disabled={submit.saving}
+        disabled={submit.blocked}
         onClick={short ? save : undefined}
       >
         {item ? 'Save' : kind === 'shot' ? 'Add vaccine' : 'Add med'}

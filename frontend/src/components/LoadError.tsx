@@ -1,10 +1,22 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 
-import { SessionExpiredError } from '../api'
+import { SessionExpiredError, UnreachableError } from '../api'
 import { focusHeading } from './Heading'
 
-/** Why a screen couldn't load, with a way to try again. Pass it what `useLoad` gave. */
-export function LoadError({ error, reload }: { error: Error; reload(): Promise<unknown> }) {
+/**
+ * Why a screen couldn't load, with a way to try again. Pass it what `useLoad` gave. With
+ * `offersProof` it leads to what works without a connection. Not in a form, which would be lost.
+ */
+export function LoadError({
+  error,
+  reload,
+  offersProof = false,
+}: {
+  error: Error
+  reload(): Promise<unknown>
+  offersProof?: boolean
+}) {
   const [trying, setTrying] = useState(false)
 
   // The notice at the top already says this, and trying again wouldn't help.
@@ -25,6 +37,14 @@ export function LoadError({ error, reload }: { error: Error; reload(): Promise<u
       <button type="button" className="button" onClick={tryAgain}>
         Try again
       </button>
+      {offersProof && error instanceof UnreachableError && (
+        <>
+          <p>This screen needs a connection. Vaccine proof works without one.</p>
+          <Link to="/proof" className="button secondary">
+            Open vaccine proof
+          </Link>
+        </>
+      )}
     </div>
   )
 }

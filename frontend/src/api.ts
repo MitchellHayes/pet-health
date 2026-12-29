@@ -1,3 +1,9 @@
+import { noteAnswer } from './online'
+import { makeStore } from './store'
+
+/** Changes whenever the server has saved something. */
+export const savedChange = makeStore(0)
+
 /** The Access session has ended, so the user has to sign in again. */
 export class SessionExpiredError extends Error {
   constructor() {
@@ -47,9 +53,11 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
   // that would fail with an error that looks like a network problem.
   const response = await fetch(`/api${path}`, { ...init, redirect: 'manual' }).catch(
     (error: unknown) => {
+      noteAnswer(false)
       throw new UnreachableError(error)
     },
   )
+  noteAnswer(true)
 
   if (response.type === 'opaqueredirect' || response.status === 401) {
     throw new SessionExpiredError()
@@ -83,17 +91,22 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   }) as Promise<T>
 }
 
-export function send<T>(
+export async function send<T>(
   method: 'POST' | 'PUT' | 'DELETE',
   path: string,
   body?: unknown,
 ): Promise<T> {
-  if (body === undefined) return apiFetch<T>(path, { method })
-  return apiFetch<T>(path, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
+  try {
+    if (body === undefined) return await apiFetch<T>(path, { method })
+    return await apiFetch<T>(path, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  } finally {
+    // Also after a failure, because it may have been saved without an answer.
+    savedChange.set(savedChange.get() + 1)
+  }
 }
 
 /** The field an error is about. One in a list of records has its place in it: `events.0.clinic`. */

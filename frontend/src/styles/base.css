@@ -1586,3 +1586,44 @@ fieldset.line {
   color: var(--text);
   text-decoration: none;
 }
+
+.saved-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.saved-line p {
+  display: flex;
+  flex: 1 1 min(12rem, 100%);
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.saved-line .is-saved {
+  color: var(--accent);
+}
+
+.keep-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.offline-note {
+  padding: 8px 20px;
+  background: var(--text);
+  color: var(--background);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+html:has(.offline-note) {
+  scroll-padding-bottom: 14rem;
+}

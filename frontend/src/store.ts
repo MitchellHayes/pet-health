@@ -11,6 +11,7 @@ export function makeStore<T>(initial: T) {
   }
   return {
     get,
+    watch,
     set(next: T) {
       value = next
       watchers.forEach((watcher) => watcher())

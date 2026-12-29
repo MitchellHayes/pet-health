@@ -5,15 +5,25 @@ import { LoadError } from '../components/LoadError'
 import { Pages } from '../components/Pages'
 import { ShareButton } from '../components/ShareButton'
 import { ApiError } from '../api'
-import { originalPath, useFile } from '../files'
+import { useFile } from '../files'
+import { originalPath } from '../paths'
 import type { DocumentInfo } from '../types'
+import { filesOf, useSavedProof } from '../proofStore'
 import { useLoad } from '../useLoad'
 import { SeeDogs } from './Missing'
 
 /** A file that was uploaded: its pages, and a way to share it as it was. */
 export function Document() {
   const { id } = useParams()
-  const { data, error, reload } = useLoad<DocumentInfo>(`/documents/${id}`)
+  const answer = useLoad<DocumentInfo>(`/documents/${id}`)
+  const { copy } = useSavedProof()
+  // Paperwork behind the proof is on the phone too, and never changes.
+  const saved = Object.values(copy?.proofs ?? {})
+    .flatMap(filesOf)
+    .find((file) => String(file.id) === id)
+  const data = answer.data ?? saved
+  const { reload } = answer
+  const error = answer.error instanceof ApiError || !data ? answer.error : undefined
   const original = useFile(data ? originalPath(data.id) : null)
 
   if (error instanceof ApiError && [404, 422].includes(error.status)) {
