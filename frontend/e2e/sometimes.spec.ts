@@ -408,7 +408,7 @@ test('several vaccines from a file, with errors and a new one', async ({ page, r
   await page.goto(`/documents/${file.id}/log`)
   await field(page, 'Vaccine').selectOption(String(rabies.id))
   await expect(page.getByText(/^Already logged/)).toBeVisible()
-  await field(page, 'Date given').fill('')
+  await field(page, 'Given').fill('')
   await button(page, 'Add another').click()
   await field(page, 'Vaccine').nth(1).selectOption('Add new…')
   await button(page, 'Save 2 records').click()

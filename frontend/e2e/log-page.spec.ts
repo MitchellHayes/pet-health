@@ -15,6 +15,7 @@ import {
   test,
   today,
 } from './helpers.ts'
+import { seedLong } from './longNames.ts'
 import { expectWellBuilt } from './measure.ts'
 
 test.beforeEach(({ request }) => reset(request))
@@ -46,7 +47,7 @@ async function fill(page: Page, number: number, { vaccine, given, due, tag }: Ty
   if (number > 1) await button(page, 'Add another').click()
   const line = row(page, number)
   await field(line, 'Vaccine').selectOption(vaccine)
-  await field(line, 'Date given').fill(given)
+  await field(line, 'Given').fill(given)
   if (due) await field(line, 'Next due').fill(due)
   if (tag) await field(line, 'Tag number').fill(tag)
 }
@@ -69,7 +70,7 @@ test('eight doses of five vaccines are logged from one page', async ({ page, req
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Log vaccines for Takumi')
   await expect(page.getByRole('img')).toHaveCount(2)
   for (const [index, dose] of doses.entries()) await fill(page, index + 1, dose)
-  await field(page, 'Clinic').fill('Test Vet')
+  await field(page, 'Clinic for all of them').fill('Test Vet')
   // An older due date doesn't count, only the one from the latest day.
   await expect(page.getByText('2 vaccines have no due date and will say "Date needed".')).toBeVisible()
   await button(page, 'Save 8 records').click()
@@ -108,11 +109,11 @@ test('one bad row saves nothing, and its field is marked', async ({ page, reques
 
   // This one is for the server to refuse.
   await field(row(page, 2), 'Vaccine').selectOption('Rabies')
-  await field(row(page, 2), 'Date given').fill(shift(day, 5))
+  await field(row(page, 2), 'Given').fill(shift(day, 5))
   await button(page, 'Save 2 records').click()
-  await expect(field(row(page, 2), 'Date given')).toHaveAttribute('aria-invalid', 'true')
-  await expect(field(row(page, 2), 'Date given')).toBeFocused()
-  await expect(field(row(page, 1), 'Date given')).not.toHaveAttribute('aria-invalid', 'true')
+  await expect(field(row(page, 2), 'Given')).toHaveAttribute('aria-invalid', 'true')
+  await expect(field(row(page, 2), 'Given')).toBeFocused()
+  await expect(field(row(page, 1), 'Given')).not.toHaveAttribute('aria-invalid', 'true')
   expect(await events(request)).toEqual([])
 
   await button(page, 'Remove record 2').click()
@@ -256,11 +257,73 @@ test('dates stay clear of the edge of their card', async ({ page, request }) => 
   await page.goto(`/documents/${file.id}/log`)
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 })
-    for (const label of ['Date given', 'Next due']) {
+    for (const label of ['Given', 'Next due']) {
       const control = field(row(page, 1), label)
-      const card = control.locator('xpath=../..')
-      const [inner, outer] = [(await control.boundingBox())!, (await card.boundingBox())!]
-      expect(outer.x + outer.width - (inner.x + inner.width), `${label} at ${width}px`).toBeGreaterThanOrEqual(12)
+      // While it is typed the control itself shows, with the browser's own icon.
+      for (const state of ['shown', 'typed']) {
+        if (state === 'typed') await control.focus()
+        const own = control.locator('xpath=../..')
+        const [inner, middle, outer] = await Promise.all(
+          [control, own, row(page, 1)].map(async (each) => (await each.boundingBox())!),
+        )
+        const right = (box: { x: number; width: number }) => box.x + box.width
+        expect(right(middle) - right(inner), `${label} at ${width}px, ${state}`).toBeGreaterThanOrEqual(12)
+        expect(right(outer) - right(middle), `${label}'s field at ${width}px`).toBeGreaterThanOrEqual(12)
+      }
     }
   }
+})
+
+test('dates are side by side where both fit, and one under the other where not', async ({ page, request }) => {
+  const { file } = await seed(request)
+  await page.goto(`/documents/${file.id}/log`)
+  const places = async () => {
+    const [given, due] = [field(row(page, 1), 'Given'), field(row(page, 1), 'Next due')]
+    return { given: (await given.boundingBox())!, due: (await due.boundingBox())! }
+  }
+  const beside = await places()
+  expect(beside.due.y).toBe(beside.given.y)
+  expect(beside.due.x).toBeGreaterThan(beside.given.x + beside.given.width)
+  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
+  const under = await places()
+  expect(under.due.y).toBeGreaterThanOrEqual(under.given.y + under.given.height)
+  expect(under.due.x).toBe(under.given.x)
+})
+
+test('two rows for one vaccine are told apart, and a single row has no x', async ({ page, request }) => {
+  const { day, file } = await seed(request)
+  await page.goto(`/documents/${file.id}/log`)
+  await fill(page, 1, { vaccine: 'Lyme', given: day })
+  await expect(page.getByRole('button', { name: /^Remove/ })).toHaveCount(0)
+  await button(page, 'Add another').click()
+  // The new row takes focus a moment later, which mustn't happen in the middle of what follows.
+  await expect(field(row(page, 2), 'Vaccine')).toBeFocused()
+  await field(row(page, 2), 'Vaccine').selectOption('Lyme')
+  await field(row(page, 2), 'Given').fill(shift(day, -400))
+  await expect(page.getByRole('button', { name: /^Remove/ })).toHaveCount(2)
+  // The mark for a missing date, beside the words for it.
+  const undated = page.getByRole('paragraph').filter({ hasText: '1 vaccine has no due date' })
+  await expect(undated.locator('svg.date_needed')).toBeVisible()
+  // It is right after the list, for the eye and for Tab.
+  await field(row(page, 1), 'Vaccine').focus()
+  await page.keyboard.press('Tab')
+  await expect(button(page, 'Remove record 1')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(button(page, 'Add another')).toBeFocused()
+  await expect(field(row(page, 1), 'Given')).toHaveValue(shift(day, -400))
+})
+
+test('the longest names, and a new vaccine inside a row, are well built', async ({ page, request }) => {
+  const { file, rabies } = await seedLong(request)
+  await page.goto(`/documents/${file.id}/log`)
+  await expect(page.getByRole('img')).toHaveCount(10)
+  await field(page, 'Vaccine').selectOption(String(rabies.id))
+  await button(page, 'Add another').click()
+  await field(row(page, 2), 'Vaccine').selectOption('Add new…')
+  const adding = row(page, 2).getByRole('group', { name: 'New vaccine' })
+  await expect(field(adding, 'Name')).toBeVisible()
+  await button(page, 'Save 2 records').click()
+  await expect(row(page, 2)).toContainText('Choose a vaccine, or add a new one')
+  await expectAccessible(page)
+  await expectWellBuilt(page)
 })

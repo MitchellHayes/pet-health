@@ -1,13 +1,15 @@
-import { type FormEvent, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { type FormEvent, type ReactNode, useId, useRef, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router'
 
 import { ApiError, isConflict, mayHaveHappened, send } from '../api'
 import { Field } from '../components/Field'
+import { EditHeader } from '../components/FormHeader'
 import { Rows } from '../components/Rows'
 import { Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
 import { useMessage } from '../components/Message'
 import { Pages, PagesDialog } from '../components/Pages'
+import { StatusMark } from '../components/StatusMark'
 import { ItemForm } from '../forms/ItemForm'
 import { useSetPending } from '../forms/pending'
 import { useDraft } from '../forms/useDraft'
@@ -56,14 +58,11 @@ export function LogPage() {
   }
   return (
     <>
-      <div className="screen-title">
-        <Link to={`/documents/${id}`} className="back" aria-label="Back to the file">
-          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M15 5 L8 12 L15 19" />
-          </svg>
-        </Link>
-        <Heading title={dog ? `Log vaccines for ${dog.name}` : 'Log vaccines'} />
-      </div>
+      <EditHeader
+        title={dog ? `Log vaccines for ${dog.name}` : 'Log vaccines'}
+        backTo={`/documents/${id}`}
+        backLabel="Back to the file"
+      />
       {failed && <LoadError error={failed.error!} reload={failed.reload} />}
       {file.data && today.data && items.data && events.data && dog && (
         <LogForm
@@ -299,45 +298,59 @@ function LogForm({
           const logged = loggedFor(line)
           return (
             <fieldset key={line.key} id={`line-${line.key}`} className="line" disabled={submit.saving}>
-              <legend>Record {index + 1}</legend>
-              <Rows>
-                <Field label="Vaccine" name={name('care_item_id')} error={errors[name('care_item_id')]}>
-                  <select
-                    className="pick"
-                    disabled={savingItem}
-                    value={item || line.item === NEW ? line.item : ''}
-                    onChange={(event) => setLine(line.key, { item: event.target.value })}
+              <legend className="visually-hidden">Record {index + 1}</legend>
+              <div className="line-head">
+                <VaccineList
+                  name={name('care_item_id')}
+                  error={errors[name('care_item_id')]}
+                  disabled={savingItem}
+                  value={item || line.item === NEW ? line.item : ''}
+                  onChange={(value) => setLine(line.key, { item: value })}
+                >
+                  <option value="">Choose one</option>
+                  {vaccines.map((each) => (
+                    <option key={each.id} value={each.id}>
+                      {each.name}
+                    </option>
+                  ))}
+                  {(!adding || adding === line) && <option value={NEW}>Add new…</option>}
+                </VaccineList>
+                {lines.length > 1 && (
+                  <button
+                    type="button"
+                    className="remove"
+                    aria-label={`Remove record ${index + 1}`}
+                    disabled={saving}
+                    onClick={() => removeLine(line.key)}
                   >
-                    <option value="">Choose one</option>
-                    {vaccines.map((each) => (
-                      <option key={each.id} value={each.id}>
-                        {each.name}
-                      </option>
-                    ))}
-                    {(!adding || adding === line) && <option value={NEW}>Add new…</option>}
-                  </select>
-                </Field>
-                {line === adding && (
-                  <div role="group" aria-label="New vaccine" className="new-item">
-                    <ItemForm
-                      dogId={dog.id}
-                      kind="shot"
-                      short
-                      onSaving={setSavingItem}
-                      onSaved={(created) => {
-                        message.show(`Added ${created.name}`)
-                        setAdded((before) => [...before, created])
-                        setLine(line.key, { item: String(created.id) })
-                        submit.clear(name('care_item_id'))
-                        setTimeout(() =>
-                          document.getElementById(`line-${line.key}`)?.querySelector('select')?.focus(),
-                        )
-                        void reloadItems()
-                      }}
-                    />
-                  </div>
+                    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M6 6 L18 18 M18 6 L6 18" />
+                    </svg>
+                  </button>
                 )}
-                <Field label="Date given" name={name('given_on')} error={errors[name('given_on')]} today={today}>
+              </div>
+              {line === adding && (
+                <div role="group" aria-label="New vaccine" className="new-item">
+                  <ItemForm
+                    dogId={dog.id}
+                    kind="shot"
+                    short
+                    onSaving={setSavingItem}
+                    onSaved={(created) => {
+                      message.show(`Added ${created.name}`)
+                      setAdded((before) => [...before, created])
+                      setLine(line.key, { item: String(created.id) })
+                      submit.clear(name('care_item_id'))
+                      setTimeout(() =>
+                        document.getElementById(`line-${line.key}`)?.querySelector('select')?.focus(),
+                      )
+                      void reloadItems()
+                    }}
+                  />
+                </div>
+              )}
+              <div className="pair">
+                <Field label="Given" name={name('given_on')} error={errors[name('given_on')]} today={today}>
                   <input
                     type="date"
                     value={line.given}
@@ -356,16 +369,16 @@ function LogForm({
                     onChange={(event) => setLine(line.key, { due: event.target.value })}
                   />
                 </Field>
-                {item?.is_rabies && (
-                  <Field label="Tag number" name={name('tag_number')} error={errors[name('tag_number')]}>
-                    <input
-                      autoComplete="off"
-                      value={line.tag}
-                      onChange={(event) => setLine(line.key, { tag: event.target.value })}
-                    />
-                  </Field>
-                )}
-              </Rows>
+              </div>
+              {item?.is_rabies && (
+                <Field label="Tag number" name={name('tag_number')} error={errors[name('tag_number')]}>
+                  <input
+                    autoComplete="off"
+                    value={line.tag}
+                    onChange={(event) => setLine(line.key, { tag: event.target.value })}
+                  />
+                </Field>
+              )}
               <div className="already" aria-live="polite">
                 {logged.length > 0 && (
                   <p>
@@ -375,16 +388,6 @@ function LogForm({
                   </p>
                 )}
               </div>
-              {lines.length > 1 && (
-                <button
-                  type="button"
-                  className="button quiet"
-                  disabled={saving}
-                  onClick={() => removeLine(line.key)}
-                >
-                  Remove<span className="visually-hidden"> record {index + 1}</span>
-                </button>
-              )}
             </fieldset>
           )
         })}
@@ -394,7 +397,7 @@ function LogForm({
           </button>
         )}
         <Rows>
-          <Field label="Clinic" name="clinic" hint="For all of them" error={errors.clinic}>
+          <Field label="Clinic for all of them" name="clinic" error={errors.clinic}>
             <input
               autoComplete="off"
               value={clinic}
@@ -403,10 +406,13 @@ function LogForm({
           </Field>
         </Rows>
         {undated.size > 0 && (
-          <p className="hint">
-            {undated.size === 1
-              ? '1 vaccine has no due date and will say "Date needed".'
-              : `${undated.size} vaccines have no due date and will say "Date needed".`}
+          <p className="hint undated">
+            <StatusMark status="date_needed" size={18} />
+            <span>
+              {undated.size === 1
+                ? '1 vaccine has no due date and will say "Date needed".'
+                : `${undated.size} vaccines have no due date and will say "Date needed".`}
+            </span>
           </p>
         )}
         <button type="submit" className="button" disabled={saving || submit.blocked}>
@@ -415,5 +421,54 @@ function LogForm({
       </form>
       {enlarged && <PagesDialog document={file} onClose={() => setEnlarged(false)} />}
     </>
+  )
+}
+
+/** A row's heading, which is the list to pick its vaccine from. Its label is only spoken. */
+function VaccineList({
+  name,
+  error,
+  disabled,
+  value,
+  onChange,
+  children,
+}: {
+  name: string
+  error?: string
+  disabled: boolean
+  value: string
+  onChange(value: string): void
+  children: ReactNode
+}) {
+  const id = useId()
+  return (
+    <div className="field">
+      <label htmlFor={id} className="visually-hidden">
+        Vaccine
+      </label>
+      <div className="value">
+        <select
+          id={id}
+          name={name}
+          className="pick"
+          aria-describedby={error && `${id}-error`}
+          aria-invalid={error ? true : undefined}
+          disabled={disabled}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        >
+          {children}
+        </select>
+        <svg className="chevron" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M3 6 L8 11 L13 6" />
+        </svg>
+      </div>
+      {error && (
+        <p id={`${id}-error`} className="error" role="alert">
+          <StatusMark status="overdue" size={16} />
+          <span>{error}</span>
+        </p>
+      )}
+    </div>
   )
 }
