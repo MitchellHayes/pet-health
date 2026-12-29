@@ -220,7 +220,7 @@ frontend/
 - The same vaccine can have several rows, for doses on different days. A new vaccine can be added from the list, as on the Add screen.
 - `Next due` stays blank unless typed. Rows without one are counted before saving: `3 vaccines have no due date and will say "Date needed"`.
 - A dose already logged for that day is pointed out in its row. Rows can be removed.
-- `Save 5 vaccines` saves them all or none. `Undo` then deletes them all. If only some could be deleted, it says which are left and offers `Undo` again.
+- `Save 5 records` saves them all or none. It says records, because one vaccine can have several rows. `Undo` then deletes them all. If only some could be deleted, it says which are left and offers `Undo` again.
 - What was typed is kept as in every other form, through a reload or signing in again.
 
 - [ ] **Step 1: Write the failing browser tests**

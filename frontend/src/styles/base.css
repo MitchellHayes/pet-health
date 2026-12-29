@@ -1358,3 +1358,52 @@ dialog.pages-dialog {
 .pages-dialog .pages {
   align-self: stretch;
 }
+
+/* Logging several vaccines from one page */
+.page-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.page-scroll {
+  height: 30dvh;
+  overflow-y: auto;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--input-border);
+}
+
+/* It stays above the form, unless large text or a small screen needs the room. */
+@media (min-height: 50rem) {
+  .page-strip {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    margin: 0 -20px;
+    padding: 8px 20px 12px;
+    background: var(--background);
+  }
+
+  html:has(.page-strip) {
+    scroll-padding-top: calc(30dvh + 6rem);
+  }
+}
+
+fieldset.line {
+  align-items: stretch;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+}
+
+.line legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font-weight: 700;
+}
+
+.line .already:empty {
+  margin-top: -14px;
+}

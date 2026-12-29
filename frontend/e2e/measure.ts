@@ -267,6 +267,12 @@ function listControls(): string[] {
   })
   // At the end of the page, where what stays at the bottom is in its own place.
   window.scrollTo(0, document.documentElement.scrollHeight)
+  // What sticks to the top would be anywhere, so it is put back where it belongs meanwhile.
+  const stuck = [...root.querySelectorAll<HTMLElement>('*')].filter((element) => {
+    const { position, top } = getComputedStyle(element)
+    return position === 'sticky' && top !== 'auto'
+  })
+  for (const element of stuck) element.style.position = 'static'
   const box = new Map(controls.map((control) => [control, control.getBoundingClientRect()]))
   // Read from the top down, and from the left where two are side by side.
   controls.sort((a, b) => {
@@ -275,6 +281,7 @@ function listControls(): string[] {
     const isBeside = overlap > Math.min(first.height, second.height) / 2
     return isBeside ? first.left - second.left : first.top - second.top
   })
+  for (const element of stuck) element.style.removeProperty('position')
   window.scrollTo(0, 0)
   Object.assign(window, { controls })
   return controls.map(

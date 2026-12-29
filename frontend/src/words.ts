@@ -31,6 +31,7 @@ export function who(email: string): string {
   return email.split('@')[0]
 }
 
-function count(number: number, noun: string): string {
+/** `1 day` or `2 days`. */
+export function count(number: number, noun: string): string {
   return `${number} ${noun}${number === 1 ? '' : 's'}`
 }

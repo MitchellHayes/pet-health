@@ -96,6 +96,11 @@ export function send<T>(
   })
 }
 
+/** The field an error is about. One in a list of records has its place in it: `events.0.clinic`. */
+function fieldName(loc: (string | number)[]): string {
+  return loc[1] === 'events' && loc.length > 3 ? loc.slice(1).join('.') : String(loc.at(-1))
+}
+
 type FieldError = { loc: (string | number)[]; msg: string }
 
 /** From the server's `detail`: a message, or a list of field errors. A proxy's error page has none. */
@@ -108,7 +113,7 @@ export async function apiError(response: Response): Promise<ApiError> {
   if (typeof detail === 'string') return new ApiError(status, detail)
 
   const fields = Array.isArray(detail)
-    ? Object.fromEntries(detail.map(({ loc, msg }) => [String(loc.at(-1)), msg]))
+    ? Object.fromEntries(detail.map(({ loc, msg }) => [fieldName(loc), msg]))
     : {}
   return new ApiError(status, `Request failed (${status})`, fields)
 }

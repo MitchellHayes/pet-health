@@ -38,6 +38,9 @@ export function Document() {
       {data && (
         <>
           <Pages document={data} />
+          <Link to={`/documents/${data.id}/log`} className="button">
+            Log vaccines from this page
+          </Link>
           <ShareButton
             files={original.blob && [{ blob: original.blob, name: data.original_name }]}
             label="Share original"

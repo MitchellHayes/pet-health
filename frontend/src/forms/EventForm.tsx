@@ -7,10 +7,12 @@ import {
   useRef,
   useState,
 } from 'react'
+import { Link } from 'react-router'
 
 import { Attach, fileOf, type FileValues } from '../components/Attach'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Field } from '../components/Field'
+import type { LogStart } from '../screens/LogPage'
 import { lastClinic } from '../storage'
 import type { CareEvent, CareItem, Kind } from '../types'
 import { useLoad } from '../useLoad'
@@ -148,6 +150,13 @@ export function EventForm({
     }
   }, [dogId, itemId, values])
 
+  // What was typed here goes along to the form for several.
+  const log: LogStart = {
+    line: { item: String(itemId ?? ''), given: day, due, tag: values.tag_number },
+    clinic: values.clinic,
+    uploaded: values.uploaded,
+  }
+
   function save(submitted: FormEvent) {
     submitted.preventDefault()
     if (uploading) return
@@ -249,7 +258,13 @@ export function EventForm({
         </Field>
       )}
       {fileDog !== undefined && (
-        <Attach dogId={fileDog} value={values} onChange={change} onBusy={setUploading} />
+        <Attach dogId={fileDog} value={values} onChange={change} onBusy={setUploading}>
+          {picker && kind === 'shot' && (
+            <Link to={`/documents/${values.document?.id}/log`} state={{ log }} className="button quiet">
+              Log more vaccines from this page
+            </Link>
+          )}
+        </Attach>
       )}
       <details open={showDetails} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>More details</summary>
