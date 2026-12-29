@@ -26,8 +26,6 @@
   /* Around a choice that isn't chosen. */
   --choice-outline: light-dark(#ffffff, #2b3835);
   --input-border: #7c8a86;
-  --tab-bar: light-dark(#ffffff, #000000);
-  --tab-bar-line: light-dark(#dce2df, #2a3735);
   --attach: light-dark(#e2f1ee, #0b2623);
   --attach-line: light-dark(#5e7a75, #7fa39c);
   --on-attach: light-dark(#073f3c, #bdebe4);

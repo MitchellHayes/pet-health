@@ -35,27 +35,35 @@ function OfflineNote() {
   )
 }
 
-/** The icons are from the mockups. NavLink marks the current tab with `aria-current`. */
+/** The icons are from the drawings. NavLink marks the current tab with `aria-current`. */
 function TabBar() {
   const pending = usePending()
   return (
-    <nav aria-label="Main" className="tabs">
-      <NavLink to="/" end>
-        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-          <path className="home" d="M3 11 L12 3 L21 11 V20 Q21 21 20 21 H4 Q3 21 3 20Z" />
-        </svg>
-        Today
-      </NavLink>
-      <NavLink to="/dogs">
-        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-          <ellipse cx="6" cy="11" rx="2" ry="2.6" />
-          <ellipse cx="10" cy="6" rx="2" ry="2.6" />
-          <ellipse cx="15" cy="6" rx="2" ry="2.6" />
-          <ellipse cx="19" cy="11" rx="2" ry="2.6" />
-          <path d="M12.5 12 Q18 16 16 19 Q14 20.5 12.5 19.5 Q11 20.5 9 19 Q7 16 12.5 12Z" />
-        </svg>
-        Dogs
-      </NavLink>
+    <nav aria-label="Main" className="tab-bar">
+      <div className="tabs">
+        <NavLink to="/" end>
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 11 L12 4 L20 11 V19 Q20 20 19 20 H5 Q4 20 4 19Z" />
+          </svg>
+          Today
+        </NavLink>
+        <NavLink to="/dogs">
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+            <ellipse cx="6" cy="11" rx="1.8" ry="2.4" />
+            <ellipse cx="10" cy="6.5" rx="1.8" ry="2.4" />
+            <ellipse cx="14.5" cy="6.5" rx="1.8" ry="2.4" />
+            <ellipse cx="18.5" cy="11" rx="1.8" ry="2.4" />
+            <path d="M12.25 12 Q17 15.5 15.5 18.5 Q14 19.8 12.25 19 Q10.5 19.8 9 18.5 Q7.5 15.5 12.25 12Z" />
+          </svg>
+          Dogs
+        </NavLink>
+        <NavLink to="/proof">
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3.5 L19 6 V12 Q19 17.5 12 20.5 Q5 17.5 5 12 V6Z M9 12 L11.2 14.2 L15 10" />
+          </svg>
+          Proof
+        </NavLink>
+      </div>
       {/* Never replaced, even on the same address: that is what opens a fresh form. */}
       <NavLink
         to="/add"
@@ -67,15 +75,9 @@ function TabBar() {
           if (pending) event.preventDefault()
         }}
       >
-        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
-          <path d="M13 4 V22 M4 13 H22" />
+        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 4 V20 M4 12 H20" />
         </svg>
-      </NavLink>
-      <NavLink to="/proof">
-        <svg className="round" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M6 3 H14 L19 8 V21 H6Z M14 3 V8 H19 M9 13 H16 M9 17 H14" />
-        </svg>
-        Proof
       </NavLink>
     </nav>
   )

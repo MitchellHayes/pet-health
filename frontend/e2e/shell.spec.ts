@@ -19,13 +19,13 @@ test('the tab bar opens each screen and marks the current one', async ({ page })
   const [first, second, third, fourth] = await tabs(page).all()
   await expect(first).toHaveAccessibleName('Today')
   await expect(second).toHaveAccessibleName('Dogs')
-  await expect(third).toHaveAccessibleName('Add a record')
-  await expect(fourth).toHaveAccessibleName('Proof')
+  await expect(third).toHaveAccessibleName('Proof')
+  await expect(fourth).toHaveAccessibleName('Add a record')
 
   const screens = [
-    [third, '/add'],
+    [fourth, '/add'],
     [second, /\/dogs\/\d+$/],
-    [fourth, /\/proof\/\d+$/],
+    [third, /\/proof\/\d+$/],
     [first, '/'],
   ] as const
   for (const [tab, path] of screens) {

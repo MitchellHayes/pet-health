@@ -164,6 +164,16 @@ const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 export async function expectAccessible(page: Page, themes = ['light', 'dark']): Promise<void> {
   const html = page.locator('html')
   const chosen = await html.getAttribute('data-theme')
+  // As tall as the page, so that the bar at the bottom lies over nothing. Axe passes a control that
+  // is behind it without looking, and measures one at its edge by the part that shows. Whether
+  // everything can be scrolled clear of the bar on a real screen is for `expectWellBuilt`.
+  const view = page.viewportSize()!
+  for (let height = view.height, tries = 0; tries < 5; tries++) {
+    const needed = await html.evaluate((element) => element.scrollHeight)
+    if (needed <= height) break
+    height = needed
+    await page.setViewportSize({ width: view.width, height })
+  }
   for (const theme of themes) {
     // Set here and not through the system theme, which a saved choice would override.
     await html.evaluate((element, value) => element.setAttribute('data-theme', value), theme)
@@ -182,4 +192,5 @@ export async function expectAccessible(page: Page, themes = ['light', 'dark']): 
     if (value === null) element.removeAttribute('data-theme')
     else element.setAttribute('data-theme', value)
   }, chosen)
+  await page.setViewportSize(view)
 }

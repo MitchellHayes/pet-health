@@ -91,7 +91,7 @@ export function MessageRegion() {
         {shown && <span key={shown.id}>{shown.text}</span>}
       </p>
       {shown?.action && (
-        <button type="button" className="button" onClick={() => close(shown.action)}>
+        <button type="button" className="button undo" onClick={() => close(shown.action)}>
           {shown.action.label}
         </button>
       )}
