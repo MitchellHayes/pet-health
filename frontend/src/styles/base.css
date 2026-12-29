@@ -2268,33 +2268,84 @@ dialog.pages-dialog {
 }
 
 /* Logging several vaccines from one page */
+/* The page is a third of the screen high, and stays above the form unless a small screen or large
+   text needs the room. Then "top" is far above the screen, which is as good as not sticking. A
+   media query can't tell, because in one a rem is never the size that is set on the page. `svh`,
+   so that it doesn't change while Safari's toolbars come and go. */
+html:has(.page-strip) {
+  --strip: calc(100svh / 3);
+  --room: calc((100svh - 40rem) * 1000);
+  /* With room for a field's label. A date scrolls to its day, which is lower than its edge. */
+  --over: clamp(0px, var(--room), var(--strip) + 40px);
+  scroll-padding-top: var(--over);
+}
+
 .page-strip {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  position: sticky;
+  z-index: 2;
+  top: min(0px, var(--room));
+  height: var(--strip);
+  margin: 0 -20px;
+  padding: 8px 20px;
+  background: var(--background);
+}
+
+/* It is in view already, so focus in it doesn't scroll the page. */
+.page-strip * {
+  scroll-margin-top: calc(-1 * var(--over));
 }
 
 .page-scroll {
-  height: 30dvh;
+  height: 100%;
   overflow-y: auto;
-  border-radius: 12px;
-  box-shadow: 0 0 0 1px var(--input-border);
+  overscroll-behavior: contain;
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px var(--divider);
 }
 
-/* It stays above the form, unless large text or a small screen needs the room. */
-@media (min-height: 50rem) {
-  .page-strip {
-    position: sticky;
-    z-index: 1;
-    top: 0;
-    margin: 0 -20px;
-    padding: 8px 20px 12px;
-    background: var(--background);
-  }
+.page-scroll .pages img {
+  border-radius: 0;
+  box-shadow: none;
+}
 
-  html:has(.page-strip) {
-    scroll-padding-top: calc(30dvh + 6rem);
-  }
+/* Clear of the button in the corner. */
+.page-scroll .pages > :not(img) {
+  margin: 12px 68px 12px 14px;
+}
+
+.page-frame {
+  position: relative;
+  height: 100%;
+}
+
+/* On the page, which is white whatever the theme. */
+.enlarge {
+  color-scheme: light;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  border-radius: 22px;
+  background: var(--card);
+}
+
+.enlarge button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--primary);
+  cursor: pointer;
+}
+
+.enlarge svg {
+  fill: none;
+  stroke: var(--on-primary);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 fieldset.line {
@@ -2317,7 +2368,8 @@ fieldset.line {
 .line-head .field {
   flex: 1;
   min-height: 44px;
-  padding: 0 4px;
+  margin-left: -6px;
+  padding: 0 4px 0 0;
 }
 
 .line-head .value,
@@ -2325,7 +2377,9 @@ fieldset.line {
   min-height: 44px;
 }
 
+/* Room for the outline beside the name. */
 .line-head select {
+  padding-left: 10px;
   font-size: min(1.0625rem, 8.5vw);
   text-align: left;
   text-align-last: left;
@@ -2387,6 +2441,7 @@ fieldset.line {
   border-radius: 6px;
   line-height: 1.3;
   text-align: left;
+  text-align-last: left;
 }
 
 .line .field:not(.line-head > *) > .value[data-date]::before {
@@ -2412,7 +2467,7 @@ fieldset.line {
 }
 
 .line-head .field > .error {
-  padding: 0 0 6px;
+  padding: 0 0 6px 10px;
 }
 
 .line .new-item {

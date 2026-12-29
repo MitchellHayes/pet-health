@@ -279,11 +279,17 @@ function LogForm({
     <>
       {/* In view while typing, where the screen has the room. */}
       <div className="page-strip">
-        <button type="button" className="button secondary" onClick={() => setEnlarged(true)}>
-          Make it larger
-        </button>
-        <div className="page-scroll" tabIndex={0} role="group" aria-label="The page">
-          <Pages document={file} />
+        <div className="page-frame">
+          <div className="page-scroll" tabIndex={0} role="group" aria-label="The page">
+            <Pages document={file} />
+          </div>
+          <span className="enlarge">
+            <button type="button" aria-label="Make the page larger" onClick={() => setEnlarged(true)}>
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M14 4 H20 V10 M20 4 L13.5 10.5 M10 20 H4 V14 M4 20 L10.5 13.5" />
+              </svg>
+            </button>
+          </span>
         </div>
       </div>
       <form ref={submit.ref} className="form record" noValidate onSubmit={save} onChange={submit.onChange}>

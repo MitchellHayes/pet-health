@@ -247,7 +247,7 @@ test('the screen is well built with one row and with ten', async ({ page, reques
   }
   await expectAccessible(page)
   await expectWellBuilt(page)
-  await button(page, 'Make it larger').click()
+  await button(page, 'Make the page larger').click()
   await expect(page.getByRole('dialog', { name: 'history.pdf' })).toBeVisible()
   await expectAccessible(page)
 })
@@ -326,4 +326,87 @@ test('the longest names, and a new vaccine inside a row, are well built', async 
   await expect(row(page, 2)).toContainText('Choose a vaccine, or add a new one')
   await expectAccessible(page)
   await expectWellBuilt(page)
+})
+
+const strip = (page: Page) => page.locator('.page-strip')
+const SIZES = [
+  { width: 390, height: 844, text: '100%', pinned: true },
+  { width: 375, height: 667, text: '100%', pinned: true },
+  { width: 320, height: 568, text: '100%', pinned: false },
+  { width: 390, height: 844, text: '200%', pinned: false },
+]
+
+for (const { width, height, text, pinned } of SIZES) {
+  const where = `at ${width} by ${height} and ${text}`
+  test(`the page ${pinned ? 'stays in view' : 'scrolls away'} ${where}`, async ({ page, request }) => {
+    const { day, file } = await seed(request)
+    await page.setViewportSize({ width, height })
+    await page.goto(`/documents/${file.id}/log`)
+    await expect(page.getByRole('img')).toHaveCount(2)
+    await page.evaluate((size) => (document.documentElement.style.fontSize = size), text)
+    for (let number = 1; number <= 10; number++) {
+      await fill(page, number, { vaccine: NAMES[number % 5], given: shift(day, -number) })
+    }
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    const box = (await strip(page).boundingBox())!
+    expect(box.height).toBeLessThanOrEqual(height / 3 + 0.5)
+    if (pinned) expect(box.y).toBe(0)
+    else expect(box.y + box.height).toBeLessThan(0)
+    if (!pinned) return
+
+    // Whatever takes focus is clear of it, in both directions.
+    const covered = () =>
+      page.evaluate(() => {
+        const strip = document.querySelector('.page-strip')!
+        const focused = document.activeElement!
+        if (!focused.closest('form')) return null
+        const over = strip.getBoundingClientRect().bottom - focused.getBoundingClientRect().top
+        return over > 0.5 ? `${focused.getAttribute('name') ?? focused.textContent} by ${over}px` : null
+      })
+    await button(page, 'Save 10 records').focus()
+    for (const key of ['Shift+Tab', 'Tab']) {
+      for (let press = 0; press < 90; press++) {
+        await page.keyboard.press(key)
+        expect(await covered(), `${key}, press ${press}`).toBeNull()
+      }
+    }
+
+    // So are the first error and a new row.
+    await field(row(page, 2), 'Given').fill('')
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await button(page, 'Save 10 records').click()
+    await expect(field(row(page, 2), 'Given')).toBeFocused()
+    expect(await covered()).toBeNull()
+    await button(page, 'Add another').click()
+    await expect(field(row(page, 11), 'Vaccine')).toBeFocused()
+    expect(await covered()).toBeNull()
+  })
+}
+
+test('the page scrolls by itself, and its end does not move the form', async ({ page, request }) => {
+  const { file } = await seed(request)
+  await page.goto(`/documents/${file.id}/log`)
+  await expect(page.getByRole('img')).toHaveCount(2)
+  const own = page.getByRole('group', { name: 'The page' })
+  await own.hover()
+  for (let turn = 0; turn < 12; turn++) await page.mouse.wheel(0, 400)
+  await expect
+    .poll(() => own.evaluate((each) => each.scrollHeight - each.clientHeight - each.scrollTop))
+    .toBeLessThanOrEqual(1)
+  await page.mouse.wheel(0, 400)
+  await page.waitForTimeout(200)
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+})
+
+test('a message shows at the bottom, not over the page', async ({ page, request }) => {
+  const { file } = await seed(request)
+  await page.goto(`/documents/${file.id}/log`)
+  await field(page, 'Vaccine').selectOption('Add new…')
+  await field(page, 'Name').fill('Influenza')
+  await button(page, 'Add vaccine').click()
+  await expect(message(page)).toHaveText('Added Influenza')
+  const [shown, page_] = [(await message(page).boundingBox())!, (await strip(page).boundingBox())!]
+  expect(shown.y).toBeGreaterThan(page_.y + page_.height)
+  expect(shown.y).toBeGreaterThan(422)
+  await button(page, 'Save 1 record').click({ trial: true })
 })
