@@ -10,6 +10,7 @@ from sqlalchemy import (
     MetaData,
     TypeDecorator,
     false,
+    text,
     true,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -156,6 +157,11 @@ class Document(Base):
     mime_type: Mapped[str]
     size: Mapped[int]
     sha256: Mapped[str]
+    # Its real number of pages, and how many of the first ones have a JPEG.
+    pages: Mapped[int] = mapped_column(server_default=text("0"))
+    images: Mapped[int] = mapped_column(server_default=text("0"))
+    # Whether the owner kept it after deleting its record.
+    kept: Mapped[bool] = mapped_column(server_default=false())
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
 

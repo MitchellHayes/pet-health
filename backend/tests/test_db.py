@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
+from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
@@ -57,6 +58,8 @@ ROWS = {
         "mime_type": "application/pdf",
         "size": 100,
         "sha256": "0" * 64,
+        "pages": 1,
+        "images": 1,
         "created_at": CREATED_AT,
     },
     CalendarFeed: {"id": 1, "secret": "test-secret", "created_at": CREATED_AT},
@@ -341,16 +344,43 @@ def assert_ordinary_connections(engine):
             assert c.connection.dbapi_connection.isolation_level == ""
 
 
+def test_page_counts_are_added_in_place(tmp_path):
+    engine = make_engine(tmp_path)
+    with engine.begin() as c:
+        config = db._alembic_config()
+        config.attributes["connection"] = c
+        command.upgrade(config, "0001")
+        c.exec_driver_sql("INSERT INTO dogs (name, sex, breed) VALUES ('Testdog', 'male', 'Mutt')")
+        for name in ("stays", "goes"):
+            c.exec_driver_sql(
+                "INSERT INTO documents"
+                " (dog_id, original_name, stored_name, mime_type, size, sha256, created_at)"
+                " VALUES (1, 'paper.pdf', ?, 'application/pdf', 1, '0', '2030-01-02 03:04:05')",
+                (name,),
+            )
+        c.exec_driver_sql("DELETE FROM documents WHERE stored_name = 'goes'")
+
+    migrate(engine)
+
+    with Session(engine) as session:
+        document = session.scalars(select(Document)).one()
+        assert (document.id, document.stored_name) == (1, "stays")
+        assert (document.pages, document.images, document.kept) == (0, 0, False)
+        # 2 was given out before, so it must not come back.
+        assert add(session, Document) == 3
+    engine.dispose()
+
+
 def test_rebuilding_documents_keeps_links(engine, session, add_revision):
     session.execute(update(Dog).values(photo_document_id=1))
     event_id = add(session, CareEvent, document_id=1)
     visit_id = add(session, Visit, document_id=1)
     session.close()
-    add_revision("0002", "0001", *rebuild("documents"))
+    add_revision("0003", "0002", *rebuild("documents"))
 
     migrate(engine)
 
-    assert revision_of(engine) == "0002"
+    assert revision_of(engine) == "0003"
     assert session.get(Dog, 1).photo_document_id == 1
     assert session.get(CareEvent, event_id).document_id == 1
     assert session.get(Visit, visit_id).document_id == 1
@@ -360,20 +390,20 @@ def test_rebuilding_documents_keeps_links(engine, session, add_revision):
 def test_rebuilding_dogs_with_records_works(engine, session, add_revision):
     weight_id = add(session, Weight)
     session.close()
-    add_revision("0002", "0001", *rebuild("dogs"))
+    add_revision("0003", "0002", *rebuild("dogs"))
 
     migrate(engine)
 
-    assert revision_of(engine) == "0002"
+    assert revision_of(engine) == "0003"
     assert session.get(Weight, weight_id).dog_id == 1
     assert session.get(CareItem, 1).dog_id == 1
 
 
 def test_failed_upgrade_changes_nothing(engine, add_revision):
-    add_revision("0002", "0001", "op.create_table('first', sa.Column('id', sa.Integer()))")
+    add_revision("0003", "0002", "op.create_table('first', sa.Column('id', sa.Integer()))")
     failing = add_revision(
+        "0004",
         "0003",
-        "0002",
         "op.create_table('second', sa.Column('id', sa.Integer()))",
         "raise RuntimeError('migration broke')",
     )
@@ -382,20 +412,20 @@ def test_failed_upgrade_changes_nothing(engine, add_revision):
         migrate(engine)
 
     assert {"first", "second"}.isdisjoint(inspect(engine).get_table_names())
-    assert revision_of(engine) == "0001"
+    assert revision_of(engine) == "0002"
     assert_ordinary_connections(engine)
 
     failing.unlink()
     migrate(engine)
 
     assert "first" in inspect(engine).get_table_names()
-    assert revision_of(engine) == "0002"
+    assert revision_of(engine) == "0003"
 
 
 def test_dangling_reference_is_rolled_back(engine, add_revision):
     add_revision(
+        "0003",
         "0002",
-        "0001",
         "op.create_table('first', sa.Column('id', sa.Integer()))",
         'op.execute("INSERT INTO weights (dog_id, weighed_on, weight_lb) '
         "VALUES (999, '2030-01-02', 1)\")",
@@ -408,7 +438,7 @@ def test_dangling_reference_is_rolled_back(engine, add_revision):
     assert "first" not in inspect(engine).get_table_names()
     with engine.connect() as c:
         assert c.exec_driver_sql("SELECT count(*) FROM weights").scalar() == 0
-    assert revision_of(engine) == "0001"
+    assert revision_of(engine) == "0002"
     assert_ordinary_connections(engine)
 
 
