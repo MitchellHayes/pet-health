@@ -8,6 +8,8 @@
   --raised: light-dark(#e3e9e6, #232d2b);
   --text: light-dark(#14201e, #f0f4f2);
   --muted: light-dark(#55625f, #9daba7);
+  /* Too light for small text. */
+  --faint: light-dark(#7b8884, #74827e);
   --accent: light-dark(#0b5b57, #5cc9bd);
   /* The one main button, and what is on it. */
   --primary: light-dark(#14201e, #f0f4f2);
@@ -28,6 +30,9 @@
   --chart-fill: light-dark(#d5ebe7, #123a35);
   --takumi: #ffb36b;
   --enzo: #d9b5a2;
+  /* The same dogs, for a line or a dot. */
+  --takumi-line: light-dark(#c2660f, #ffb36b);
+  --enzo-line: light-dark(#9a6a52, #d9b5a2);
   /* For a dog with no color of its own, and the small text on the color of one that has. */
   --any-dog: light-dark(#d5ebe7, #e4ebe9);
   --on-dog-muted: light-dark(#3a2410, #d9bfa3);

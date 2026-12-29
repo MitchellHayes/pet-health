@@ -41,6 +41,16 @@ export function moment(written: string): string {
   return `${day} at ${time}`
 }
 
+/** `January 1` */
+export function monthDay(day: string): string {
+  return format(day, { month: 'long', day: 'numeric' })
+}
+
+/** The day that comes so many days later. */
+export function addDays(day: string, days: number): string {
+  return new Date(Date.parse(day) + days * DAY_MS).toISOString().slice(0, 10)
+}
+
 /** `Friday, January 1` */
 export function fullDay(day: string): string {
   return format(day, { weekday: 'long', month: 'long', day: 'numeric' })

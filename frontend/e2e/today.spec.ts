@@ -165,7 +165,7 @@ test('several overdue things are counted, each with its own button', async ({ pa
 
   await expect(heading(page)).toHaveText('Two things are overdue')
   await expect(rows(page, 'Overdue')).toHaveCount(2)
-  await expect(rows(page, 'Overdue').first()).toContainText('Overdue by 6 days')
+  await expect(rows(page, 'Overdue').first()).toContainText('Takumi, overdue by 6 days')
   await expect(rows(page, 'Overdue').first().getByRole('link', { name: /^Log it/ })).toBeVisible()
   await expect(rows(page, 'Overdue').last().getByRole('button', { name: /^Mark given/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /^Log the/ })).toHaveCount(0)
@@ -210,13 +210,13 @@ test('one tap logs a shared med for both dogs, and Undo takes it back', async ({
   const { day } = await seedPair(request)
   const next = await suggested(request)
   await page.goto('/')
-  await expect(rows(page, 'Coming up')).toHaveCount(1)
-  await expect(rows(page, 'Coming up')).toContainText('Both dogs, in 4 days')
+  await expect(rows(page, 'Next 30 days')).toHaveCount(1)
+  await expect(rows(page, 'Next 30 days')).toContainText('Both dogs, in 4 days')
 
   await markButton(page).click()
 
   await expect(message(page)).toHaveText(`Chew logged for both dogs. Next due ${shortDay(next)}.`)
-  await expect(rows(page, 'Coming up')).toHaveCount(0)
+  await expect(rows(page, 'Next 30 days')).toHaveCount(0)
   await expect(heading(page)).toBeFocused()
   expect(await events(request)).toMatchObject([
     { given_on: day, next_due_as_printed: next },
@@ -225,7 +225,7 @@ test('one tap logs a shared med for both dogs, and Undo takes it back', async ({
 
   await undo(page).click()
 
-  await expect(rows(page, 'Coming up')).toContainText('Both dogs, in 4 days')
+  await expect(rows(page, 'Next 30 days')).toContainText('Both dogs, in 4 days')
   await expect(message(page)).toHaveText('Undone: Chew for both dogs.')
   expect(await events(request)).toEqual([])
   expect(await dues(request)).toEqual([shift(day, 4), shift(day, 4)])
@@ -277,7 +277,7 @@ test('a second tap while saving does nothing, even after leaving and coming back
   await busy.click({ force: true })
   release()
   // And it is the one that shows the result.
-  await expect(rows(page, 'Coming up')).toHaveCount(0)
+  await expect(rows(page, 'Next 30 days')).toHaveCount(0)
 
   await expect.poll(async () => (await events(request)).length).toBe(2)
   await expect(message(page)).toContainText('Chew logged')
@@ -302,7 +302,7 @@ test('logs nothing when the other person already has', async ({ page, request })
 
   await expect(message(page)).toHaveText('This has already been updated. Nothing was logged.')
   await expect(undo(page)).toHaveCount(0)
-  await expect(rows(page, 'Coming up')).toHaveCount(0)
+  await expect(rows(page, 'Next 30 days')).toHaveCount(0)
   expect(await events(request)).toHaveLength(2)
 })
 
@@ -317,9 +317,9 @@ test('names the dog that was not saved, and leaves only that one', async ({ page
     'Saved for Takumi, but not for Enzo. Try again for Enzo.',
   )
   await expect(undo(page)).toBeVisible()
-  await expect(rows(page, 'Coming up')).toHaveCount(1)
-  await expect(rows(page, 'Coming up')).toContainText('Enzo, in 4 days')
-  await expect(rows(page, 'Coming up')).not.toContainText('Takumi')
+  await expect(rows(page, 'Next 30 days')).toHaveCount(1)
+  await expect(rows(page, 'Next 30 days')).toContainText('Enzo, in 4 days')
+  await expect(rows(page, 'Next 30 days')).not.toContainText('Takumi')
   expect(await events(request)).toHaveLength(1)
 
   await page.unroute('**/api/care-events')
@@ -402,7 +402,7 @@ test('an Undo that partly fails says what is still logged, and can be tried agai
     "Couldn't undo it all. Chew is still logged for Enzo.",
   )
   expect(await events(request)).toMatchObject([{ id: stuck.id }])
-  await expect(rows(page, 'Coming up')).toContainText('Takumi, in 4 days')
+  await expect(rows(page, 'Next 30 days')).toContainText('Takumi, in 4 days')
 
   refuse = false
   await undo(page).click()
@@ -516,9 +516,9 @@ for (const [unit, days] of [
 
     await page.reload()
 
-    await expect(rows(page, 'Coming up')).toHaveCount(1)
-    await expect(rows(page, 'Coming up')).toContainText('Given today')
-    await expect(rows(page, 'Coming up').locator('.status-mark.current')).toHaveCount(1)
+    await expect(rows(page, 'Next 30 days')).toHaveCount(1)
+    await expect(rows(page, 'Next 30 days')).toContainText('Given today')
+    await expect(rows(page, 'Next 30 days').locator('.status-mark.current')).toHaveCount(1)
     await expect(markButton(page)).toHaveCount(0)
     // A second dose is still possible, one dog at a time and on purpose.
     await expect(logLinks(page)).toHaveCount(2)
@@ -539,8 +539,8 @@ test('a dog given today gets a row apart from one who was not', async ({ page, r
   await partnerLogs(request, [first.id], shift(day, 4))
   await page.goto('/')
 
-  await expect(rows(page, 'Coming up')).toHaveCount(2)
-  await expect(rows(page, 'Coming up').filter({ hasText: 'Takumi' })).toContainText('Given today')
+  await expect(rows(page, 'Next 30 days')).toHaveCount(2)
+  await expect(rows(page, 'Next 30 days').filter({ hasText: 'Takumi' })).toContainText('Given today')
   await markButton(page).click()
 
   await expect(message(page)).toContainText('Chew logged for Enzo.')
@@ -569,7 +569,7 @@ test('a stale screen logs nothing for a dose given since, though the date stayed
   await markButton(page).click()
 
   await expect(message(page)).toHaveText('This has already been updated. Nothing was logged.')
-  await expect(rows(page, 'Coming up')).toContainText('Given today')
+  await expect(rows(page, 'Next 30 days')).toContainText('Given today')
   expect(await events(request)).toHaveLength(2)
 })
 
@@ -625,14 +625,17 @@ test('shots and meds that do not repeat are logged on the Add screen', async ({ 
 
   await page.goto('/')
 
-  await expect(rows(page, 'Coming up')).toHaveCount(2)
+  await expect(rows(page, 'Next 30 days')).toHaveCount(2)
   await expect(markButton(page)).toHaveCount(0)
   const links = await logLinks(page).all()
   expect(await Promise.all(links.map((link) => link.getAttribute('href')))).toEqual([
     `/add?type=med&dog=${takumi.id}&item=${first.id}`,
     `/add?type=med&dog=${enzo.id}&item=${second.id}`,
-    `/add?type=shot&dog=${takumi.id}&item=${shot.id}`,
   ])
+  // What is for one dog and isn't due yet has no button: the row itself is the link.
+  const row = rows(page, 'Next 30 days').last().getByRole('link')
+  await expect(row).toHaveText(/ DHPP Takumi, no record yet, in 14 days\. Log it$/)
+  await expect(row).toHaveAttribute('href', `/add?type=shot&dog=${takumi.id}&item=${shot.id}`)
   await expect(links[0]).toContainText('Log it for Takumi')
   await expect(links[1]).toContainText('Log it for Enzo')
 
@@ -641,7 +644,7 @@ test('shots and meds that do not repeat are logged on the Add screen', async ({ 
   await expect(page.getByRole('button', { name: 'Enzo', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByLabel('Medicine').locator('option:checked')).toHaveText('Chew')
   await page.goBack()
-  await logLinks(page).nth(2).click()
+  await row.click()
   await expect(page.getByRole('button', { name: 'Takumi', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByLabel('Vaccine').locator('option:checked')).toHaveText('DHPP')
 })
@@ -658,7 +661,7 @@ test('an item with no date is listed as needing one', async ({ page, request }) 
     'href',
     `/add?type=shot&dog=${dog.id}&item=${item.id}`,
   )
-  await expect(page.getByText('Nothing due in the next 30 days')).toHaveCount(0)
+  await expect(heading(page)).toHaveText('One vaccine needs a due date')
 })
 
 const addDue = (page: Page) => page.getByRole('link', { name: /^Add due date/ })
@@ -687,7 +690,7 @@ test('a due date that comes later goes on the shot that was given', async ({ pag
     { id: event.id, given_on: shift(day, -10), next_due_as_printed: shift(day, 355) },
   ])
   await page.goto('/')
-  await expect(page.getByText('Nothing due in the next 30 days')).toBeVisible()
+  await expect(heading(page)).toHaveText(/^Nothing due until /)
 })
 
 test('a due date for what was never given goes on the item', async ({ page, request }) => {
@@ -726,7 +729,7 @@ test('each dog in a row gets its own way to a due date', async ({ page, request 
   await expect(page.getByText(/finished/i)).toHaveCount(0)
 })
 
-test('a finished med can be stopped, and no longer blocks the all-clear', async ({ page, request }) => {
+test('a finished med can be stopped, and no longer holds up the headline', async ({ page, request }) => {
   const day = await today(request)
   const dog = await addDog(request)
   const med = { dog_id: dog.id, kind: 'med' } as const
@@ -749,27 +752,63 @@ test('a finished med can be stopped, and no longer blocks the all-clear', async 
   await expect(rows(page, 'Needs a due date')).toContainText('Ear drops')
 })
 
-test('all clear, with what comes next', async ({ page, request }) => {
+test('with nothing due in 30 days, the headline says what comes next', async ({ page, request }) => {
   const day = await today(request)
   const dog = await addDog(request)
 
   await page.goto('/')
-  await expect(page.getByText('Nothing due in the next 30 days')).toBeVisible()
-  await expect(page.getByText(/^Next:/)).toHaveCount(0)
+  await expect(heading(page)).toHaveText('Nothing to track yet')
 
-  const later = shift(day, 200)
+  const later = shift(day, 400)
   await addItem(request, { dog_id: dog.id, name: 'Rabies', initial_next_due: later })
   await page.reload()
 
   const written = new Intl.DateTimeFormat('en-US', {
-    month: 'short',
+    month: 'long',
     day: 'numeric',
     year: 'numeric',
     timeZone: 'UTC',
   }).format(new Date(later))
-  await expect(page.getByText(`Next: Rabies for Takumi, ${written}`)).toBeVisible()
-  await expect(page.getByText('Nothing due in the next 30 days')).toBeVisible()
+  await expect(heading(page)).toHaveText(`Nothing due until ${written}`)
+  await expect(page.getByText("Then it's Rabies for Takumi.")).toBeVisible()
+  await expect(page.getByRole('img', { name: /^Due dates/ })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Next 30 days' })).toHaveCount(0)
   await expectAccessible(page)
+})
+
+test('the ruler has a dot for each dog on each day', async ({ page, request }) => {
+  const { day, takumi, enzo } = await seedPair(request)
+  const momo = await addDog(request, { name: 'Momo' })
+  await addItem(request, { dog_id: takumi.id, name: 'Rabies', initial_next_due: day })
+  // Two things for one dog on one day are one dot, and the list has both.
+  for (const name of ['DHPP', 'Lepto']) {
+    await addItem(request, { dog_id: enzo.id, name, initial_next_due: shift(day, 30) })
+  }
+  await addItem(request, { dog_id: momo.id, name: 'Rabies', initial_next_due: shift(day, 30) })
+  await addItem(request, { dog_id: momo.id, name: 'Later', initial_next_due: shift(day, 31) })
+  await page.goto('/')
+
+  const written = (date: string) =>
+    new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(date))
+  const ruler = page.getByRole('img', { name: /^Due dates across the next 30 days: / })
+  await expect(ruler).toHaveAccessibleName(new RegExp(`: ${written(day)}`))
+  const dots = ruler.locator('circle')
+  const dogs = await dots.evaluateAll((all) => all.map((dot) => dot.getAttribute('data-dog')))
+  expect(dogs).toEqual(['Takumi', 'Takumi', 'Enzo', 'Enzo', 'Momo'])
+  // In order, clear of each other, and inside the ruler.
+  const box = (await ruler.boundingBox())!
+  const places = await dots.evaluateAll((all) =>
+    all.map((dot) => [dot.getBoundingClientRect().left, dot.getBoundingClientRect().right]),
+  )
+  places.reduce((before, [left, right]) => {
+    expect(left).toBeGreaterThanOrEqual(before)
+    return right
+  }, box.x)
+  expect(places.at(-1)![1]).toBeLessThanOrEqual(box.x + box.width)
+  // What is due today has its button.
+  await expect(heading(page)).toHaveText("Takumi's Rabies is due today")
+  await expect(rows(page, 'Next 30 days').first().getByRole('link', { name: /^Log it/ })).toBeVisible()
+  await expect(rows(page, 'Next 30 days')).toHaveCount(5)
 })
 
 test('every kind of row is accessible', async ({ page, request }) => {
@@ -808,7 +847,9 @@ test('every kind of row is accessible', async ({ page, request }) => {
   await page.goto('/')
   await expect(page.getByText('Given today')).toBeVisible()
   await expect(markButton(page)).toHaveCount(2)
-  await expect(logLinks(page)).toHaveCount(5)
+  await expect(logLinks(page)).toHaveCount(3)
+  // The rows that are links themselves.
+  await expect(page.getByRole('link', { name: /\. Log it$/ })).toHaveCount(2)
   await expectAccessible(page)
 
   await markButton(page).first().click()

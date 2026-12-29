@@ -7,8 +7,9 @@ import { focusHeading, Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
 import { useMessage } from '../components/Message'
 import { Ring } from '../components/Ring'
+import { Ruler } from '../components/Ruler'
 import { StatusMark } from '../components/StatusMark'
-import { fullDay, longDay, shortDay } from '../dates'
+import { fullDay, shortDay } from '../dates'
 import { dueDateLink } from '../forms/dueDate'
 import { continueUnfinished, findUnfinished } from '../forms/useDraft'
 import { markGiven } from '../markGiven'
@@ -18,7 +19,7 @@ import { unfinished } from '../storage'
 import { makeStore } from '../store'
 import type { CareEvent, CareItem, Entry, Today as Answer } from '../types'
 import { reloadShown, useLoad } from '../useLoad'
-import { inDays } from '../words'
+import { inDays, join } from '../words'
 
 /**
  * What is being saved: an entry, as `entryKey` names it, or `undo`. It is kept outside the
@@ -128,7 +129,6 @@ export function Today() {
 
   // What the headline is about, if that is one overdue thing. It then needs no row of its own.
   const lead = data?.overdue.length === 1 ? data.overdue[0] : undefined
-  const clear = data && [data.overdue, data.needs_date, data.upcoming].every((list) => list.length === 0)
   const rows = (entries: Entry[]) =>
     entries.map((entry) => (
       <EntryRow
@@ -194,22 +194,22 @@ export function Today() {
           </section>
           {data.overdue.length > 0 && !lead && (
             <section className="entries" aria-label="Overdue">
-              <ul className="card">{rows(data.overdue)}</ul>
+              <ul>{rows(data.overdue)}</ul>
             </section>
           )}
           {data.needs_date.length > 0 && (
             <section className="entries" aria-labelledby="needs-date">
               <h2 id="needs-date">Needs a due date</h2>
-              <ul className="card">{rows(data.needs_date)}</ul>
+              <ul>{rows(data.needs_date)}</ul>
             </section>
           )}
           {data.upcoming.length > 0 && (
-            <section className="entries" aria-labelledby="coming-up">
-              <h2 id="coming-up">Coming up</h2>
-              <ul className="card">{rows(data.upcoming)}</ul>
+            <section className="entries" aria-labelledby="next-days">
+              <h2 id="next-days">Next 30 days</h2>
+              <Ruler today={data.today} entries={data.upcoming} />
+              <ul>{rows(data.upcoming)}</ul>
             </section>
           )}
-          {clear && <AllClear next={data.next_later} dogs={data.dogs.length} />}
         </>
       )}
     </>
@@ -337,49 +337,55 @@ function MarkButton({ entry, dogs, busy, online, onGive, className }: RowProps &
 /** One thing to do, as a row in its list. */
 function EntryRow({ entry, dogs, busy, online, onGive }: RowProps) {
   const { days, due, kind, name } = entry
-  const overdue = days !== null && days < 0
   const given = isGiven(entry)
   const forWhom = whom(entry, dogs)
   const needsDate = due === null
-  // Logging it again is not what a missing date asks for, so there it is the quieter choice.
-  const look = needsDate ? 'button quiet' : 'button secondary'
   const several = entry.items.length > 1
   // With no next date and no repeat, it may just be over. Until it is stopped it stays here.
   const finished =
     needsDate && kind === 'med' && !repeats(entry)
       ? entry.items.filter((item) => item.latest_event_id !== null)
       : []
+  const overdue = days !== null && days < 0
+  // What isn't due yet and can't be done in one tap needs no button: the row opens its form.
+  const [only] = entry.items
+  const opens = days !== null && days > 0 && !several && !given && !canMark(entry)
+  // Said only of a vaccine. An older dose may never have been entered, so it isn't "the first".
+  const noRecord = kind === 'shot' && !needsDate && !overdue && only.latest_event_id === null
+
+  const what = (
+    <>
+      <span className="entry-day">
+        {overdue || needsDate ? (
+          <StatusMark status={overdue ? 'overdue' : 'date_needed'} size={24} />
+        ) : (
+          shortDay(due)
+        )}
+      </span>{' '}
+      <span className="entry-words">
+        <strong>{name}</strong>{' '}
+        <span className="entry-when">
+          {capital(forWhom)}
+          {noRecord && ', no record yet'}, {days === null ? 'date needed' : lowerFirst(inDays(days))}
+        </span>
+      </span>
+    </>
+  )
+  if (opens) {
+    return (
+      <li>
+        <Link to={logLink(entry, only)} className="entry">
+          {what}
+          <DogFace name={only.dog_name} size={32} />
+          <span className="visually-hidden">. Log it</span>
+        </Link>
+      </li>
+    )
+  }
 
   return (
     <li className="entry">
-      {overdue ? (
-        <StatusMark status="overdue" />
-      ) : (
-        <span className="entry-day">
-          {due === null ? (
-            <StatusMark status="date_needed" />
-          ) : (
-            <>
-              <span>{shortDay(due).split(' ')[0]}</span> <strong>{shortDay(due).split(' ')[1]}</strong>
-            </>
-          )}
-        </span>
-      )}
-      <div className="entry-words">
-        <p>
-          <strong>{overdue ? `${name} for ${forWhom}` : name}</strong>
-        </p>
-        <p className="entry-when">
-          {overdue ? (
-            inDays(days)
-          ) : (
-            <>
-              {days !== null && <StatusMark status="due_soon" size={14} />}
-              {capital(forWhom)}, {days === null ? 'date needed' : inDays(days)}
-            </>
-          )}
-        </p>
-      </div>
+      {what}
       <div className="entry-actions">
         {needsDate &&
           entry.items.map((item) => (
@@ -420,7 +426,8 @@ function EntryRow({ entry, dogs, busy, online, onGive }: RowProps) {
             <Link
               key={item.id}
               to={logLink(entry, item)}
-              className={look}
+              // Logging it again is not what a missing date asks for, so there it is quieter.
+              className={needsDate ? 'button quiet' : 'button secondary'}
             >
               {several ? `Log it for ${item.dog_name}` : 'Log it'}
               <span className="visually-hidden">
@@ -438,22 +445,6 @@ function EntryRow({ entry, dogs, busy, online, onGive }: RowProps) {
         </Link>
       ))}
     </li>
-  )
-}
-
-function AllClear({ next, dogs }: { next: Entry | null; dogs: number }) {
-  return (
-    <div className="card all-clear">
-      <StatusMark status="current" size={44} />
-      <p>
-        <strong>Nothing due in the next 30 days</strong>
-      </p>
-      {next?.due && (
-        <p className="muted">
-          Next: {next.name} for {whom(next, dogs)}, {longDay(next.due)}
-        </p>
-      )}
-    </div>
   )
 }
 
@@ -505,12 +496,10 @@ function nextDue(entry: Entry, items: CareItem[] | undefined): string {
   return ` Next due ${dues.map(({ name, due }) => `${shortDay(due!)} for ${name}`).join(', ')}.`
 }
 
-/** `A`, `A and B` or `A, B and C`. */
-function join(names: string[]): string {
-  if (names.length < 2) return names.join('')
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-}
-
 function capital(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+function lowerFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1)
 }

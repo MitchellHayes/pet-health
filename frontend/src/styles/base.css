@@ -951,24 +951,16 @@ main:has(> .today-header) {
 }
 
 .entries {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .entries ul {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.entries ul.card {
-  gap: 0;
-  padding: 4px 16px;
 }
 
 /* The action goes under the words when large text leaves no room beside them. */
@@ -976,42 +968,42 @@ main:has(> .today-header) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
-  padding: 12px 0;
+  gap: 8px 14px;
+  min-height: 64px;
+  padding: 10px 0;
+  color: var(--text);
   overflow-wrap: anywhere;
+  text-decoration: none;
 }
 
-.entries ul.card .entry + .entry {
+.entries li + li {
   border-top: 1px solid var(--divider);
 }
 
 .entry-day {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 44px;
-  line-height: 1.1;
-}
-
-.entry-day span {
+  flex: none;
+  min-width: 3rem;
   color: var(--muted);
-  font-size: 0.8125rem;
-}
-
-.entry-day strong {
-  font-size: 1.375rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 /* At least as wide as its longest word: before that breaks, the action moves below it, and then
-   it moves below the day. Otherwise it stays beside the day, which takes up less than 64px. */
+   it moves below the day. Otherwise it stays beside the day. */
 .entry-words {
+  display: flex;
   flex: 1 1 min-content;
+  flex-direction: column;
   min-width: min(8rem, 100% - 64px);
   max-width: 100%;
+  overflow-wrap: break-word;
 }
 
-.entry-words p {
-  overflow-wrap: break-word;
+.entry-words strong {
+  font-size: 1.0625rem;
+  line-height: 1.25;
 }
 
 .entry-when {
@@ -1019,9 +1011,52 @@ main:has(> .today-header) {
   font-size: 0.875rem;
 }
 
-.entry-when .status-mark {
-  margin-right: 4px;
-  vertical-align: -2px;
+/* The words name the dog, so its face can go. */
+@container (max-width: 16rem) {
+  .entry > .dog-face {
+    display: none;
+  }
+}
+
+/* A line for each day, and a dot in the dog's color where something is due. */
+.ruler svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ruler .ticks {
+  stroke: var(--faint);
+  stroke-width: 8;
+}
+
+.ruler .now {
+  stroke: var(--text);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.ruler circle {
+  fill: var(--muted);
+  stroke: var(--background);
+  stroke-width: 3;
+}
+
+.ruler circle[data-dog='Takumi'] {
+  fill: var(--takumi-line);
+}
+
+.ruler circle[data-dog='Enzo'] {
+  fill: var(--enzo-line);
+}
+
+.ruler p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  color: var(--muted);
+  font-size: 0.8125rem;
 }
 
 .entry-actions {
@@ -1059,14 +1094,6 @@ main:has(> .today-header) {
 .entry-actions .button[aria-disabled='true'] {
   opacity: 0.6;
   cursor: default;
-}
-
-.card.all-clear {
-  align-items: center;
-  gap: 8px;
-  padding: 28px 20px;
-  border-radius: 24px;
-  text-align: center;
 }
 
 /* Add a record */

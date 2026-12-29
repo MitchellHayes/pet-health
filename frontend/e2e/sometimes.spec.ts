@@ -38,14 +38,14 @@ async function dismiss(page: Page) {
   await expect(message(page)).toBeEmpty()
 }
 
-test('all clear, with what comes next', async ({ page, request }) => {
+test('nothing due in 30 days, with what comes next', async ({ page, request }) => {
   await reset(request)
   const dog = await addDog(request, { name: long('Takumi') })
   const initial_next_due = shift(await today(request), 60)
   await addItem(request, { dog_id: dog.id, name: long('Rabies'), initial_next_due })
 
   await page.goto('/')
-  await expect(page.getByText('Nothing due in the next 30 days')).toBeVisible()
+  await expect(page.getByText(/^Nothing due until /)).toBeVisible()
 
   await expectWellBuilt(page)
 })
@@ -191,7 +191,7 @@ test('Settings, with both forms open and wrong', async ({ page, request }) => {
 test('focus in what stays at the bottom does not move the page', async ({ page, request }) => {
   await seedLong(request)
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Coming up' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Next 30 days' })).toBeVisible()
   for (const withMessage of [false, true]) {
     if (withMessage) {
       await page.getByRole('button', { name: `Mark given ${long('Heartworm')}` }).click()

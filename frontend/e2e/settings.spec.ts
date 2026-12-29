@@ -83,7 +83,7 @@ test('first run: a dog, a rabies shot and a monthly med', async ({ page, request
 
   await button(page, 'Done').click()
   await expect(page).toHaveURL('/')
-  const coming = page.getByRole('region', { name: 'Coming up' }).getByRole('listitem')
+  const coming = page.getByRole('region', { name: 'Next 30 days' }).getByRole('listitem')
   await expect(coming).toHaveCount(2)
   await expect(coming.nth(0)).toContainText('Heartworm chew')
   await expect(coming.nth(1)).toContainText('Rabies')
