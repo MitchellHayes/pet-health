@@ -65,7 +65,7 @@ const comeBack = async (page: Page, path: string) => {
 }
 
 async function confirmDelete(page: Page) {
-  await button(page, 'Delete').click()
+  await button(page, 'Delete record').click()
   await button(dialog(page), 'Delete').click()
 }
 
@@ -251,7 +251,7 @@ test('two events for one item on one day are both kept, until one is deleted', a
   await section(page, 'History').locator(`a[href="/events/${early.id}"]`).click()
   await expect(heading(page)).toHaveText('Edit Rabies for Takumi')
   await expect(field(page, 'Next due')).toHaveValue(shift(day, 100))
-  await button(page, 'Delete').click()
+  await button(page, 'Delete record').click()
   await expect(dialog(page)).toContainText('Rabies for Takumi')
   await expect(dialog(page)).toContainText(longDay(day))
   await expect(dialog(page)).toContainText(
@@ -344,7 +344,7 @@ test('visits and weights can be changed and deleted', async ({ page, request }) 
   await expect(message(page)).toHaveText('Visit saved for Takumi')
   expect(await list(request, '/visits')).toEqual([{ ...visit, clinic: 'Elm Street' }])
   await page.goto(`/visits/${visit.id}`)
-  await button(page, 'Delete').click()
+  await button(page, 'Delete record').click()
   await expect(dialog(page)).toContainText(`Visit for Takumi, ${longDay(day)}`)
   await expect(dialog(page)).not.toContainText('due date')
   await button(dialog(page), 'Delete').click()
@@ -427,10 +427,10 @@ test('Cancel deletes nothing, and keeps what was typed', async ({ page, request 
   const { late } = await seedTwice(request)
   await page.goto(`/events/${late.id}`)
   await field(page, 'Clinic').fill('Oak Street')
-  await button(page, 'Delete').click()
+  await button(page, 'Delete record').click()
   await button(dialog(page), 'Cancel').click()
   await expect(dialog(page)).toHaveCount(0)
-  await expect(button(page, 'Delete')).toBeFocused()
+  await expect(button(page, 'Delete record')).toBeFocused()
   await expect(field(page, 'Clinic')).toHaveValue('Oak Street')
   expect(await events(request)).toHaveLength(2)
 })
@@ -447,14 +447,14 @@ test('a delete question ends with Cancel, which has focus, and starts in view', 
       await page.setViewportSize({ width, height })
       await page.goto(path)
       await page.evaluate((size) => (document.documentElement.style.fontSize = `${size}%`), size)
-      await button(page, 'Delete').click()
+      await button(page, 'Delete record').click()
       const question = page.getByRole('dialog', { name: title })
       await expect(question.getByRole('button')).toHaveText([...buttons])
       await expect(button(question, 'Cancel')).toBeFocused()
       await expect(question.getByRole('heading')).toBeInViewport({ ratio: 1 })
       await page.keyboard.press('Escape')
       await expect(question).toHaveCount(0)
-      await expect(button(page, 'Delete')).toBeFocused()
+      await expect(button(page, 'Delete record')).toBeFocused()
     }
   }
 })
@@ -582,7 +582,7 @@ test('saving and deleting wait for each other', async ({ page, request }) => {
     await route.fulfill({ status: 409, json: { detail: 'No' } })
   })
   await button(page, 'Save').click()
-  await expect(button(page, 'Delete')).toBeDisabled()
+  await expect(button(page, 'Delete record')).toBeDisabled()
   release()
   await expect(problem(page)).toHaveText('No')
 
@@ -816,7 +816,7 @@ test('profiles and edit screens are accessible', async ({ page, request }) => {
   await page.goto(`/events/${late.id}`)
   await expect(field(page, 'Clinic')).toBeVisible()
   await expectAccessible(page)
-  await button(page, 'Delete').click()
+  await button(page, 'Delete record').click()
   await expectAccessible(page)
   await page.goto('/events/999')
   await expect(heading(page)).toHaveText('That record no longer exists')

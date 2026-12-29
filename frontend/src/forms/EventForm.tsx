@@ -10,6 +10,7 @@ import {
 import { Link } from 'react-router'
 
 import { Attach, fileOf, type FileValues } from '../components/Attach'
+import { Chevron } from '../components/Chevron'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Field } from '../components/Field'
 import { Rows } from '../components/Rows'
@@ -262,8 +263,9 @@ export function EventForm({
       {fileDog !== undefined && (
         <Attach dogId={fileDog} value={values} onChange={change} onBusy={setUploading}>
           {picker && kind === 'shot' && (
-            <Link to={`/documents/${values.document?.id}/log`} state={{ log }} className="button quiet">
+            <Link to={`/documents/${values.document?.id}/log`} state={{ log }} className="log-more">
               Log more vaccines from this page
+              <Chevron />
             </Link>
           )}
         </Attach>

@@ -47,7 +47,7 @@ Defined once in `frontend/src/styles/tokens.css` with `light-dark()`. Never writ
 - `--faint` fails contrast below 24px. Use `--muted` for small text.
 - Charts and the ruler use `--takumi-line` and `--enzo-line`. The lighter `--takumi` and `--enzo` are only for large areas.
 - A dog that isn't Takumi or Enzo uses `--muted` for its line and `--any-dog` for its areas.
-- Remove a token once nothing uses it. Likely ones: `--overdue-card`, `--choice-outline`, `--chart-fill` and the `--attach` ones.
+- Remove a token once nothing uses it.
 - Proof is always light, whatever the theme. Its page is `#FFFFFF`, and its tab bar is `--raised` with the chosen tab in `--card`.
 
 ## Type
@@ -96,7 +96,7 @@ Weight 700 is not used for headings. Size and space do that job.
 
 **Segments.** Used for the record type and the theme. The track is `--card`, or `--background` inside a card. The chosen part is `--raised` with the same ring as the tab bar.
 
-**Choosing a dog.** On forms: two large faces, with the chosen one on its colored disc. On the profile and Proof: the names side by side in 40px, with the other one in `--faint`. The names wrap if they don't fit. With one dog, show no choice.
+**Choosing a dog.** On forms: large faces, 80px on a 104px disc, with the name below. The chosen one's disc is colored, with the same ring as the segments, because the color alone is too close to the page's. A dog other than Takumi and Enzo gets `--raised`. On the profile and Proof: the names side by side in 40px, with the other one in `--faint`. The names wrap if they don't fit. With one dog, show no choice.
 
 **Status.** Always a mark and words, never color alone.
 
@@ -127,7 +127,7 @@ On the profile, a current vaccine's bar is its mark, so it needs no icon.
 - A small dot for each weight, up to 12. Above that, only the last dot. The curve never goes above or below the weights it joins.
 - With no weights there is an `Add weight` button. Keep the text summary and the list under `All weights`.
 
-**Messages.** A `--primary` pill above the tab bar, with `Undo` underlined and a dismiss button. Never over a form's save button.
+**Messages.** A `--primary` pill above the tab bar, with `Undo` underlined and a dismiss button. Never over a form's save button: on the form for one record it is at the top instead, above the title, and stays in view while the page scrolls. The offline note stays at the bottom.
 
 **Dialogs.** A sheet at the bottom of the phone, centered on wide screens. The buttons are stacked. `Cancel` is last on the screen but still gets focus first.
 
@@ -160,6 +160,19 @@ On the profile, a current vaccine's bar is its mark, so it needs no icon.
 - With large text the date has a line of its own above the records.
 
 **Log a record.** Opened from an overdue item, the dog and vaccine are already chosen.
+- The title says what is logged, `Log a vaccine`, and follows the kind that is picked. Close goes back to the dog's page if the form was opened there, otherwise to Today.
+- The save button is at the bottom of the screen, or after the last row of a longer form. It isn't pinned.
+- `Already logged for Dec 28` is a note on `--raised`.
+- A weight is 64px, centered, on a line. Under it is the last one, `Last time: 18.4 lb on Dec 19`.
+- Large text never makes the weight wider than the screen: it stops growing at a fifth of its width.
+
+**Edit a record.** A back button, the title in 24px, and `Added by` under it for vaccines and meds. The app doesn't know who added a visit or weight. `Delete record` is red text under the save button.
+
+**Paperwork on a form.** One card in every state.
+- *None:* `Add the paperwork`, and `Use a file already uploaded` if there are any.
+- *Uploading:* the name, a bar and `Cancel`.
+- *Failed:* what went wrong in red, `Try again` in the second style, and `Choose another file`.
+- *Attached:* a small page, the name, `View`, and an x that takes it off without asking. Nothing changes until the form is saved.
 
 **Log vaccines from one page.** The paperwork stays pinned at the top while the rows scroll, at most a third of the screen high, and it scrolls by itself. On a very short screen or with large text it isn't pinned.
 

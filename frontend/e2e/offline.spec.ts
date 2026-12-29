@@ -125,7 +125,7 @@ test('a replaced certificate is replaced on the phone, right after the save', as
   await saveThenCut(page, context)
   await context.setOffline(false)
   await page.goto(`/events/${takumi.event.id}`)
-  await button(page, 'Remove').click()
+  await page.getByRole('button', { name: /^Remove / }).click()
   await page
     .locator('input[type=file]')
     .setInputFiles({ name: 'new.pdf', mimeType: 'application/pdf', buffer: pdf(1, 'New') })
@@ -196,7 +196,7 @@ test('offline, nothing can be saved, and typing stays', async ({ page, context, 
   await context.setOffline(true)
   await expect(page.getByText(NOTE)).toBeVisible()
   await expect(button(page, 'Save vaccine')).toBeDisabled()
-  await expect(button(page, 'Attach a photo or PDF')).toBeDisabled()
+  await expect(button(page, 'Add the paperwork Photo, scan or PDF')).toBeDisabled()
   await expectAccessible(page)
   await expectWellBuilt(page)
 

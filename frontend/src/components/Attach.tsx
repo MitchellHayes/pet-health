@@ -7,6 +7,7 @@ import { useOnline } from '../online'
 import { useSession } from '../session'
 import type { DocumentInfo } from '../types'
 import { useLoad } from '../useLoad'
+import { Chevron } from './Chevron'
 import { useMessage } from './Message'
 import { PagesDialog, Thumbnail } from './Pages'
 import { StatusMark } from './StatusMark'
@@ -127,23 +128,6 @@ export function Attach({
     setCurrent(null)
   }
 
-  const pick = (label: string, className: string) => (
-    <button
-      type="button"
-      className={className}
-      disabled={!online}
-      onClick={() => input.current!.click()}
-    >
-      {className === 'attach-button' && (
-        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
-          <path d="M3 8 H8 L10 5 H16 L18 8 H23 V21 H3Z" />
-          <circle cx="13" cy="14" r="4" />
-        </svg>
-      )}
-      {label}
-    </button>
-  )
-
   return (
     <div ref={box} className="attach" role="group" aria-label="Paperwork">
       {/* On a phone this offers the camera, the photo library and files. */}
@@ -169,19 +153,20 @@ export function Attach({
           <Thumbnail id={attached.id} />
           <div>
             <strong>{attached.original_name}</strong>
-            <div className="attached-actions">
-              <button type="button" className="button secondary" onClick={() => setViewing(true)}>
-                View
-              </button>
-              <button
-                type="button"
-                className="button quiet"
-                onClick={() => onChange({ document: null, uploaded: false })}
-              >
-                Remove
-              </button>
-            </div>
+            <button type="button" className="button quiet" onClick={() => setViewing(true)}>
+              View
+            </button>
           </div>
+          <button
+            type="button"
+            className="remove"
+            aria-label={`Remove ${attached.original_name}`}
+            onClick={() => onChange({ document: null, uploaded: false })}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6 L18 18 M18 6 L6 18" />
+            </svg>
+          </button>
         </div>
       ) : isUploading ? (
         <div className="uploading">
@@ -209,18 +194,33 @@ export function Attach({
           {current?.error && canRetry(current.error) && (
             <button
               type="button"
-              className="button"
+              className="button secondary"
               disabled={!online}
               onClick={() => void start(current.file)}
             >
               Try again
             </button>
           )}
-          {pick(current?.error ? 'Choose another file' : 'Attach a photo or PDF', 'attach-button')}
+          <button
+            type="button"
+            className="add-paperwork"
+            disabled={!online}
+            onClick={() => input.current!.click()}
+          >
+            <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 8 V5 Q4 4 5 4 H8 M16 4 H19 Q20 4 20 5 V8 M20 16 V19 Q20 20 19 20 H16 M8 20 H5 Q4 20 4 19 V16 M8.5 9 H15.5 M8.5 12 H15.5 M8.5 15 H12.5" />
+            </svg>
+            <span>
+              <strong>{current?.error ? 'Choose another file' : 'Add the paperwork'}</strong>
+              {!current?.error && ' '}
+              {!current?.error && <span className="muted">Photo, scan or PDF</span>}
+            </span>
+            <Chevron />
+          </button>
           {others.length > 0 && (
             <button
               type="button"
-              className="button quiet"
+              className="button quiet choose-file"
               aria-expanded={choosing}
               aria-controls={choosing ? listId : undefined}
               onClick={() => setChoosing(!choosing)}

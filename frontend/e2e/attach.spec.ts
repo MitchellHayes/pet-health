@@ -56,7 +56,7 @@ test('a vaccine is saved with a PDF, which opens from the history', async ({ pag
   const { takumi, rabies } = await seed(request)
   await open(page, rabies)
   const chooser = page.waitForEvent('filechooser')
-  await button(page, 'Attach a photo or PDF').click()
+  await button(page, 'Add the paperwork Photo, scan or PDF').click()
   await (await chooser).setFiles({ name: 'rabies.pdf', mimeType: 'application/pdf', buffer: pdf(2) })
   await attached(page)
   await expect(paperwork(page).locator('img')).toBeVisible()
@@ -168,7 +168,7 @@ test('an upload whose answer is lost can be tried again, and links one file', as
 test('a session that expires during an upload asks to sign in', async ({ page, request }) => {
   const { rabies } = await seed(request)
   await open(page, rabies)
-  await expect(button(page, 'Attach a photo or PDF')).toBeVisible()
+  await expect(button(page, 'Add the paperwork Photo, scan or PDF')).toBeVisible()
   // As from Cloudflare: the upload is sent to another site, which looks like no connection.
   await page.route(UPLOADS, (route) => (isPost(route) ? route.abort() : route.continue()))
   await page.route('**/api/me', (route) => route.fulfill({ status: 401, json: { detail: 'No' } }))
@@ -190,7 +190,7 @@ test('saving waits for an upload, which can be cancelled', async ({ page, reques
   await expectWellBuilt(page)
 
   await button(page, 'Cancel').click()
-  await expect(button(page, 'Attach a photo or PDF')).toBeVisible()
+  await expect(button(page, 'Add the paperwork Photo, scan or PDF')).toBeVisible()
   await expect(button(page, 'Save vaccine')).toBeEnabled()
   await button(page, 'Save vaccine').click()
   await expect(message(page)).toHaveText('Rabies saved for Takumi')
@@ -229,7 +229,7 @@ test('an attached file is accessible, also while choosing another', async ({ pag
   await expectWellBuilt(page)
 
   await paperwork(page).getByRole('listitem').getByRole('button').click()
-  await expect(button(page, 'Remove')).toBeVisible()
+  await expect(button(page, `Remove ${file.original_name}`)).toBeVisible()
   await expectAccessible(page)
   await expectWellBuilt(page)
 
@@ -285,7 +285,7 @@ test('switching dog takes the file off, and says so', async ({ page, request }) 
   await expect(message(page)).toHaveText(
     'The attached file was removed, because it belongs to the other dog.',
   )
-  await expect(button(page, 'Attach a photo or PDF')).toBeVisible()
+  await expect(button(page, 'Add the paperwork Photo, scan or PDF')).toBeVisible()
 })
 
 test('replacing and removing the file of a saved record', async ({ page, request }) => {
@@ -294,7 +294,9 @@ test('replacing and removing the file of a saved record', async ({ page, request
   const event = await addEvent(request, { care_item_id: rabies.id, given_on: day, document_id: old.id })
   await page.goto(`/events/${event.id}`)
   await attached(page, 'old.pdf')
-  await button(page, 'Remove').click()
+  await button(page, 'Remove old.pdf').click()
+  // What was pressed is gone, and focus is on what can be done next.
+  await expect(button(page, 'Add the paperwork Photo, scan or PDF')).toBeFocused()
   await pick(page, 'new.pdf')
   await attached(page, 'new.pdf')
   // Nothing changes until the form is saved.
@@ -306,7 +308,7 @@ test('replacing and removing the file of a saved record', async ({ page, request
   expect(document).toMatchObject({ original_name: 'new.pdf' })
 
   await page.goto(`/events/${event.id}`)
-  await button(page, 'Remove').click()
+  await button(page, 'Remove new.pdf').click()
   await button(page, 'Save').click()
   await expect(message(page)).toHaveText('Rabies saved for Takumi')
   expect(await events(request)).toMatchObject([{ document: null }])
@@ -319,7 +321,7 @@ test.describe('deleting a record that has a file', () => {
     const file = await addDocument(request, takumi.id)
     const event = await addEvent(request, { care_item_id: rabies.id, given_on: day, document_id: file.id })
     await page.goto(`/events/${event.id}`)
-    await button(page, 'Delete').click()
+    await button(page, 'Delete record').click()
     const dialog = page.getByRole('dialog', { name: 'Delete its paperwork too?' })
     await expect(dialog).toContainText('It has a file, rabies.pdf.')
     return { dialog, file }
@@ -369,7 +371,7 @@ test.describe('deleting a record that has a file', () => {
     await addEvent(request, { care_item_id: lyme.id, ...common })
     await addEvent(request, { care_item_id: lyme.id, ...common, given_on: shift(day, -9) })
     await page.goto(`/events/${event.id}`)
-    await button(page, 'Delete').click()
+    await button(page, 'Delete record').click()
     const dialog = page.getByRole('dialog', { name: 'Delete this record?' })
     await expect(dialog).toContainText('Its paperwork stays on 2 other records.')
     await button(dialog, 'Delete').click()
@@ -395,4 +397,35 @@ test('a file that is gone', async ({ page, request }) => {
   await seed(request)
   await page.goto('/documents/9999')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('That file no longer exists')
+})
+
+test('saving is the only filled button, whatever state the file is in', async ({ page, request }) => {
+  const { rabies } = await seed(request)
+  /** The buttons with the main button's background, which a disabled one keeps. */
+  const filled = () =>
+    page.locator('main :is(button, a)').evaluateAll((all) => {
+      const color = getComputedStyle(document.querySelector('button[type=submit]')!).backgroundColor
+      return all.filter((each) => getComputedStyle(each).backgroundColor === color).map((each) => each.textContent)
+    })
+  await open(page, rabies)
+  await expect(button(page, 'Add the paperwork Photo, scan or PDF')).toBeVisible()
+  expect(await filled()).toEqual(['Save vaccine'])
+
+  let lose = () => {}
+  const held = new Promise<void>((resolve) => (lose = resolve))
+  await page.route('**/api/documents?dog_id=*&name=*', async (route) => {
+    await held
+    await route.abort()
+  })
+  await pick(page, 'rabies.pdf')
+  await expect(page.getByRole('progressbar')).toBeVisible()
+  expect(await filled()).toEqual(['Save vaccine'])
+  lose()
+  await expect(button(page, 'Try again')).toBeVisible()
+  expect(await filled()).toEqual(['Save vaccine'])
+
+  await page.unroute('**/api/documents?dog_id=*&name=*')
+  await button(page, 'Try again').click()
+  await attached(page, 'rabies.pdf')
+  expect(await filled()).toEqual(['Save vaccine'])
 })

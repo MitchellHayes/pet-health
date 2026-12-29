@@ -113,7 +113,7 @@ test('no connection', async ({ page, request }) => {
 test('the question before deleting a record', async ({ page, request }) => {
   const { event } = await seedLong(request)
   await page.goto(`/events/${event.id}`)
-  await button(page, 'Delete').click()
+  await button(page, 'Delete record').click()
   await expect(page.getByRole('dialog')).toBeVisible()
 
   await expectWellBuilt(page)
@@ -398,7 +398,7 @@ test('an attached file, with the way to log more from it', async ({ page, reques
 test('the question about paperwork before deleting', async ({ page, request }) => {
   const { visit } = await seedLong(request)
   await page.goto(`/visits/${visit.id}`)
-  await button(page, 'Delete').click()
+  await button(page, 'Delete record').click()
   await expect(button(page, 'Keep the paperwork')).toBeVisible()
   await expectWellBuilt(page)
 })

@@ -233,7 +233,7 @@ function DeleteRecord({
   }
 
   return (
-    <div ref={submit.ref} className="form">
+    <div ref={submit.ref} className="form delete-record">
       <FormProblem submit={submit} />
       <button
         type="button"
@@ -241,7 +241,7 @@ function DeleteRecord({
         disabled={disabled || submit.blocked}
         onClick={() => setAsking(true)}
       >
-        Delete
+        Delete record
       </button>
       {asking && canChoose && (
         <ConfirmDialog

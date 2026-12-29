@@ -919,7 +919,7 @@ test('a dose given today can still be undone from Today later on', async ({ page
   await partnerLogs(request, [first.id, second.id], shift(day, 1))
   await page.goto('/')
   await page.getByRole('link', { name: 'Undo or change for Enzo' }).click()
-  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.getByRole('button', { name: 'Delete record', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
 
   await expect.poll(async () => (await events(request)).map((each) => each.care_item_id)).toEqual([first.id])
