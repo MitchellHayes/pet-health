@@ -184,7 +184,7 @@ export function ItemForm({
         element.current = node
         submit.ref(node)
       }}
-      className="form"
+      className={item ? 'form record' : 'form'}
       onChange={(event: FormEvent) => {
         submit.onChange(event)
         // The server's complaint about one repeat field is about the pair, and only a med's.
@@ -297,7 +297,7 @@ export function ItemForm({
         </div>
       )}
       {!short && latest && (
-        <p>
+        <p className="hint under-rows">
           The due date comes from the <Link to={`/events/${latest.id}`}>latest record</Link>
         </p>
       )}

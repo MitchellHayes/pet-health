@@ -6,7 +6,6 @@ import { Chevron } from '../components/Chevron'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { DogFace } from '../components/DogFace'
 import { EditHeader } from '../components/FormHeader'
-import { Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
 import { useMessage } from '../components/Message'
 import { DogForm, NEW_DOG } from '../forms/DogForm'
@@ -284,16 +283,6 @@ function ThemeChoice() {
   )
 }
 
-function BackToSettings() {
-  return (
-    <Link to="/settings" className="back" aria-label="Back to Settings">
-      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M15 5 L8 12 L15 19" />
-      </svg>
-    </Link>
-  )
-}
-
 export function EditDog() {
   const { id } = useParams()
   const { data, error, reload } = useLoad<Dog>(`/dogs/${id}`)
@@ -302,8 +291,11 @@ export function EditDog() {
 
   return (
     <>
-      <BackToSettings />
-      <Heading title={data ? `Edit ${data.name}` : 'Edit dog'} />
+      <EditHeader
+        title={data ? `Edit ${data.name}` : 'Edit dog'}
+        backTo="/settings"
+        backLabel="Back to Settings"
+      />
       {error && <LoadError error={error} reload={reload} />}
       {data && (
         <DogForm
@@ -322,6 +314,9 @@ export function EditDog() {
 export function EditItem() {
   const { id } = useParams()
   const { data, error, reload } = useLoad<CareItem>(`/care-items/${id}`)
+  // Both dogs can have one by this name. The form works without knowing whose it is.
+  const dogs = useLoad<Dog[]>('/dogs')
+  const dog = dogs.data?.find((each) => each.id === data?.dog_id)
   const navigate = useNavigate()
   const message = useMessage()
   const form = useRef<ItemFormHandle>(null)
@@ -334,8 +329,12 @@ export function EditItem() {
 
   return (
     <>
-      <BackToSettings />
-      <Heading title={data ? `Edit ${data.name}` : 'Edit vaccine or med'} />
+      <EditHeader
+        title={data ? `Edit ${data.name}` : 'Edit vaccine or med'}
+        note={dog && `For ${dog.name}`}
+        backTo="/settings"
+        backLabel="Back to Settings"
+      />
       {error && <LoadError error={error} reload={reload} />}
       {data && (
         <>
@@ -402,12 +401,12 @@ function StopOrDelete({
   }
 
   return (
-    <div ref={submit.ref} className="form">
+    <div ref={submit.ref} className="form delete-record">
       <FormProblem submit={submit} />
       {offered && (
         <button
           type="button"
-          className={given ? 'button secondary' : 'button danger'}
+          className={given ? 'button quiet' : 'button danger'}
           disabled={saving || submit.blocked}
           onClick={() => {
             if (!given) setAsking('delete')

@@ -419,6 +419,84 @@ test('deleting a never-given item asks first', async ({ page, request }) => {
   expect(await list(request, '/care-items')).toEqual([])
 })
 
+const tabBar = (page: Page) => page.getByRole('navigation', { name: 'Main' })
+
+test('the edit screens have a way back and no tab bar', async ({ page, request }) => {
+  const { dog, item } = await seedMed(request)
+  for (const path of [`/settings/dogs/${dog.id}`, `/settings/items/${item.id}`]) {
+    await page.goto(path)
+    const save = button(page, 'Save')
+    await expect(save).toBeVisible()
+    await expect(tabBar(page)).toHaveCount(0)
+    // At the bottom of the screen, with room only for what is under it.
+    const { y, height } = (await save.boundingBox())!
+    expect(844 - y - height, path).toBeLessThan(100)
+    expect(y + height, path).toBeLessThanOrEqual(844)
+    await page.getByRole('link', { name: 'Back to Settings' }).click()
+    await expect(page).toHaveURL('/settings')
+    await expect(tabBar(page)).toBeVisible()
+  }
+  for (const path of ['/settings/dogs/9999', '/settings/items/9999']) {
+    await page.goto(path)
+    await expect(page.getByRole('alert')).toBeVisible()
+    await page.getByRole('link', { name: 'Back to Settings' }).click()
+    await expect(page).toHaveURL('/settings')
+  }
+})
+
+test('an item says whose it is, and saves without knowing', async ({ page, request }) => {
+  const names = ['Takumi', 'Enzo']
+  const items: CareItem[] = []
+  for (const name of names) {
+    const dog = await addDog(request, { name })
+    items.push(await addItem(request, { dog_id: dog.id, name: 'Rabies', is_rabies: true }))
+  }
+  for (const [index, name] of names.entries()) {
+    await page.goto(`/settings/items/${items[index].id}`)
+    await expect(heading(page)).toHaveText('Edit Rabies')
+    await expect(page.getByText(`For ${name}`, { exact: true })).toBeVisible()
+  }
+
+  await page.route('**/api/dogs', (route) => route.abort())
+  await page.goto(`/settings/items/${items[0].id}`)
+  await field(page, 'Name').fill('Rabies 3-year')
+  await expect(page.getByText(/^For /)).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await button(page, 'Save').click()
+  await expect(page).toHaveURL('/settings')
+  expect(await list<CareItem>(request, '/care-items')).toMatchObject([
+    { name: 'Rabies 3-year' },
+    { name: 'Rabies' },
+  ])
+})
+
+test('Delete is red text and Stop tracking teal, both under Save', async ({ page, request }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  const { item, day } = await seedMed(request)
+  for (const [name, color] of [
+    ['Delete', 'rgb(163, 32, 15)'],
+    ['Stop tracking', 'rgb(11, 91, 87)'],
+  ]) {
+    if (name === 'Stop tracking') await addEvent(request, { care_item_id: item.id, given_on: day })
+    await page.goto(`/settings/items/${item.id}`)
+    const action = button(page, name)
+    await expect(action).toHaveCSS('color', color)
+    await expect(action).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    const save = (await button(page, 'Save').boundingBox())!
+    expect((await action.boundingBox())!.y).toBeGreaterThanOrEqual(save.y + save.height)
+  }
+})
+
+test('Date needed leads to Next due, in view and ready to type in', async ({ page, request }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  const dog = await addDog(request)
+  await addItem(request, { dog_id: dog.id, name: 'Lepto' })
+  await page.goto('/')
+  await page.getByRole('link', { name: /date/i }).first().click()
+  await expect(field(page, 'Next due')).toBeFocused()
+  await expect(field(page, 'Next due')).toBeInViewport({ ratio: 1 })
+})
+
 test('a refused delete says why and offers to stop tracking', async ({ page, request }) => {
   const { item, day } = await seedMed(request)
   await page.goto(`/settings/items/${item.id}`)

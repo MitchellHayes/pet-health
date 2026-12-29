@@ -5,8 +5,12 @@ import { useForgetDrafts } from '../forms/useDraft'
 import { useOnline } from '../online'
 import { MessageRegion } from './Message'
 
-/** The forms for one record. They have a way out of their own, and no tab bar. */
-const RECORD_FORMS = [/^\/add\/?$/, /^\/(events|visits|weights)\/[^/]+\/?$/]
+/** Forms with a screen of their own. They have a way out of their own too, and no tab bar. */
+const FORMS = [
+  /^\/add\/?$/,
+  /^\/(events|visits|weights)\/[^/]+\/?$/,
+  /^\/settings\/(dogs|items)\/[^/]+\/?$/,
+]
 
 /** A file, and logging from one. They have a way back, and messages stay at the bottom. */
 const PAPERWORK = /^\/documents\/[^/]+(\/log)?\/?$/
@@ -15,7 +19,7 @@ const PAPERWORK = /^\/documents\/[^/]+(\/log)?\/?$/
 export function Layout() {
   useForgetDrafts()
   const { pathname } = useLocation()
-  const isForm = RECORD_FORMS.some((path) => path.test(pathname))
+  const isForm = FORMS.some((path) => path.test(pathname))
   const isPaperwork = PAPERWORK.test(pathname)
   return (
     <div className="app">
