@@ -79,7 +79,7 @@ function Vaccine({
     <Link {...target} className="vaccine">
       <span className="vaccine-words">
         <strong>{item.name}</strong>{' '}
-        <span className={`status-words ${item.status}`}>
+        <span className={hasMark ? `status-words ${item.status}` : 'status-words'}>
           {hasMark && <StatusMark status={item.status} size={16} />}
           {words}
         </span>

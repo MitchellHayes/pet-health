@@ -19,7 +19,7 @@ import { History } from './dog/History'
 import { Meds } from './dog/Meds'
 import { OtherPaperwork } from './dog/OtherPaperwork'
 import { Vaccines } from './dog/Vaccines'
-import { WeightCard } from './dog/WeightCard'
+import { WeightSection } from './dog/WeightSection'
 import { SeeDogs } from './Missing'
 
 /** `/dogs` has no screen of its own. */
@@ -97,7 +97,7 @@ export function Dog() {
               items={items.data!}
               today={today.data!.today}
             />
-            <WeightCard key={dog.id} name={dog.name} weights={weights.data!} />
+            <WeightSection key={dog.id} dogId={dog.id} name={dog.name} weights={weights.data!} />
             <Meds items={items.data!} today={today.data!.today} />
             <History items={items.data!} events={events.data!} visits={visits.data!} />
             <OtherPaperwork documents={documents.data!.filter((each) => each.uses === 0)} />

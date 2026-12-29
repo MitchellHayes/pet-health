@@ -585,6 +585,7 @@ test('the chart has a summary, and All weights lists every value', async ({ page
     `Takumi weighed 18.2 pounds on ${longDay(shift(day, -30))}.`,
   )
   await expect(chart.locator('.chart-line')).toHaveCount(0)
+  await expect(chart).toHaveText(shortDay(shift(day, -30)))
 
   await weigh(-90, 13.2)
   await weigh(0, 18.6)
@@ -593,6 +594,8 @@ test('the chart has a summary, and All weights lists every value', async ({ page
     `Takumi's weight rose from 13.2 pounds on ${longDay(shift(day, -90))} to 18.6 pounds on ${longDay(day)}.`,
   )
   await expect(chart.locator('.chart-line')).toHaveCount(1)
+  await expect(chart.locator('.chart-first')).toHaveText('13.2')
+  await expect(chart.locator('.chart-small-dot')).toHaveCount(2)
   const then = shift(day, -30)
   const since = then.slice(0, 4) === day.slice(0, 4) ? shortDay(then) : longDay(then)
   await expect(section(page, 'Weight')).toContainText(`Up 0.4 lb since ${since}`)
@@ -602,6 +605,31 @@ test('the chart has a summary, and All weights lists every value', async ({ page
     `18.2 lb${longDay(then)}`,
     `13.2 lb${longDay(shift(day, -90))}`,
   ])
+})
+
+test('a small dot for each weight, up to twelve', async ({ page, request }) => {
+  const day = await today(request)
+  const dog = await addDog(request)
+  const weigh = (days: number) =>
+    add(request, '/weights', { dog_id: dog.id, weighed_on: shift(day, days), weight_lb: 20 + (days % 3) })
+  for (let each = 0; each < 12; each++) await weigh(-each * 10)
+  await page.goto(`/dogs/${dog.id}`)
+  // The latest has the large one.
+  await expect(page.locator('.chart-small-dot')).toHaveCount(11)
+  await weigh(-200)
+  await page.reload()
+  await expect(page.locator('.chart-dot')).toHaveCount(1)
+  await expect(page.locator('.chart-small-dot')).toHaveCount(0)
+})
+
+test('with no weights there is a way to add one for this dog', async ({ page, request }) => {
+  await addDog(request)
+  const enzo = await addDog(request, { name: 'Enzo' })
+  await page.goto(`/dogs/${enzo.id}`)
+  await section(page, 'Weight').getByRole('link', { name: 'Add weight' }).click()
+  await expect(page).toHaveURL(`/add?type=weight&dog=${enzo.id}`)
+  await expect(button(page, 'Enzo')).toHaveAttribute('aria-pressed', 'true')
+  await expect(field(page, 'Weight (lb)')).toBeVisible()
 })
 
 test('nothing is left out without a word when part of it cannot be loaded', async ({ page, request }) => {

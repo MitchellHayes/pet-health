@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import type { Weight } from './types'
-import { change, scale, summary } from './weights'
+import { change, curve, scale, summary } from './weights'
 
 /** Newest first, as the API lists them, from what is written here oldest first. */
 function weights(...entries: [string, number][]): Weight[] {
@@ -111,5 +111,41 @@ describe('scale', () => {
     expect(ticks[2]).toBeGreaterThanOrEqual(high)
     expect(ticks[2] - ticks[1]).toBe(ticks[1] - ticks[0])
     expect(points[0].y).toBeLessThan(points[1].y)
+  })
+})
+
+describe('curve', () => {
+  /** The heights the path goes through or is pulled towards: it can't leave the space they span. */
+  const heights = (path: string) =>
+    path.split(/(?=[MLC])/).map((part) =>
+      part.slice(1).trim().split(' ').map(Number).filter((_, index) => index % 2 === 1),
+    )
+
+  test.each([
+    ['rising ever slower', [0, 5, 8, 9]],
+    ['a peak', [0, 10, 0]],
+    ['a jump', [1, 1, 1, 50, 50]],
+    ['up and down', [3, 9, 2, 2.5, 8, 1]],
+  ])('%s stays between the points it joins', (_, values) => {
+    const points = values.map((y, x) => ({ x: x * x, y }))
+    const [, ...steps] = heights(curve(points))
+    expect(steps).toHaveLength(values.length - 1)
+    steps.forEach((step, index) => {
+      const [low, high] = [values[index], values[index + 1]].sort((a, b) => a - b)
+      for (const y of step) {
+        expect(y).toBeGreaterThanOrEqual(low - 1e-9)
+        expect(y).toBeLessThanOrEqual(high + 1e-9)
+      }
+      expect(step.at(-1)).toBe(values[index + 1])
+    })
+  })
+
+  test('two on one day are joined straight', () => {
+    expect(curve([{ x: 1, y: 2 }, { x: 1, y: 5 }])).toBe('M1 2 L1 5')
+  })
+
+  test('one is only a place, and none is nothing', () => {
+    expect(curve([{ x: 1, y: 2 }])).toBe('M1 2')
+    expect(curve([])).toBe('')
   })
 })

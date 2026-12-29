@@ -1332,75 +1332,93 @@ details[open] summary {
   border-radius: 24px;
 }
 
-.profile .weight-card {
-  padding-block: 18px 14px;
-}
-
 .weight-now {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 2px 12px;
 }
 
-.weight-now h2 {
-  color: var(--muted);
-  font-size: 1rem;
-  font-weight: 600;
-}
-
 .weight-latest {
-  font-size: 2.25rem;
+  margin-top: 4px;
+  font-size: 2.75rem;
   font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
+  letter-spacing: -0.035em;
+  line-height: 1;
 }
 
 .weight-latest span {
-  font-size: 1.125rem;
-  font-weight: 600;
+  color: var(--muted);
+  font-size: 1.25rem;
   letter-spacing: 0;
 }
 
 .weight-change {
-  margin-top: 2px;
-  color: var(--accent);
-  font-size: 0.875rem;
-  font-weight: 600;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.no-weights {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 6px;
+}
+
+.no-weights .button {
+  align-self: auto;
+  min-height: 44px;
+  font-size: 0.9375rem;
+}
+
+.all-weights {
+  margin-top: 6px;
 }
 
 .chart {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 10px;
-  margin-top: 8px;
+  --line: var(--muted);
+  margin-top: 14px;
   color: var(--muted);
   font-size: 0.8125rem;
 }
 
-.chart-plot {
-  height: 116px;
+.chart[data-dog='Takumi'] {
+  --line: var(--takumi-line);
 }
 
-/* The line and the dot at the end reach a little past the edge. */
-.chart-plot svg {
+.chart[data-dog='Enzo'] {
+  --line: var(--enzo-line);
+}
+
+/* The first weight is written below its dot, or above it if the line goes down. */
+.chart-plot {
+  padding-bottom: 1.75rem;
+  border-bottom: 1px solid var(--divider);
+}
+
+.chart-plot.label-above {
+  padding-block: 1.75rem 0.5rem;
+}
+
+/* The dots at the ends are whole, and so inside the column. */
+.chart-lines {
+  position: relative;
+  height: 96px;
+  margin-inline: 6px;
+}
+
+.chart-lines svg {
   display: block;
   overflow: visible;
 }
 
-.chart-grid {
-  stroke: var(--divider);
-}
-
-.chart-area {
-  fill: var(--chart-fill);
-  opacity: 0.75;
-}
-
 .chart-line {
   fill: none;
-  stroke: var(--accent);
-  stroke-width: 3.5;
+  stroke: var(--line);
+  stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
   /* The drawing is stretched, and the line shouldn't be. */
@@ -1408,26 +1426,32 @@ details[open] summary {
 }
 
 .chart-dot {
-  fill: var(--accent);
-  stroke: var(--mark-cut);
-  stroke-width: 3;
+  fill: var(--line);
 }
 
-.chart-ticks {
-  position: relative;
-  min-width: 3ch;
+.chart-small-dot {
+  fill: var(--background);
+  stroke: var(--line);
+  stroke-width: 2;
 }
 
-.chart-ticks span {
+.chart-first {
   position: absolute;
   left: 0;
-  transform: translateY(-50%);
+  margin-top: 7px;
+  font-weight: 600;
+}
+
+.label-above .chart-first {
+  margin-top: -7px;
+  transform: translateY(-100%);
 }
 
 .chart-days {
   display: flex;
   justify-content: space-between;
   gap: 12px;
+  margin-top: 6px;
 }
 
 .chart-days span:only-child {
@@ -1589,13 +1613,12 @@ details[open] summary {
 }
 
 .coverage-today {
-  top: -1px;
+  top: -3px;
   width: 2px;
-  height: 16px;
+  height: 20px;
   margin-left: -1px;
   border-radius: 1px;
   background: var(--text);
-  box-shadow: 0 0 0 2px var(--background);
 }
 
 .coverage-months {

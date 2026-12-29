@@ -70,3 +70,35 @@ export function scale(weights: Weight[]): { ticks: number[]; points: { x: number
     })),
   }
 }
+
+type Point = { x: number; y: number }
+
+/**
+ * The path of a smooth line through the points, which are in order of `x`. Between two of them it
+ * never goes above the higher or below the lower one, so it shows no weight the dog never had.
+ */
+export function curve(points: Point[]): string {
+  if (points.length === 0) return ''
+  const steps = points.slice(1).map((to, index) => {
+    const from = points[index]
+    const dx = to.x - from.x
+    // Two on one day are joined by a straight line up or down.
+    return { from, to, dx, slope: dx === 0 ? 0 : (to.y - from.y) / dx }
+  })
+  // How steep the line is at each point. Level at a peak or a dip, and nowhere more than three
+  // times as steep as the step on either side, which is what keeps it between the two.
+  const steep = points.map((_, index) => {
+    const before = steps[index - 1]?.slope ?? steps[index]?.slope ?? 0
+    const after = steps[index]?.slope ?? before
+    if (before * after <= 0) return 0
+    const least = 3 * Math.min(Math.abs(before), Math.abs(after))
+    return Math.sign(before) * Math.min(Math.abs(before + after) / 2, least)
+  })
+  const path = steps.map(({ from, to, dx }, index) =>
+    dx === 0
+      ? `L${to.x} ${to.y}`
+      : `C${from.x + dx / 3} ${from.y + (steep[index] * dx) / 3} ` +
+        `${to.x - dx / 3} ${to.y - (steep[index + 1] * dx) / 3} ${to.x} ${to.y}`,
+  )
+  return [`M${points[0].x} ${points[0].y}`, ...path].join(' ')
+}

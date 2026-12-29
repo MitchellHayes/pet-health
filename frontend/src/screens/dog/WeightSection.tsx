@@ -1,13 +1,23 @@
+import { Link } from 'react-router'
+
 import { WeightChart } from '../../components/WeightChart'
 import { longDay } from '../../dates'
 import type { Weight } from '../../types'
 import { change } from '../../weights'
 import { Row } from './Row'
 
-export function WeightCard({ name, weights }: { name: string; weights: Weight[] }) {
+export function WeightSection({
+  dogId,
+  name,
+  weights,
+}: {
+  dogId: number
+  name: string
+  weights: Weight[]
+}) {
   const latest = weights[0]
   return (
-    <section className="card weight-card" aria-labelledby="weight">
+    <section aria-labelledby="weight">
       <div className="weight-now">
         <div>
           <h2 id="weight">Weight</h2>
@@ -19,10 +29,17 @@ export function WeightCard({ name, weights }: { name: string; weights: Weight[] 
         </div>
         <p className="weight-change">{change(weights)}</p>
       </div>
-      {!latest && <p className="muted">No weights yet</p>}
+      {!latest && (
+        <div className="no-weights">
+          <p className="muted">No weights yet</p>
+          <Link to={`/add?type=weight&dog=${dogId}`} className="button secondary">
+            Add weight
+          </Link>
+        </div>
+      )}
       <WeightChart name={name} weights={weights} />
       {latest && (
-        <details>
+        <details className="all-weights">
           <summary>All weights</summary>
           <ul className="rows">
             {weights.map((weight) => (

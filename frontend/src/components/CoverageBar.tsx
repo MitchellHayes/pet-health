@@ -4,6 +4,8 @@ import type { Coverage, Scale } from '../coverage'
 export function CoverageBar({ bar, today }: { bar: Coverage; today: number }) {
   return (
     <span className="coverage" aria-hidden="true">
+      {/* First, so that it is behind the rest and cuts nothing in two. */}
+      <span className="coverage-today" style={{ left: `${today}%` }} />
       {bar.shape === 'bar' && (
         <span
           className={bar.isLate ? 'coverage-bar late' : 'coverage-bar'}
@@ -13,7 +15,6 @@ export function CoverageBar({ bar, today }: { bar: Coverage; today: number }) {
       {(bar.shape === 'given' || bar.shape === 'due') && (
         <span className={`coverage-dot ${bar.shape}`} style={{ left: `${bar.at}%` }} />
       )}
-      <span className="coverage-today" style={{ left: `${today}%` }} />
     </span>
   )
 }
