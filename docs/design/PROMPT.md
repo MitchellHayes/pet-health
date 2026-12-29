@@ -9,7 +9,7 @@ Read these first, in this order:
 1. SPEC.md: what the app does. It wins on data, rules, security and wording.
 2. docs/design/STYLE_GUIDE.md: how it looks. It wins on look.
 3. docs/NOTES.md: where things stand, choices that can look like mistakes, and known limits.
-4. docs/design/PROMPT.md: find your stage under "Stages".
+4. docs/design/PROMPT.md: find your stage under "Stages", and read its details if it has any.
 5. The drawings your stage names. Read them as source.
 
 Then write a short plan in docs/superpowers/plans/: decisions, tasks and the tests for each, not the code. List anything in the drawings that the app can't do yet, or that conflicts with the spec. Stop and wait for my OK before you write code.
@@ -31,16 +31,16 @@ When you are done:
 - Once I have approved the finished stage, delete its plan. It stays in the git history.
 - Tell me what to check by hand on an iPhone, then stop.
 
-Stage: Step 5
+Stage: R9
 ```
 
 ## Stages
 
-Steps 1 to 4 and the redesign (R1 to R7) are done. The numbers are those in `SPEC.md`. Stop for review after each stage.
+Steps 1 to 5 and the redesign (R1 to R8) are done. The numbers are those in `SPEC.md`. Stop for review after each stage.
 
 | Stage | Build | Design notes |
 | --- | --- | --- |
-| **Step 5** | Summary endpoint for Home Assistant | No screens. Leave out the Calendar and Backups that `NewSettings` draws: Home Assistant sends the reminders, and Proxmox makes the backups. |
+| **R9. Dogs and cats** | Any number of dogs and cats, in two parts with a review between them. The details are in `R9_PETS.md`. | The `Pets` drawings |
 | **Step 6** | Ansible role, service, Proxmox backups and first deploy | **On hold until I ask for it.** No screens. |
 | **Phase 2** | Labs and lab charts | `Labs` and `LabTrend` in `mockups/` show the content. Draw them again in the new style, and show me before building. |
 | **Phase 3** | Home Assistant integration | Outside this app. Reminders come from `GET /api/summary`. Fi data never comes in here. |

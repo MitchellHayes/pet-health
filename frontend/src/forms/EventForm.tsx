@@ -10,7 +10,7 @@ import {
 import { Link } from 'react-router'
 
 import { Attach, fileOf, type FileValues } from '../components/Attach'
-import { Chevron } from '../components/Chevron'
+import { Chevron, ChevronDown } from '../components/Chevron'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Field } from '../components/Field'
 import { Rows } from '../components/Rows'
@@ -273,9 +273,7 @@ export function EventForm({
       <details open={showDetails} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>
           More details
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M3 6 L8 11 L13 6" />
-          </svg>
+          <ChevronDown />
         </summary>
         <Rows>
           <Field label="Product" name="product" error={errors.product}>

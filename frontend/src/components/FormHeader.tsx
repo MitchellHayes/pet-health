@@ -23,16 +23,18 @@ export function EditHeader({
   title,
   note,
   backTo,
+  backState,
   backLabel,
 }: {
   title: string
   note?: string
   backTo: string
+  backState?: unknown
   backLabel: string
 }) {
   return (
     <div className="form-header">
-      <Link to={backTo} className="back" aria-label={backLabel}>
+      <Link to={backTo} state={backState} className="back" aria-label={backLabel}>
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M15 5 L8 12 L15 19" />
         </svg>

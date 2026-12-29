@@ -90,3 +90,19 @@ export function useLoad<T>(path: string | null): {
   const current = loaded.path === path ? loaded : undefined
   return { data: current?.data, error: current?.error, reload }
 }
+
+/**
+ * Several answers that are only shown together, because a list with something missing would look
+ * complete. `reload` asks again for those that failed.
+ */
+export function together(all: ReturnType<typeof useLoad<unknown>>[]) {
+  return {
+    isLoaded: all.every((each) => each.data),
+    error: all.find((each) => each.error)?.error,
+    async reload(): Promise<unknown> {
+      const failed = all.filter((each) => each.error)
+      const answers = await Promise.all(failed.map((each) => each.reload()))
+      return answers.includes(undefined) ? undefined : answers
+    },
+  }
+}

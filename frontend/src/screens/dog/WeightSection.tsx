@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 
+import { ChevronDown } from '../../components/Chevron'
 import { WeightChart } from '../../components/WeightChart'
 import { longDay, nearDay } from '../../dates'
 import { openedFrom } from '../../forms/openedFrom'
@@ -49,7 +50,10 @@ export function WeightSection({
       )}
       {latest && (
         <details className="all-weights">
-          <summary>All weights</summary>
+          <summary>
+            All weights
+            <ChevronDown />
+          </summary>
           <ul className="rows">
             {weights.map((weight) => (
               <li key={weight.id}>

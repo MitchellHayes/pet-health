@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
+import { Chevron } from '../components/Chevron'
 import { DogFace } from '../components/DogFace'
 import { focusHeading, Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
 import { MarkButton } from '../components/MarkButton'
-import { Ruler } from '../components/Ruler'
 import { StatusMark } from '../components/StatusMark'
 import { VaccineBar } from '../components/VaccineBar'
 import { fullDay, shortDay } from '../dates'
@@ -73,7 +73,6 @@ export function Today() {
           {data.upcoming.length > 0 && (
             <section className="entries" aria-labelledby="next-days">
               <h2 id="next-days">Next 30 days</h2>
-              <Ruler today={data.today} entries={data.upcoming} />
               <ul>{rows(data.upcoming)}</ul>
             </section>
           )}
@@ -240,7 +239,10 @@ function EntryRow({ entry, dogs, marking }: RowProps) {
       <li>
         <Link to={logLink(entry, only)} className="entry">
           {what}
-          <DogFace name={only.dog_name} size={32} />
+          <span className="entry-end">
+            <DogFace name={only.dog_name} size={32} />
+            <Chevron />
+          </span>
           <span className="visually-hidden">. Log it</span>
         </Link>
       </li>

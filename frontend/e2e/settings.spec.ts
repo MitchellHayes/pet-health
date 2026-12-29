@@ -308,11 +308,12 @@ test('each dog has one card, and a row says what it is', async ({ page, request 
 
   const takumi = page.getByRole('region', { name: 'Takumi' })
   for (const [name, about] of [
-    ['Heartworm', 'Every 3 months'],
-    ['Rabies', 'Vaccine'],
-    ['Ear drops', 'Med'],
+    ['Heartworm', ' Every 3 months'],
+    // Most are vaccines, so those say nothing.
+    ['Rabies', ''],
+    ['Ear drops', ' Med'],
   ]) {
-    const row = takumi.getByRole('link', { name: `${name} ${about}`, exact: true })
+    const row = takumi.getByRole('link', { name: name + about, exact: true })
     expect((await row.boundingBox())!.height, name).toBeGreaterThanOrEqual(52)
   }
   // A dog with nothing yet has only the way to add something.
@@ -618,7 +619,7 @@ for (const { path, open } of FULL_FORMS) {
     ])
     await page.goto(`/dogs/${dog.id}`)
     await expect(page.getByRole('region', { name: 'Vaccines' }).getByRole('listitem')).toHaveText(
-      /^Leptospirosis \d months left Until /,
+      /^Leptospirosis Until /,
     )
     await expect(page.getByRole('region', { name: 'History' })).toContainText('Leptospirosis')
     await page.goto('/')

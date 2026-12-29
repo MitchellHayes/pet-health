@@ -37,6 +37,15 @@ export async function seedLong(request: APIRequestContext) {
     clinic: CLINIC,
     notes: `${long('Notes')} ${wordy('Notes')}`,
   })
+  // For the full history: more than are shown at first, and doses that are joined in one row.
+  for (const years of [1, 2, 3]) {
+    await addEvent(request, { care_item_id: rabies.id, given_on: shift(day, -365 * years), clinic: CLINIC })
+  }
+  const chew = { kind: 'med', repeat_every: 1, repeat_unit: 'month' } as const
+  const { id: chewId } = await addItem(request, { ...chew, dog_id: dog.id, name: long('Chew') })
+  for (const days of [-900, -901, -902]) {
+    await addEvent(request, { care_item_id: chewId, given_on: shift(day, days), next_due_as_printed: shift(day, 40) })
+  }
   const overdue = await addItem(request, {
     dog_id: dog.id,
     name: names.shot,

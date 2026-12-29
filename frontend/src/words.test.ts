@@ -25,7 +25,7 @@ describe('vaccineText', () => {
     ['due_soon', '2027-01-15', 'given', 'Due today'],
     ['due_soon', '2027-01-16', 'given', '1 day left', 'Until Jan 16, 2027'],
     ['due_soon', '2027-01-29', 'given', '14 days left', 'Until Jan 29, 2027'],
-    ['current', '2027-10-14', 'given', '8 months left', 'Until Oct 14, 2027'],
+    ['current', '2027-10-14', 'given', 'Until Oct 14, 2027'],
     ['date_needed', null, 'given', 'Date needed'],
     ['date_needed', null, 'never', 'Date needed'],
     // Nothing was given, so nothing can expire.

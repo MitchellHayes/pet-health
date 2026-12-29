@@ -806,44 +806,24 @@ test('with nothing due in 30 days, the headline says what comes next', async ({ 
   }).format(new Date(later))
   await expect(heading(page)).toHaveText(`Nothing due until ${written}`)
   await expect(page.getByText("Then it's Rabies for Takumi.")).toBeVisible()
-  await expect(page.getByRole('img', { name: /^Due dates/ })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Next 30 days' })).toHaveCount(0)
   await expectAccessible(page)
 })
 
-test('the ruler has a dot for each dog on each day', async ({ page, request }) => {
+test('what is due today has its button, and later ones are rows that open their form', async ({ page, request }) => {
   const { day, takumi, enzo } = await seedPair(request)
-  const momo = await addDog(request, { name: 'Momo' })
   await addItem(request, { dog_id: takumi.id, name: 'Rabies', initial_next_due: day })
-  // Two things for one dog on one day are one dot, and the list has both.
-  for (const name of ['DHPP', 'Lepto']) {
-    await addItem(request, { dog_id: enzo.id, name, initial_next_due: shift(day, 30) })
-  }
-  await addItem(request, { dog_id: momo.id, name: 'Rabies', initial_next_due: shift(day, 30) })
-  await addItem(request, { dog_id: momo.id, name: 'Later', initial_next_due: shift(day, 31) })
+  // Beside the one that each of them has already.
+  await addItem(request, { dog_id: enzo.id, name: 'DHPP', initial_next_due: shift(day, 30) })
+  await addItem(request, { dog_id: enzo.id, name: 'Later', initial_next_due: shift(day, 31) })
   await page.goto('/')
 
-  const written = (date: string) =>
-    new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(date))
-  const ruler = page.getByRole('img', { name: /^Due dates across the next 30 days: / })
-  await expect(ruler).toHaveAccessibleName(new RegExp(`: ${written(day)}`))
-  const dots = ruler.locator('circle')
-  const dogs = await dots.evaluateAll((all) => all.map((dot) => dot.getAttribute('data-dog')))
-  expect(dogs).toEqual(['Takumi', 'Takumi', 'Enzo', 'Enzo', 'Momo'])
-  // In order, clear of each other, and inside the ruler.
-  const box = (await ruler.boundingBox())!
-  const places = await dots.evaluateAll((all) =>
-    all.map((dot) => [dot.getBoundingClientRect().left, dot.getBoundingClientRect().right]),
-  )
-  places.reduce((before, [left, right]) => {
-    expect(left).toBeGreaterThanOrEqual(before)
-    return right
-  }, box.x)
-  expect(places.at(-1)![1]).toBeLessThanOrEqual(box.x + box.width)
-  // What is due today has its button.
   await expect(heading(page)).toHaveText("Takumi's Rabies is due today")
-  await expect(rows(page, 'Next 30 days').first().getByRole('link', { name: /^Log it/ })).toBeVisible()
-  await expect(rows(page, 'Next 30 days')).toHaveCount(5)
+  const due = rows(page, 'Next 30 days')
+  await expect(due).toHaveCount(3)
+  await expect(due.first().getByRole('link', { name: /^Log it/ })).toBeVisible()
+  await expect(due.first().locator('.row-chevron')).toHaveCount(0)
+  await expect(due.last().getByRole('link').locator('.row-chevron')).toBeVisible()
 })
 
 test('every kind of row is accessible', async ({ page, request }) => {

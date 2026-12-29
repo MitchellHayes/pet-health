@@ -6,7 +6,8 @@ What the code, `SPEC.md` and `docs/design/STYLE_GUIDE.md` don't say. Keep it sho
 
 - Steps 1 to 4 and the redesign (R1 to R7) are built. The owner checked them on an iPhone by 2026-12-29.
 - Step 5 is built: `GET /api/summary`, with no screens.
-- **Next:** step 6, which is on hold until asked for. The stages are in [design/PROMPT.md](design/PROMPT.md).
+- R8 is built: less on Today, the profile and Settings, and the full history. It still needs a check on an iPhone.
+- **Next:** R9, dogs and cats. Step 6 is on hold until asked for. The stages are in [design/PROMPT.md](design/PROMPT.md).
 - Every browser test runs in Chromium, none in Safari. New screens need a check by hand on an iPhone.
 
 ## For step 6 and the real server
@@ -53,6 +54,7 @@ What the code, `SPEC.md` and `docs/design/STYLE_GUIDE.md` don't say. Keep it sho
 - `Not saved offline since` with a date means that the phone is full but has an older copy.
 - `useOnline` says no only after a second request got no answer too.
 - After signing in again, Close leads to Today, also for a form opened from a dog's page.
+- What is open in the full history is in the state of that step in the browser's history, and a link to a record or file carries it, so that coming back finds the same place. The link used last is remembered to scroll to it, because the browser scrolls before the list has loaded.
 
 ## Accepted limits
 
@@ -60,10 +62,10 @@ What the code, `SPEC.md` and `docs/design/STYLE_GUIDE.md` don't say. Keep it sho
 - Correcting a med's date given leaves its next due date alone.
 - `Mark given` is still offered days after a monthly dose, with Undo.
 - Deleting a dog, or a vaccine or med with its records, can't be undone. Until the Proxmox backups of step 6 there is no copy to go back to.
-- An archived dog's page and proof still open at their old address. Only the lists leave it out.
+- An archived dog's proof and records still open at their old addresses. Its page and history say that the dog no longer exists.
 - The tab bar and Back leave a half-typed form without asking. `Done` in setup asks.
 - A name of about 100 characters is cut off in the closed vaccine and medicine lists.
-- History leaves out weights, which are under "All weights".
+- History leaves out weights, which are under "All weights". So do its numbers.
 - Undo and `Try again` in a message are still offered offline. They say that it didn't work.
 - Proof saves again each time the app is opened or something is saved. Paperwork already on the phone is copied, not downloaded.
 - If the other person changes a record while a phone is saving proof, the summary in that copy can be newer than its list. The next save puts it right.

@@ -71,9 +71,9 @@ export function Settings() {
   )
 }
 
-/** What an item is, for its row in the dog's list. */
-function about({ kind, repeat_every: every, repeat_unit: unit }: CareItem): string {
-  if (kind === 'shot') return 'Vaccine'
+/** What an item is, for its row in the dog's list. Most are vaccines, so those say nothing. */
+function about({ kind, repeat_every: every, repeat_unit: unit }: CareItem): string | null {
+  if (kind === 'shot') return null
   return every && unit ? repeatText(every, unit) : 'Med'
 }
 
@@ -81,7 +81,7 @@ function ItemLink({ item, children }: { item: CareItem; children: ReactNode }) {
   return (
     <Link to={`/settings/items/${item.id}`} data-item={item.id} className="row-link item-link">
       <span className="name-and-status">
-        <strong>{item.name}</strong> <span className="muted">{children}</span>
+        <strong>{item.name}</strong> {children !== null && <span className="muted">{children}</span>}
       </span>
       <Chevron />
     </Link>

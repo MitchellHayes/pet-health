@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 
 import { EditHeader } from '../components/FormHeader'
 import { Heading } from '../components/Heading'
@@ -7,6 +7,7 @@ import { Pages } from '../components/Pages'
 import { ShareButton } from '../components/ShareButton'
 import { ApiError } from '../api'
 import { useFile } from '../files'
+import { cameFrom } from '../forms/openedFrom'
 import { originalPath } from '../paths'
 import type { DocumentInfo, Today } from '../types'
 import { filesOf, useSavedProof } from '../proofStore'
@@ -17,6 +18,7 @@ import { SeeDogs } from './Missing'
 /** A file that was uploaded: its pages, and a way to share it as it was. */
 export function Document() {
   const { id } = useParams()
+  const from = cameFrom(useLocation().state)
   const answer = useLoad<DocumentInfo>(`/documents/${id}`)
   const { copy } = useSavedProof()
   // Paperwork behind the proof is on the phone too, and never changes.
@@ -44,8 +46,9 @@ export function Document() {
       <EditHeader
         title={data?.original_name ?? 'Paperwork'}
         note={data && [dog?.name, count(data.pages, 'page')].filter(Boolean).join(', ')}
-        backTo={data ? `/dogs/${data.dog_id}` : '/dogs'}
-        backLabel="Back to the dog"
+        backTo={from?.to ?? (data ? `/dogs/${data.dog_id}` : '/dogs')}
+        backState={from?.state}
+        backLabel={from ? 'Back to the history' : 'Back to the dog'}
       />
       {error && <LoadError error={error} reload={reload} />}
       {data && (

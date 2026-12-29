@@ -52,8 +52,8 @@ function OfflineNote() {
 
 /** The icons are from the drawings. NavLink marks the current tab with `aria-current`. */
 function TabBar() {
-  // On a dog's page, what is added is for that dog.
-  const dog = useLocation().pathname.match(/^\/dogs\/(\d+)\/?$/)?.[1]
+  // On a dog's page or history, what is added is for that dog.
+  const dog = useLocation().pathname.match(/^\/dogs\/(\d+)(?:\/history)?\/?$/)?.[1]
   return (
     <nav aria-label="Main" className="tab-bar">
       <div className="tabs">

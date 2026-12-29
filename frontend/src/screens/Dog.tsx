@@ -14,11 +14,11 @@ import type {
   Visit,
   Weight,
 } from '../types'
-import { useLoad } from '../useLoad'
+import { together, useLoad } from '../useLoad'
 import { currentText } from '../words'
-import { History } from './dog/History'
 import { Meds } from './dog/Meds'
 import { OtherPaperwork } from './dog/OtherPaperwork'
+import { RecentHistory } from './dog/RecentHistory'
 import { Vaccines } from './dog/Vaccines'
 import { WeightSection } from './dog/WeightSection'
 import { SeeDogs } from './Missing'
@@ -48,13 +48,7 @@ export function Dog() {
   const visits = useLoad<Visit[]>(ofDog('/visits'))
   const weights = useLoad<Weight[]>(ofDog('/weights'))
   const documents = useLoad<DocumentInfo[]>(ofDog('/documents'))
-  const all = [dogs, today, items, events, visits, weights, documents]
-  const error = all.find((each) => each.error)?.error
-
-  async function reload() {
-    const answers = await Promise.all(all.filter((each) => each.error).map((each) => each.reload()))
-    return answers.includes(undefined) ? undefined : answers
-  }
+  const { isLoaded, error, reload } = together([dogs, today, items, events, visits, weights, documents])
 
   if (!dogs.data && !dogs.error) return null
   if (dogs.data && !dog) {
@@ -69,8 +63,6 @@ export function Dog() {
   const born = dog && today.data && age(dog.birth_date, dog.birth_date_is_estimate, today.data.today)
   // Missing for a dog that was added while the screen was loading.
   const counts = today.data?.dogs.find((each) => each.id === dog?.id)
-  // All or nothing, because a list with something missing would look complete.
-  const isLoaded = all.every((each) => each.data)
 
   return (
     <>
@@ -111,7 +103,13 @@ export function Dog() {
               today={today.data!.today}
             />
             <Meds items={items.data!} today={today.data!} />
-            <History items={items.data!} events={events.data!} visits={visits.data!} today={today.data!.today} />
+            <RecentHistory
+              dogId={dog.id}
+              items={items.data!}
+              events={events.data!}
+              visits={visits.data!}
+              today={today.data!.today}
+            />
             <OtherPaperwork documents={documents.data!.filter((each) => each.uses === 0)} />
           </>
         )}

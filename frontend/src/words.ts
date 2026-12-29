@@ -1,4 +1,4 @@
-import { daysBetween, longDay, nearDay, timeLeft } from './dates'
+import { daysBetween, longDay, nearDay } from './dates'
 import type { CareItem, ProofVaccine, Unit } from './types'
 
 /** `today`, `tomorrow`, `in 4 days` or `Overdue by 1 day`. */
@@ -12,8 +12,9 @@ export function inDays(days: number): string {
 type Standing = Pick<CareItem, 'status' | 'next_due' | 'latest_events'>
 
 /**
- * Where a vaccine stands, and under it the date it counts until. The status is the server's; only
- * the wording is worked out here. One with no record can't have expired.
+ * Where a vaccine stands, in one line. One that is due soon says the days that are left, and
+ * `until` is then the date, for a screen reader. The status is the server's; only the wording is
+ * worked out here. One with no record can't have expired.
  */
 export function vaccineText(
   { status, next_due: due, latest_events: events }: Standing,
@@ -28,7 +29,8 @@ export function vaccineText(
   // A status from before midnight can be a day behind.
   if (status === 'overdue' || days < 0) return { words: `Expired ${nearDay(due, today)}` }
   if (days === 0) return { words: 'Due today' }
-  return { words: timeLeft(due, today), until: `Until ${longDay(due)}` }
+  const until = `Until ${longDay(due)}`
+  return status === 'due_soon' ? { words: `${count(days, 'day')} left`, until } : { words: until }
 }
 
 /**

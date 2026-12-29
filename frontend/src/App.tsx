@@ -8,6 +8,7 @@ import { Add } from './screens/Add'
 import { Document } from './screens/Document'
 import { Dog as DogProfile, FirstDog } from './screens/Dog'
 import { EditEvent, EditVisit, EditWeight } from './screens/Edit'
+import { History } from './screens/History'
 import { LogPage } from './screens/LogPage'
 import { NotFound } from './screens/Missing'
 import { DogProof, FirstProof } from './screens/Proof'
@@ -33,6 +34,7 @@ export default function App() {
                 <Route path="add" element={<Add />} />
                 <Route path="dogs" element={<FirstDog />} />
                 <Route path="dogs/:id" element={<DogProfile />} />
+                <Route path="dogs/:id/history" element={<History />} />
                 <Route path="events/:id" element={<EditEvent />} />
                 <Route path="visits/:id" element={<EditVisit />} />
                 <Route path="documents/:id" element={<Document />} />

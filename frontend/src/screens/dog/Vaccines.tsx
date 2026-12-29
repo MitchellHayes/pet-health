@@ -84,8 +84,7 @@ function Vaccine({ item, today }: { item: CareItem; today: string }) {
           {status !== 'current' && <StatusMark status={status} size={16} />}
           {words}
         </span>
-        {until && ' '}
-        {until && <span className="muted">{until}</span>}
+        {until && <span className="visually-hidden">. {until}</span>}
       </span>
       {/* Decoration: the words say the same. */}
       <span className="time-left" aria-hidden="true">

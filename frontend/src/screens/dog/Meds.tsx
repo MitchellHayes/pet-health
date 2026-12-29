@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 
 import { MarkButton } from '../../components/MarkButton'
 import { StatusMark } from '../../components/StatusMark'
+import { dosesPath } from '../../paths'
 import { dueDateLink } from '../../forms/dueDate'
 import type { CareItem, Entry, Today } from '../../types'
 import { canMark, type Marking, useMarkGiven } from '../../useMarkGiven'
@@ -46,25 +47,45 @@ function Med({ item, today, marking }: { item: CareItem; today: Today; marking: 
   const every = item.repeat_every && item.repeat_unit && repeatText(item.repeat_every, item.repeat_unit)
   const when = medText(item, today.today)
   const needsDate = item.status === 'date_needed'
+  const hasDoses = item.latest_events.length > 0
+  const name = <strong>{item.name}</strong>
+  const seeDoses = <span className="visually-hidden">, see its doses</span>
+  const status = (
+    <span className={`status-words ${item.status}`}>
+      {(needsDate || item.status === 'overdue') && <StatusMark status={item.status} size={16} />}
+      {every && (needsDate ? every : `${every}, ${when}`)}
+      {!every && !needsDate && capital(when)}
+    </span>
+  )
   return (
     <>
-      <div className="entry-words">
-        <strong>{item.name}</strong>{' '}
-        <span className={`status-words ${item.status}`}>
-          {(needsDate || item.status === 'overdue') && <StatusMark status={item.status} size={16} />}
-          {every && (needsDate ? every : `${every}, ${when}`)}
-          {!every && !needsDate && capital(when)}
-        </span>
-        {needsDate && (
-          <Link
-            {...dueDateLink(item.id, item.latest_events.at(-1)?.id ?? null)}
-            className="date-link"
-            aria-label={`Date needed, add it for ${item.name}`}
-          >
-            Date needed
-          </Link>
-        )}
-      </div>
+      {hasDoses && !needsDate ? (
+        <Link to={dosesPath(item)} className="entry-words med-link">
+          {name} {status}
+          {seeDoses}
+        </Link>
+      ) : (
+        <div className="entry-words">
+          {hasDoses ? (
+            <Link to={dosesPath(item)} className="med-link">
+              {name}
+              {seeDoses}
+            </Link>
+          ) : (
+            name
+          )}{' '}
+          {status}
+          {needsDate && (
+            <Link
+              {...dueDateLink(item.id, item.latest_events.at(-1)?.id ?? null)}
+              className="date-link"
+              aria-label={`Date needed, add it for ${item.name}`}
+            >
+              Date needed
+            </Link>
+          )}
+        </div>
+      )}
       {isGiven && (
         <p className="given-today">
           <StatusMark status="current" size={16} />

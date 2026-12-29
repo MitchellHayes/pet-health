@@ -1,5 +1,5 @@
 import { type ReactNode, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { EditHeader } from '../components/FormHeader'
@@ -8,6 +8,7 @@ import { useMessage } from '../components/Message'
 import { longDay } from '../dates'
 import { deleteOnce, isMissing } from '../forms/deleteOnce'
 import { EventForm } from '../forms/EventForm'
+import { cameFrom } from '../forms/openedFrom'
 import { FormProblem, useSubmit } from '../forms/useSubmit'
 import { VisitForm } from '../forms/VisitForm'
 import { WeightForm } from '../forms/WeightForm'
@@ -112,6 +113,8 @@ function EditScreen<T extends { id: number }>({
 }) {
   const today = useLoad<Today>('/today')
   const navigate = useNavigate()
+  // The full history, or the dog's page.
+  const from = cameFrom(useLocation().state)
   const message = useMessage()
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -131,7 +134,7 @@ function EditScreen<T extends { id: number }>({
   function leave(text: string) {
     message.show(text)
     // Replaced, so that Back doesn't return to the form, or to a record that is gone.
-    navigate(`/dogs/${dogId}`, { replace: true })
+    navigate(from?.to ?? `/dogs/${dogId}`, { replace: true, state: from?.state })
   }
 
   return (
@@ -139,8 +142,9 @@ function EditScreen<T extends { id: number }>({
       <EditHeader
         title={title}
         note={isGone || !dog ? undefined : note}
-        backTo={dog ? `/dogs/${dog.id}` : '/dogs'}
-        backLabel={`Back to ${dog?.name ?? 'the dogs'}`}
+        backTo={from?.to ?? (dog ? `/dogs/${dog.id}` : '/dogs')}
+        backState={from?.state}
+        backLabel={from ? 'Back to the history' : `Back to ${dog?.name ?? 'the dogs'}`}
       />
       {isGone && <SeeDogs />}
       {!isGone && failed && <LoadError error={failed.error!} reload={failed.reload} />}

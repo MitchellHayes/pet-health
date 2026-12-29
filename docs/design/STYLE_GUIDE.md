@@ -12,7 +12,7 @@ The drawings are in `mockups/redesign/`. Read them as source for markup, sizes a
 2. **One main button.** A screen gets one filled button, plus `+` in the tab bar.
 3. **Space before boxes.** Lists sit straight on the background with thin dividers. A card is only for rows that belong together, such as a form. No outlined cards, and no card inside a card.
 4. **Color means something.** Teal is current, red is overdue, and orange or tan is a dog. Never use them as decoration.
-5. **Show time as length.** Dates that people compare become a bar or a ruler, with the exact date in words beside it.
+5. **Show time as length.** Dates that people compare become a bar, with the exact date in words beside it.
 
 ## Color
 
@@ -26,7 +26,7 @@ Defined once in `frontend/src/styles/tokens.css` with `light-dark()`. Never writ
 | `--raised` | Selected segment, second button | `#E3E9E6` | `#232D2B` |
 | `--text` | Text and icons | `#14201E` | `#F0F4F2` |
 | `--muted` | Second line, labels | `#55625F` | `#9DABA7` |
-| `--faint` | Unselected dog name, 24px and up only, and the ruler's ticks | `#7B8884` | `#74827E` |
+| `--faint` | Unselected dog name, 24px and up only | `#7B8884` | `#74827E` |
 | `--divider` | Lines between rows | `#DDE4E1` | `#1F2826` |
 | `--track` | Empty part of a bar | `#D3DBD8` | `#28322F` |
 | `--accent` | Current status, text actions, focus | `#0B5B57` | `#5CC9BD` |
@@ -35,8 +35,8 @@ Defined once in `frontend/src/styles/tokens.css` with `light-dark()`. Never writ
 | `--primary` | The one main button, and + | `#14201E` | `#F0F4F2` |
 | `--on-primary` | Text on the main button | `#FFFFFF` | `#0B1311` |
 | `--backdrop` | Over the page, behind a dialog | Black at 45% | Black at 72% |
-| `--takumi-line` | Takumi's weight line and ruler dot | `#C2660F` | `#FFB36B` |
-| `--enzo-line` | Enzo's weight line and ruler dot | `#9A6A52` | `#D9B5A2` |
+| `--takumi-line` | Takumi's weight line and month bars | `#C2660F` | `#FFB36B` |
+| `--enzo-line` | Enzo's weight line and month bars | `#9A6A52` | `#D9B5A2` |
 | `--takumi` | Takumi's header on Proof | `#FFB36B` | `#FFB36B` |
 | `--enzo` | Enzo's header on Proof | `#D9B5A2` | `#D9B5A2` |
 | `--on-takumi-faint` | The other dog's name on Takumi's header | `#7A4A17` | `#7A4A17` |
@@ -46,7 +46,7 @@ Defined once in `frontend/src/styles/tokens.css` with `light-dark()`. Never writ
 
 - Teal text is an action, such as `Add date`. Teal shapes mean current.
 - `--faint` fails contrast below 24px. Use `--muted` for small text.
-- Charts and the ruler use `--takumi-line` and `--enzo-line`. The lighter `--takumi` and `--enzo` are only for large areas.
+- Charts and month bars use `--takumi-line` and `--enzo-line`. The lighter `--takumi` and `--enzo` are only for large areas.
 - A dog that isn't Takumi or Enzo uses `--muted` for its line and `--any-dog` for its areas.
 - Remove a token once nothing uses it.
 - Proof follows the theme. In light its page is `#FFFFFF`, and its tab bar and cards are `--raised` with the chosen tab in `--card`. In dark all of that is as on other screens.
@@ -104,23 +104,23 @@ Weight 700 is not used for headings. Size and space do that job.
 
 | Status | Mark | Words on the profile | Words on Proof |
 | --- | --- | --- | --- |
-| Current | Filled teal check | 2.5 years left, Until Oct 14, 2029 | Until Oct 14, 2029 |
-| Due soon | Clock | 14 days left, Until Jan 11, 2027 | Until Jan 11, 2027 |
+| Current | Filled teal check | Until Oct 14, 2029 | Until Oct 14, 2029 |
+| Due soon | Clock | 14 days left | Until Jan 11, 2027 |
 | Overdue | Filled red triangle | Expired Dec 22 for a vaccine, Overdue 6 days for a med | Expired Dec 22, 2026 |
 | Date needed | Question mark | Date needed | Date needed |
 | Not given | Empty ring | No record, due Jan 18. If late, the warning mark and No record, was due Dec 22 | No record |
 
 On the profile, a current vaccine's bar is its mark, so it needs no icon.
 
-**Time left bar.** One for each vaccine on the profile, under its name and words. It starts today, and a full one is a year or more. The ends are labeled once, under the last bar.
+**Time left bar.** One for each vaccine on the profile, under its name and words. The words are one line: the date for a current vaccine, or the days left for one that is due soon. A screen reader also hears the date of one that is due soon. It starts today, and a full one is a year or more. The ends are labeled once, under the last bar.
 - Teal if current or due soon. If it has expired, or has no record or no due date, only the empty track shows.
-- It replaces the coverage bar in `NewDog` and `NewEnzo`, which ran from the dose to the due date on one scale for all. There the longest vaccine always filled the line, and the next to run out was the hardest to see.
 - It is decoration for screen readers (`aria-hidden`), because the words beside it say the same.
 - It goes by dates on record only. It never works one out.
 
-**30-day ruler.** On Today, above the list. One tick a day, and a dot in the dog's color for each due date. Dots on the same day sit side by side. If nothing is due within 30 days, leave it out.
-- It runs from today, a taller tick, to the day 30 days ahead. A dog has one dot a day, also with two things due. A dog other than Takumi and Enzo gets `--muted`.
-- A screen reader hears one image that says the dates.
+**Month bars.** For a med that repeats every month, one row a year in the full history: the year, 12 segments from January to December, the number of doses and a chevron. A segment is filled in the dog's color if a dose was given in that month, otherwise it is `--track`. A gap is not red, because a med can be stopped on purpose.
+- `Jan` and `Dec` are written once, under the last row.
+- The segments are decoration for screen readers. The button says `2029 11 doses`, and the list it opens has the dates.
+- A med with another repeat has the same row without segments.
 
 **Dog tiles.** On Today: face, name, `3 of 4 current` and one segment per vaccine. Teal is current, red is overdue, gray is no record or no date. Above 8 vaccines, use one bar, split by how many there are of each. The parts are decoration for screen readers: the count says the same.
 
@@ -143,7 +143,7 @@ On the profile, a current vaccine's bar is its mark, so it needs no icon.
 - `Takumi's Rabies is due today` comes before a missing date, and `One vaccine needs a due date` comes before `Nothing due until`. Neither has red text or a main button.
 - The headline is 38px. With large text it stops growing at 19% of its width, and the faces shrink or go.
 - The headline is made by the server, in `today.py`. It sends the parts, so the phone can color one of them.
-- In the list, only meds that repeat get a button. A vaccine that isn't due yet is a plain row that opens its form. One due today has `Log it`.
+- In the list, only meds that repeat get a button. A vaccine that isn't due yet is a row that opens its form, with the dog's face and a chevron. One due today has `Log it`.
 - A vaccine with no record says `no record yet`, not `first one`: an older dose may never have been entered.
 - `You have an unfinished record` is one slim row, under the headline.
 - Keep `Needs a due date`, `Given today` and `Finished?`. They aren't drawn: make them rows in the same style.
@@ -151,15 +151,28 @@ On the profile, a current vaccine's bar is its mark, so it needs no icon.
 **Dog profile.** Vaccines come first, then weight, meds, history and other paperwork.
 - A vaccine's row opens the form to log it. `Date needed` opens the form where the date goes. `Vaccine proof` is a row under the vaccines.
 - Late vaccines come first, then those without a date, then whatever runs out soonest.
-- Time left is in days below two months, in months below two years, then in half years. It is rounded down.
+- `All weights` opens with the same chevron as `More details`, not the browser's triangle.
+- The line under the name is `Shiba Inu, female, about 1.5 years`, without `old`.
 - `Expired` is only for a vaccine that was given. One that never was has nothing to expire.
 - `+` in the tab bar opens the form with the dog on the page chosen.
-- A med has `Mark given` when it would on Today, but it logs only the dog on the page.
+- A med has `Mark given` when it would on Today, but it logs only the dog on the page. The words of a med open the full history at its doses, once it has any.
 - A file under other paperwork is a row that opens it, with an icon to delete it.
 
-**History.** One block a day, with the date once on the left. Every record is its own 44px link. The clinic and who added it are said once if they are the same for all of them, otherwise on each. Two records of one vaccine on the same day are both shown. Paperwork is one icon button for the block if they share a file, otherwise one on each row.
+**History on the profile.** The three latest days with a vaccine, a visit or a med that doesn't repeat, then `See all 95 records` if there are more. Doses of a med that repeats are left out, because after a few months they would be all there is. Meds shows those.
+- One block a day, with the date once on the left, on the same line as the first record. Every record is its own 44px link. The clinic and who added it are said once if they are the same for all of them, otherwise on each. Two records of one vaccine on the same day are both shown. Paperwork is one icon button for the block if they share a file, otherwise one on each row.
 - A visit comes first in its day and is titled with its reason, or `Visit`. The app doesn't know who added a visit, so the line then says `Vaccines added by`.
 - With large text the date has a line of its own above the records.
+
+**Full history.** A screen of its own for each dog, built to hold ten years. A back button, `Takumi's history` in 24px and `95 records since 2025` under it. Segments pick what to show: `All`, `Vaccines`, `Meds` or `Visits`.
+- *All:* one row a year, newest first, with what is in it: `1 visit, 3 vaccines, 12 doses`. Only the newest year is open. Inside are the same day blocks as on the profile.
+- In a year, three or more doses of one repeating med are one row, `12 doses`, `Heartworm chew`, `Last one Dec 1`. It opens to the dates, which are under the name of the med. Rows are placed by their latest date.
+- *Vaccines:* by vaccine, rabies first and the rest by name, with where it stands now. The three latest are shown, then `Show 3 more`, which turns into `Show fewer`. This answers "when was the last one?"
+- *Meds:* by med, those that repeat first. One that repeats has month bars. One that doesn't has a row for each dose.
+- *Visits:* one row each, newest first, with the reason, date and clinic.
+- Items that are no longer tracked are still here, with `Not tracked` where their status would be.
+- Every record can be opened to edit it, and every file too. Two records on one day are both shown and both counted.
+- What is picked is in the address, so Back returns to it. After opening a record or file and coming back, the same years are open and the record is in view.
+- With nothing logged it says `Nothing logged yet` and has no segments.
 
 **Log a record.** Opened from an overdue item, the dog and vaccine are already chosen.
 - The title says what is logged, `Log a vaccine`, and follows the kind that is picked. Close goes back to the dog's page if the form was opened there, otherwise to Today.
@@ -193,8 +206,8 @@ On the profile, a current vaccine's bar is its mark, so it needs no icon.
 - One certificate has the main button. Two records on the same latest day can each have one, and then both are second-style buttons. Older records are not shown.
 - The other vaccines are rows on the page, with `Paperwork` beside the date it was given.
 
-**Settings.** For each dog a 44px face, the name in 20px and `Edit`, above one card. Then `Add a dog`, `Not tracked` and `Archived` if there is anything in them, and the theme. The Calendar and Backups drawn there are left out: Home Assistant sends the reminders, and Proxmox makes the backups.
-- A row of the card is 52px and all of it is the link: the name, then `Vaccine`, `Every month` or `Med`, and a chevron. `Add a vaccine or med` is the last row.
+**Settings.** For each dog a 44px face, the name in 20px and `Edit`, above one card. Then `Add a dog`, `Not tracked` and `Archived` if there is anything in them, and the theme.
+- A row of the card is 52px and all of it is the link: the name, and a chevron. A med also says `Every month` or `Med`. A vaccine says nothing, because most are. `Add a vaccine or med` is the last row.
 - That row and `Add a dog` open their form in place. A dog's form comes under its card, never in it. Both can be open, because closing one would lose what was typed. This is the only screen that can have two filled buttons.
 - The parts of the theme are as wide as their words need, so that `Same as phone` stays on one line.
 - The edit screens look like `Edit a record`. A vaccine or med says `For Takumi` under its title, because both dogs can have one by that name.

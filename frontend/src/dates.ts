@@ -47,16 +47,6 @@ export function nearDay(day: string, today: string): string {
   return isClear ? shortDay(day) : longDay(day)
 }
 
-/** `January 1` */
-export function monthDay(day: string): string {
-  return format(day, { month: 'long', day: 'numeric' })
-}
-
-/** The day that comes so many days later. */
-export function addDays(day: string, days: number): string {
-  return new Date(Date.parse(day) + days * DAY_MS).toISOString().slice(0, 10)
-}
-
 /** `Friday, January 1` */
 export function fullDay(day: string): string {
   return format(day, { weekday: 'long', month: 'long', day: 'numeric' })
@@ -67,26 +57,15 @@ export function daysBetween(from: string, to: string): number {
   return (Date.parse(to) - Date.parse(from)) / DAY_MS
 }
 
-/** `7 months old`, `1.5 years old`, or empty when there is no birth date. */
+/** How old a dog is: `7 months`, `About 1.5 years`, or empty when there is no birth date. */
 export function age(birthDate: string | null, isEstimate: boolean, today: string): string {
   if (birthDate === null) return ''
   const months = fullMonths(birthDate, today)
-  if (months < 1) return 'Under a month old'
+  if (months < 1) return 'Under a month'
   const about = isEstimate ? 'About ' : ''
-  if (months < 12) return `${about}${months} ${months === 1 ? 'month' : 'months'} old`
+  if (months < 12) return `${about}${months} ${months === 1 ? 'month' : 'months'}`
   const years = Math.floor(months / 6) / 2
-  return `${about}${years} ${years === 1 ? 'year' : 'years'} old`
-}
-
-/**
- * `33 days left`, `4 months left` or `2.5 years left`. Rounded down, so that it never promises
- * more time than there is.
- */
-export function timeLeft(due: string, today: string): string {
-  const say = (number: number, unit: string) => `${number} ${unit}${number === 1 ? '' : 's'} left`
-  const months = fullMonths(today, due)
-  if (months < 2) return say(daysBetween(today, due), 'day')
-  return months < 24 ? say(months, 'month') : say(Math.floor(months / 6) / 2, 'year')
+  return `${about}${years} ${years === 1 ? 'year' : 'years'}`
 }
 
 function fullMonths(from: string, to: string): number {

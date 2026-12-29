@@ -40,6 +40,13 @@ async function openDetails(page: Page) {
   await page.getByText('More details').click()
 }
 
+/** Opens what is folded, and what is folded inside that. */
+async function openAll(page: Page) {
+  await expect(page.getByRole('group', { name: 'What to show' })).toBeVisible()
+  const closed = page.getByRole('button', { expanded: false })
+  while ((await closed.count()) > 0) await closed.first().click()
+}
+
 /** The address of each screen, and what tells that all of it is there. */
 const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) => Promise<unknown>][] = [
   [
@@ -71,6 +78,23 @@ const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) 
   [
     'a dog without records',
     ({ empty }) => `/dogs/${empty.id}`,
+    (page) => expect(page.getByText('Nothing logged yet')).toBeVisible(),
+  ],
+  [
+    'the full history, with everything open',
+    ({ dog }) => `/dogs/${dog.id}/history`,
+    (page) => openAll(page),
+  ],
+  ...['vaccines', 'meds', 'visits'].map(
+    (show): (typeof SCREENS)[number] => [
+      `the history of ${show}, with everything open`,
+      ({ dog }) => `/dogs/${dog.id}/history?show=${show}`,
+      (page) => openAll(page),
+    ],
+  ),
+  [
+    'the history of a dog without records',
+    ({ empty }) => `/dogs/${empty.id}/history`,
     (page) => expect(page.getByText('Nothing logged yet')).toBeVisible(),
   ],
   [

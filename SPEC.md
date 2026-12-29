@@ -110,7 +110,8 @@ The drawings are in `mockups/redesign/`.
 | Screen | Drawings | Notes |
 | --- | --- | --- |
 | Today | `NewToday`, `NewTodayCalm` | The headline states the most urgent fact. Design the all-clear state too. |
-| Dog profile | `NewDog`, `NewEnzo` | One shared screen for both dogs, with weight chart, vaccines, meds and visits. Lists every event with who added it, including two on the same day. |
+| Dog profile | `NewDog`, `NewEnzo` | One shared screen for both dogs, with weight chart, vaccines, meds and visits. Shows the latest days of its history. |
+| Full history | `NewHistory` | Every event and visit of one dog, for ten years or more, by year, vaccine, med or visit. Says who added each event, and shows both of two on the same day. |
 | Vaccine proof | `NewProof`, `NewProofEnzo`, `NewProofUnsaved` | Rabies on top, all other vaccines with dates below, and a switch between dogs. Follows the theme, like every screen. |
 | Add a record | `NewAdd`, `NewAddPaper` | Tabs for vaccine, med, visit and weight. Remembers the last clinic. |
 | Edit or delete a record | `NewEdit`, `NewDelete` | Asks before deleting, and what to do with its paperwork. |

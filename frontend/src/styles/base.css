@@ -1134,52 +1134,29 @@ main:has(> .today-header) {
   font-size: 0.875rem;
 }
 
-/* The words name the dog, so its face can go. */
+/* That the row opens something, with the dog's face. */
+.entry-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The words name the dog, so this can go. */
 @container (max-width: 16rem) {
-  .entry > .dog-face {
+  .entry > .entry-end {
     display: none;
   }
 }
 
-/* A line for each day, and a dot in the dog's color where something is due. */
-.ruler svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.ruler .ticks {
-  stroke: var(--faint);
-  stroke-width: 8;
-}
-
-.ruler .now {
-  stroke: var(--text);
-  stroke-width: 2.5;
-  stroke-linecap: round;
-}
-
-.ruler circle {
-  fill: var(--muted);
-  stroke: var(--background);
-  stroke-width: 3;
-}
-
-.ruler circle[data-dog='Takumi'] {
-  fill: var(--takumi-line);
-}
-
-.ruler circle[data-dog='Enzo'] {
-  fill: var(--enzo-line);
-}
-
-.ruler p {
+/* A med's words lead to its doses. */
+.med-link {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0 12px;
-  color: var(--muted);
-  font-size: 0.8125rem;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  color: var(--text);
+  text-decoration: none;
 }
 
 .entry-actions {
@@ -1384,7 +1361,8 @@ details[open] summary {
   margin-bottom: 6px;
 }
 
-.record summary {
+.record summary,
+.all-weights summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1397,21 +1375,18 @@ details[open] summary {
   list-style: none;
 }
 
+.all-weights summary {
+  padding-inline: 0;
+}
+
 /* Safari draws its arrow this way. */
-.record summary::-webkit-details-marker {
+.record summary::-webkit-details-marker,
+.all-weights summary::-webkit-details-marker {
   display: none;
 }
 
-.record summary svg {
-  flex: none;
-  fill: none;
-  stroke: var(--muted);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.record [open] > summary svg {
+[open] > summary .row-chevron,
+[aria-expanded='true'] > .row-chevron {
   rotate: 180deg;
 }
 
@@ -1826,10 +1801,6 @@ main:has(> .settings) {
   }
 }
 
-.vaccine-words .muted {
-  font-size: 0.875rem;
-}
-
 .vaccines {
   gap: 20px;
 }
@@ -1968,7 +1939,12 @@ main:has(> .settings) {
   min-width: 0;
 }
 
-.history-day ul,
+.history-day ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .files {
   margin: 10px 0 0;
   padding: 0;
@@ -1983,12 +1959,25 @@ main:has(> .settings) {
   overflow-wrap: anywhere;
 }
 
+/* The first line of a record is level with the date, also when it has a second one. */
 .history-day .row-link {
   flex: 1;
+  justify-content: flex-start;
   min-width: 0;
+  padding-block: 11px;
 }
 
-.profile .row-link strong {
+.history-day .row-link:has(.muted) {
+  padding-bottom: 6px;
+}
+
+.see-all {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.profile .row-link strong,
+.history .row-link strong {
   text-decoration: none;
 }
 
@@ -1999,6 +1988,260 @@ main:has(> .settings) {
 
 .history-day .muted {
   font-size: 0.875rem;
+}
+
+/* The full history */
+.history {
+  --line: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.history[data-dog='Takumi'] {
+  --line: var(--takumi-line);
+}
+
+.history[data-dog='Enzo'] {
+  --line: var(--enzo-line);
+}
+
+/* As wide as their words need, or `Vaccines` would break on the narrowest phones. */
+.history > .segments {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.history > .segments button {
+  flex: 1 1 auto;
+  max-width: 100%;
+  padding-inline: 6px;
+}
+
+.history section {
+  container-type: inline-size;
+}
+
+.fold {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* The years are one list. */
+.history-year {
+  border-top: 1px solid var(--divider);
+}
+
+.segments + .history-year {
+  margin-top: -10px;
+}
+
+.history-year + .history-year {
+  margin-top: -32px;
+}
+
+.history-year h2,
+.history-doses h3 {
+  margin: 0;
+}
+
+.fold-year {
+  justify-content: space-between;
+  min-height: 68px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+
+.fold-year .muted {
+  display: block;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+
+.history-year > :is(.history-day, .history-doses) {
+  border-top: 1px solid var(--divider);
+}
+
+.history-year > :last-child:not(h2) {
+  margin-bottom: 14px;
+}
+
+/* Under the med's name, so that they don't look like days of their own. */
+.history-doses > .given {
+  margin-left: calc(4rem + 14px);
+}
+
+@container (max-width: 16rem) {
+  .history-doses > .given {
+    margin-left: 0;
+  }
+}
+
+/* As wide as a day's date, so that the names are in one column. */
+.fold-doses {
+  flex-wrap: wrap;
+  gap: 0 14px;
+  min-height: 64px;
+}
+
+.fold-count {
+  flex: none;
+  min-width: 4rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.fold-words {
+  flex: 1 1 min-content;
+  min-width: min(8rem, 100% - 30px);
+  overflow-wrap: break-word;
+}
+
+.fold-words strong {
+  display: block;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+}
+
+.fold-words .muted {
+  font-weight: 400;
+}
+
+.given {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.given li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  border-top: 1px solid var(--divider);
+}
+
+.given .row-link {
+  flex: 1;
+  flex-flow: row wrap;
+  align-items: baseline;
+  align-content: center;
+  justify-content: flex-start;
+  gap: 0 10px;
+  min-width: 0;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
+
+.history-visits li {
+  min-height: 64px;
+}
+
+.history-visits .row-link {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+}
+
+.history-visits strong {
+  font-size: 1.0625rem;
+  line-height: 1.3;
+}
+
+.history-item {
+  scroll-margin-top: 20px;
+}
+
+.history-item > p {
+  font-size: 0.9375rem;
+}
+
+.history-item > :is(.given, .dose-years) {
+  margin-top: 8px;
+}
+
+.history-item > .button {
+  width: 100%;
+}
+
+.dose-years {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dose-years > li {
+  border-top: 1px solid var(--divider);
+}
+
+.fold-dose-year {
+  min-height: 48px;
+}
+
+.fold-dose-year > strong {
+  flex: none;
+  min-width: 2.625rem;
+}
+
+.fold-dose-year > .muted {
+  flex: none;
+  min-width: 3.75rem;
+  margin-left: auto;
+  text-align: right;
+}
+
+/* A part for each month, filled if a dose was given in it. A gap can be on purpose. */
+.months {
+  display: flex;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+
+.months span {
+  flex: 1;
+  height: 8px;
+  border-radius: 3px;
+  background: var(--track);
+}
+
+.months .given-then {
+  background: var(--line);
+}
+
+/* Under the first part and the last one. */
+.month-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-inline: calc(2.625rem + 14px) calc(3.75rem + 44px);
+  color: var(--muted);
+}
+
+.history-item > .month-ends {
+  font-size: 0.8125rem;
+}
+
+/* With large text there is no room for the months, and the doses inside have the dates. */
+@container (max-width: 16rem) {
+  .months,
+  .month-ends {
+    display: none;
+  }
 }
 
 .files li {
