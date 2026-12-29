@@ -207,17 +207,19 @@ export function ItemForm({
       {!item && !fixedKind && (
         <fieldset className="choices">
           <legend>Kind</legend>
-          {(['shot', 'med'] as const).map((value) => (
-            <label key={value}>
-              <input
-                type="radio"
-                name="kind"
-                checked={kind === value}
-                onChange={() => change({ kind: value })}
-              />
-              {value === 'shot' ? 'Vaccine' : 'Med'}
-            </label>
-          ))}
+          <div className="segments">
+            {(['shot', 'med'] as const).map((value) => (
+              <label key={value}>
+                <input
+                  type="radio"
+                  name="kind"
+                  checked={kind === value}
+                  onChange={() => change({ kind: value })}
+                />
+                {value === 'shot' ? 'Vaccine' : 'Med'}
+              </label>
+            ))}
+          </div>
         </fieldset>
       )}
       <Rows>

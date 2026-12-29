@@ -24,6 +24,10 @@ export function Modal({
   useLayoutEffect(() => {
     const element = dialog.current!
     element.showModal()
+    // The safest choice comes last, and is still the one that Enter picks. Without scrolling, so
+    // that a question taller than the screen starts at its title.
+    element.querySelector<HTMLElement>('[data-first-focus]')?.focus({ preventScroll: true })
+    element.scrollTop = 0
     return () => element.close()
   }, [])
 

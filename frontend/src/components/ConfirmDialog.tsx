@@ -19,17 +19,17 @@ export function ConfirmDialog({
   return (
     <Modal title={title} text={text} onCancel={onCancel}>
       <div className="actions">
-        {/* First, so that it is what has focus when the dialog opens. */}
-        <button type="button" className="button secondary" onClick={onCancel}>
-          Cancel
+        <button type="button" className="button danger" onClick={onConfirm}>
+          {confirmLabel}
         </button>
         {other && (
           <button type="button" className="button secondary" onClick={other.run}>
             {other.label}
           </button>
         )}
-        <button type="button" className="button danger" onClick={onConfirm}>
-          {confirmLabel}
+        {/* Last on the screen, but what has focus when the dialog opens. */}
+        <button type="button" className="button quiet cancel" data-first-focus onClick={onCancel}>
+          Cancel
         </button>
       </div>
     </Modal>

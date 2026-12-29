@@ -238,22 +238,24 @@ const THEMES: [Theme, string][] = [
 function ThemeChoice() {
   const [chosen, setChosen] = useState(theme.get)
   return (
-    <fieldset className="card choices">
+    <fieldset className="choices heading">
       <legend>Theme</legend>
-      {THEMES.map(([value, label]) => (
-        <label key={value}>
-          <input
-            type="radio"
-            name="theme"
-            checked={chosen === value}
-            onChange={() => {
-              theme.set(value)
-              setChosen(value)
-            }}
-          />
-          {label}
-        </label>
-      ))}
+      <div className="segments">
+        {THEMES.map(([value, label]) => (
+          <label key={value}>
+            <input
+              type="radio"
+              name="theme"
+              checked={chosen === value}
+              onChange={() => {
+                theme.set(value)
+                setChosen(value)
+              }}
+            />
+            {label}
+          </label>
+        ))}
+      </div>
     </fieldset>
   )
 }

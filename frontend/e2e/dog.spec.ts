@@ -3,9 +3,11 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { longDay, shortDay } from '../src/dates.ts'
 import type { CareEvent, Visit, Weight } from '../src/types.ts'
 import {
+  addDocument,
   addDog,
   addEvent,
   addItem,
+  addVisit,
   expect,
   expectAccessible,
   list,
@@ -368,6 +370,30 @@ test('Cancel deletes nothing, and keeps what was typed', async ({ page, request 
   await expect(button(page, 'Delete')).toBeFocused()
   await expect(field(page, 'Clinic')).toHaveValue('Oak Street')
   expect(await events(request)).toHaveLength(2)
+})
+
+test('a delete question ends with Cancel, which has focus, and starts in view', async ({ page, request }) => {
+  const { dog, late } = await seedTwice(request)
+  const file = await addDocument(request, dog.id)
+  const visit = await addVisit(request, { dog_id: dog.id, visited_on: late.given_on, document_id: file.id })
+  for (const [path, title, buttons] of [
+    [`/events/${late.id}`, 'Delete this record?', ['Delete', 'Cancel']],
+    [`/visits/${visit.id}`, 'Delete its paperwork too?', ['Delete both', 'Keep the paperwork', 'Cancel']],
+  ] as const) {
+    for (const [width, height, size] of [[390, 844, 100], [320, 568, 200]]) {
+      await page.setViewportSize({ width, height })
+      await page.goto(path)
+      await page.evaluate((size) => (document.documentElement.style.fontSize = `${size}%`), size)
+      await button(page, 'Delete').click()
+      const question = page.getByRole('dialog', { name: title })
+      await expect(question.getByRole('button')).toHaveText([...buttons])
+      await expect(button(question, 'Cancel')).toBeFocused()
+      await expect(question.getByRole('heading')).toBeInViewport({ ratio: 1 })
+      await page.keyboard.press('Escape')
+      await expect(question).toHaveCount(0)
+      await expect(button(page, 'Delete')).toBeFocused()
+    }
+  }
 })
 
 test('a record that is gone says so, with a way back', async ({ page, request }) => {
