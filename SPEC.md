@@ -117,7 +117,7 @@ The drawings are in `mockups/redesign/`.
 | --- | --- | --- |
 | Today | `NewToday`, `NewTodayCalm` | The headline states the most urgent fact. Design the all-clear state too. |
 | Dog profile | `NewDog`, `NewEnzo` | One shared screen for both dogs, with weight chart, vaccines, meds and visits. Lists every event with who added it, including two on the same day. |
-| Vaccine proof | `NewProof`, `NewProofEnzo`, `NewProofUnsaved` | Rabies on top, all other vaccines with dates below, and a switch between dogs. Always light mode, for bright front desks. |
+| Vaccine proof | `NewProof`, `NewProofEnzo`, `NewProofUnsaved` | Rabies on top, all other vaccines with dates below, and a switch between dogs. Follows the theme, like every screen. |
 | Add a record | `NewAdd`, `NewAddPaper` | Tabs for vaccine, med, visit and weight. Remembers the last clinic. |
 | Edit or delete a record | `NewEdit`, `NewDelete` | Asks before deleting, and what to do with its paperwork. |
 | Paperwork | `NewFile`, `NewLogPage` | The viewer, and logging several vaccines from one page. |

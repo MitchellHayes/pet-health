@@ -2476,57 +2476,84 @@ fieldset.line {
   gap: 8px;
 }
 
-/* Vaccine proof. All of it is light, with the tab bar, whatever the theme is. */
+/* Vaccine proof. In light it is on white, so what is white elsewhere is darker here. */
 :root:has(.proof) {
-  color-scheme: light;
+  --background: var(--proof-background);
+}
+
+:root:has(.proof) :is(.tabs, .card:not(dialog)) {
+  background: light-dark(var(--raised), var(--card));
+}
+
+:root:has(.proof) .tabs a[aria-current] {
+  background: light-dark(var(--card), var(--raised));
 }
 
 .proof {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 14px;
+  gap: 26px;
 }
 
-.proof h1 {
-  font-size: 1.875rem;
+main:has(.proof-header[data-dog]) {
+  padding-top: 0;
+}
+
+/* It fills the column up to its edges, in the dog's color, or a dark shade of it. */
+.proof-header {
+  --header: transparent;
+  --other-name: var(--muted);
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0 -20px 8px;
+  padding: 0 20px;
+  background: var(--header);
+}
+
+.proof-header[data-dog] {
+  --header: light-dark(var(--any-dog), var(--raised));
+  padding-top: 22px;
+}
+
+.proof-header[data-dog='Takumi'] {
+  --header: light-dark(var(--takumi), var(--takumi-disc));
+  --other-name: light-dark(var(--on-takumi-faint), var(--muted));
+}
+
+.proof-header[data-dog='Enzo'] {
+  --header: light-dark(var(--enzo), var(--enzo-disc));
+  --other-name: light-dark(var(--on-enzo-faint), var(--muted));
+}
+
+.proof-header .lead {
+  align-items: flex-end;
+  gap: 0;
+}
+
+.proof-header .lead-words {
+  gap: 2px;
+  padding-bottom: 22px;
+}
+
+.proof-header .lead-words p {
+  font-size: 0.9375rem;
+}
+
+.proof-header .dog-names a {
+  color: var(--other-name);
+}
+
+/* It hangs over the edge. */
+.proof-header .dog-face {
+  margin-bottom: -14px;
 }
 
 .rabies-card {
   overflow: hidden;
   border-radius: 28px;
-}
-
-.proof-dog {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 14px;
-  padding: 12px 20px;
-  background: var(--any-dog);
-}
-
-.proof-dog[data-dog='Takumi'] {
-  background: var(--takumi);
-}
-
-.proof-dog[data-dog='Enzo'] {
-  background: var(--enzo);
-}
-
-.proof-dog > div {
-  flex: 1 1 min(9rem, 100%);
-  min-width: 0;
-}
-
-.proof-dog h2 {
-  font-size: 1.625rem;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-}
-
-.proof-dog p {
-  font-size: 0.9375rem;
 }
 
 .rabies {
@@ -2638,8 +2665,14 @@ fieldset.line {
   font-weight: 600;
 }
 
-.saved-line .is-saved {
-  color: var(--accent);
+.saved-line .status-mark {
+  --mark-cut: var(--header);
+  margin-top: 1px;
+  color: inherit;
+}
+
+.saved-line .button {
+  padding: 0 16px;
 }
 
 .keep-copy {

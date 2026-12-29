@@ -4,6 +4,8 @@
   color-scheme: light dark;
 
   --background: light-dark(#f4f6f4, #000000);
+  /* The page of Proof, which has no cards to stand out from it. */
+  --proof-background: light-dark(#ffffff, #000000);
   --card: light-dark(#ffffff, #111716);
   --raised: light-dark(#e3e9e6, #232d2b);
   --text: light-dark(#14201e, #f0f4f2);
@@ -26,6 +28,9 @@
   --input-border: #7c8a86;
   --takumi: #ffb36b;
   --enzo: #d9b5a2;
+  /* The other dog's name, on top of those. At 24px and up. */
+  --on-takumi-faint: #7a4a17;
+  --on-enzo-faint: #6a4636;
   /* The same dogs, for a line or a dot. */
   --takumi-line: light-dark(#c2660f, #ffb36b);
   --enzo-line: light-dark(#9a6a52, #d9b5a2);

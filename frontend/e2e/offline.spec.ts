@@ -27,7 +27,9 @@ test.beforeEach(({ request }) => reset(request))
 const NOTE = "You're offline, so nothing can be saved."
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-const card = (page: Page, dog: string) => page.getByRole('region', { name: dog })
+const rabies = (page: Page) => page.getByRole('region', { name: 'Rabies' })
+const isFor = (page: Page, dog: string) =>
+  expect(page.getByRole('heading', { level: 1 })).toHaveText(`${dog}, vaccine proof`)
 const line = (page: Page) => page.locator('.saved-line')
 const tab = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name })
@@ -67,7 +69,8 @@ test('proof, summary and certificate open offline, for both dogs', async ({ page
   await saveThenCut(page, context)
   for (const name of ['Enzo', 'Takumi']) {
     await page.getByRole('navigation', { name: 'Choose a dog' }).getByRole('link', { name }).click()
-    await expect(card(page, name)).toContainText(`Tag: T-${name}`)
+    await isFor(page, name)
+    await expect(rabies(page)).toContainText(`Tag: T-${name}`)
     await isSaved(page)
     await button(page, 'Show rabies certificate').click()
     const viewer = page.getByRole('dialog', { name: `${name}.pdf` })
@@ -80,7 +83,7 @@ test('proof, summary and certificate open offline, for both dogs', async ({ page
   }
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(page.getByText(NOTE)).toHaveCount(0)
-  await expectAccessible(page, ['light'])
+  await expectAccessible(page)
   await expectWellBuilt(page)
 })
 
@@ -97,9 +100,9 @@ test('a vaccine that expires while offline says so', async ({ page, context, req
   await page.clock.install()
   await seed(request)
   await saveThenCut(page, context)
-  await expect(card(page, 'Takumi')).toContainText('Rabies is current until')
+  await expect(rabies(page)).toContainText('Rabies is current until')
   await page.clock.fastForward(11 * 24 * 60 * 60 * 1000)
-  await expect(card(page, 'Takumi')).toContainText('Rabies expired on')
+  await expect(rabies(page)).toContainText('Rabies expired on')
   await isSaved(page)
 })
 
@@ -110,7 +113,7 @@ test('an expired session still shows proof, with a way to sign in', async ({ pag
   await page.route('**/api/**', (route) => route.fulfill({ status: 401, json: { detail: 'No' } }))
   await page.reload()
   await expect(page.getByRole('region', { name: 'Your session has expired' })).toBeVisible()
-  await expect(card(page, 'Takumi')).toContainText('Tag: T-Takumi')
+  await expect(rabies(page)).toContainText('Tag: T-Takumi')
   await isSaved(page)
   await button(page, 'Show rabies certificate').click()
   await expect(page.getByRole('dialog').getByRole('img')).toHaveCount(2)
@@ -162,9 +165,9 @@ test('the saved copy shows at once, then what has changed', async ({ page, reque
     await route.continue()
   })
   await page.reload()
-  await expect(card(page, 'Takumi')).toContainText('T-Takumi')
+  await expect(rabies(page)).toContainText('T-Takumi')
   release()
-  await expect(card(page, 'Takumi')).toContainText('T-NEW')
+  await expect(rabies(page)).toContainText('T-NEW')
 })
 
 test('a full phone says that it is not saved, and can try again', async ({ page, request }) => {
@@ -181,8 +184,9 @@ test('a full phone says that it is not saved, and can try again', async ({ page,
   })
   await page.goto('/proof')
   await expect(line(page)).toContainText('Not saved offline. This phone is full.')
-  await expect(card(page, 'Takumi')).toContainText('T-Takumi')
-  await expectAccessible(page, ['light'])
+  await expect(line(page).locator('.status-mark.overdue')).toBeVisible()
+  await expect(rabies(page)).toContainText('T-Takumi')
+  await expectAccessible(page)
   await page.evaluate(() => Object.assign(window, { full: false }))
   await line(page).getByRole('button', { name: 'Try again' }).click()
   await isSaved(page)
@@ -229,7 +233,7 @@ test('Today and a profile say they need a connection, and lead to proof', async 
     await expect(page.getByText('This screen needs a connection.')).toBeVisible()
     await expectAccessible(page)
     await page.getByRole('link', { name: 'Open vaccine proof' }).click()
-    await expect(card(page, 'Takumi')).toBeVisible()
+    await isFor(page, 'Takumi')
   }
 })
 
@@ -253,7 +257,7 @@ test.describe('opened again with no connection', () => {
     await again.goto('/')
     await expect(again.getByText('This screen needs a connection.')).toBeVisible()
     await again.goto('/proof')
-    await expect(card(again, 'Takumi')).toContainText('Tag: T-Takumi')
+    await expect(rabies(again)).toContainText('Tag: T-Takumi')
     await isSaved(again)
     await button(again, 'Show rabies certificate').click()
     await expect(again.getByRole('dialog').getByRole('img')).toHaveCount(2)

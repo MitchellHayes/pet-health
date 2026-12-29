@@ -10,7 +10,7 @@
 
 **Sources:** `docs/design/STYLE_GUIDE.md` for look, `SPEC.md` for data, rules, security and wording
 
-**Drawings:** `NewProof`, `NewProofEnzo` and `NewProofUnsaved` in `mockups/redesign/`. There is no dark version, because Proof is always light.
+**Drawings:** `NewProof`, `NewProofEnzo` and `NewProofUnsaved` in `mockups/redesign/`. There is no dark version.
 
 **Before the first change:** 747 backend, 257 unit and 355 browser tests pass.
 
@@ -18,6 +18,7 @@
 
 1. **The words `Vaccine proof` leave the top of the screen,** as drawn. The dog's name becomes the heading. Screen readers still hear `Takumi, vaccine proof`, and the page's title says it too.
 2. **Only the current rabies certificate matters on Proof.** Older ones are history. The server already sends only the records from the latest date, so the one certificate has the filled button. Two show only if two records have that same date, which `SPEC.md` wants shown. Then both get second-style buttons, because the guide allows one filled button a screen.
+3. **Proof has a dark mode,** decided while Task 1 was being built. It replaces `Always light mode` in `SPEC.md` and the guide. It isn't drawn. The page is black, the tab bar is as on other screens, and the header is `--takumi-disc`, `--enzo-disc` or `--raised` with light text. No new colors.
 
 ## What the drawings show that conflicts, or leave out
 
@@ -48,12 +49,12 @@
 - "Never loosen a size, contrast or accessibility check."
 - "Fake health data only. Don't copy the drawings' data into the app or its tests."
 - Dates on Proof always have their year.
-- At 390px and 320px wide, at 200% text, and with the long names. Light also when the phone and the app are dark.
+- At 390px and 320px wide, at 200% text, and with the long names. In both themes.
 - All backend, unit and browser tests pass before every commit. Run the three suites at the same time. The browser tests can't be split into two runs, because both would use the same ports.
 
 ## Decisions made in this plan
 
-**The page.** `--background` is white on Proof, so the page, the fade above the tab bar and the dock follow. Cards on it, such as an error or the expired session, use `--raised`, or they would be white on white. Dialogs stay as they are.
+**The page.** In light, `--background` is white on Proof, so the page, the fade above the tab bar and the dock follow. Cards on it, such as an error or the expired session, use `--raised`, or they would be white on white. Dialogs stay as they are.
 
 **The header**
 
@@ -100,7 +101,7 @@
 | `proof.spec.ts` and `offline.spec.ts`, the `card` helper | A region with the dog's name | The region `Rabies`, and the dog's name as the page's heading |
 | `proof.spec.ts`, two events on one day | `Given Oct 14, 2026. Tag: T-1` | `Given` and `Tag number` with the same values, paired by record |
 | `offline.spec.ts`, tag numbers | `Tag: T-Takumi` | `T-Takumi` beside `Tag number` |
-| `proof.spec.ts`, light when the phone is dark | Heading `Vaccine proof`, page `#f4f6f4`, tab bar white | Heading with the dog's name, page white, tab bar `--raised` |
+| `proof.spec.ts`, light when the phone is dark | Heading `Vaccine proof`, page `#f4f6f4`, tab bar white | Proof follows the theme. In light, page white and tab bar `--raised`. In dark, as other screens. All its accessibility checks run in both themes. |
 
 Any other test that fails is treated as a bug in the change.
 
@@ -122,7 +123,7 @@ Any other test that fails is treated as a bug in the change.
   - The header has the dog's color, and a third dog gets `--any-dog`.
   - The header starts at the top and both sides of the column.
   - With Enzo's answer held back and nothing saved, Enzo's page shows none of Takumi's vaccines.
-  - The page is white and the tab bar `--raised`, also when the phone and the app are dark.
+  - In light the page is white and the tab bar `--raised`. In dark they are black and `--card`, and the header is dark too.
   - The saved line keeps its `aria-live` element from `Saving for offline…` to `Saved offline`.
 - [ ] **Step 2: Run them and see them fail**
 - [ ] **Step 3: Implement**
@@ -165,13 +166,13 @@ Any other test that fails is treated as a bug in the change.
 
 ### Task 4: Look at it, and hand over
 
-- [ ] **Step 1: Take screenshots** of Takumi, Enzo, not saved, expired, no due date and two certificates at 390px, and of the long names at 320px with 200% text. Take one with the phone and the app dark. Compare them with the drawings and fix what differs.
+- [ ] **Step 1: Take screenshots** of Takumi, Enzo, not saved, expired, no due date and two certificates at 390px, and of the long names at 320px with 200% text. Take each in both themes. Compare them with the drawings and fix what differs.
 - [ ] **Step 2: Update the style guide:** the states of rabies that weren't drawn, the white page and its cards, and several certificates
 - [ ] **Step 3: Write `docs/superpowers/step-r6-handover.md`:** what changed, what differs from this plan, what is left
 - [ ] **Step 4: Run all tests, then commit:** `docs: hand over the new proof screen`
 - [ ] **Step 5: Stop for the owner's check on an iPhone,** in both themes, in Safari and from the Home Screen
   - The color reaches the top of the screen without an odd band under the clock, also when pulling the page down.
-  - The page stays light with the phone in dark mode, and Today is dark again after it.
+  - In dark, the page and header are dark, and everything is easy to read.
   - In airplane mode, after closing the app: both dogs, a certificate and the summary open.
   - The rabies date can be read at arm's length, and stays on one line with the phone's largest text.
   - `Share vaccine summary` and `Save a copy to Files` open the share sheet.

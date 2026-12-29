@@ -21,6 +21,7 @@ Defined once in `frontend/src/styles/tokens.css` with `light-dark()`. Never writ
 | Token | Used for | Light | Dark |
 | --- | --- | --- | --- |
 | `--background` | Page background | `#F4F6F4` | `#000000` |
+| `--proof-background` | Page background on Proof | `#FFFFFF` | `#000000` |
 | `--card` | Grouped rows, tab bar, dog tiles | `#FFFFFF` | `#111716` |
 | `--raised` | Selected segment, second button | `#E3E9E6` | `#232D2B` |
 | `--text` | Text and icons | `#14201E` | `#F0F4F2` |
@@ -48,7 +49,8 @@ Defined once in `frontend/src/styles/tokens.css` with `light-dark()`. Never writ
 - Charts and the ruler use `--takumi-line` and `--enzo-line`. The lighter `--takumi` and `--enzo` are only for large areas.
 - A dog that isn't Takumi or Enzo uses `--muted` for its line and `--any-dog` for its areas.
 - Remove a token once nothing uses it.
-- Proof is always light, whatever the theme. Its page is `#FFFFFF`, and its tab bar is `--raised` with the chosen tab in `--card`.
+- Proof follows the theme. In light its page is `#FFFFFF`, and its tab bar and cards are `--raised` with the chosen tab in `--card`. In dark all of that is as on other screens.
+- The top of Proof is `--takumi`, `--enzo` or `--any-dog` in light, with the other name in `--on-takumi-faint`, `--on-enzo-faint` or `--muted`. In dark it is `--takumi-disc`, `--enzo-disc` or `--raised`, with the other name in `--muted`.
 
 ## Type
 

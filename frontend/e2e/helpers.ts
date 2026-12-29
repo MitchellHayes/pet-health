@@ -161,7 +161,7 @@ export function shift(day: string, days: number): string {
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
 /** Checks the page as it stands against WCAG 2.2 AA in light, then dark. */
-export async function expectAccessible(page: Page, themes = ['light', 'dark']): Promise<void> {
+export async function expectAccessible(page: Page): Promise<void> {
   const html = page.locator('html')
   const chosen = await html.getAttribute('data-theme')
   // As tall as the page, so that the bar at the bottom lies over nothing. Axe passes a control that
@@ -174,7 +174,7 @@ export async function expectAccessible(page: Page, themes = ['light', 'dark']): 
     height = needed
     await page.setViewportSize({ width: view.width, height })
   }
-  for (const theme of themes) {
+  for (const theme of ['light', 'dark']) {
     // Set here and not through the system theme, which a saved choice would override.
     await html.evaluate((element, value) => element.setAttribute('data-theme', value), theme)
     await expect(html).toHaveCSS('color-scheme', theme)

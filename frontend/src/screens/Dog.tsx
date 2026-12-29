@@ -1,6 +1,7 @@
-import { Link, Navigate, useParams } from 'react-router'
+import { Navigate, useParams } from 'react-router'
 
 import { DogFace } from '../components/DogFace'
+import { DogNames } from '../components/DogNames'
 import { Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
 import { age } from '../dates'
@@ -76,7 +77,12 @@ export function Dog() {
       <header className="dog-header">
         <div className="lead">
           <div className="lead-words">
-            <Names dogs={dogs.data ?? []} shown={dog} />
+            <DogNames
+              dogs={dogs.data ?? []}
+              shown={dog}
+              fallback="Dogs"
+              path={(each) => `/dogs/${each}`}
+            />
             {dog && (
               <p>
                 {dog.breed}, {dog.sex}
@@ -111,31 +117,5 @@ export function Dog() {
         )}
       </div>
     </>
-  )
-}
-
-/** The dog's name as the heading, among links to the others. They keep their order on every page. */
-function Names({ dogs, shown }: { dogs: DogRecord[]; shown?: DogRecord }) {
-  // The key is always the same, so that the heading isn't rebuilt when the dogs arrive or change.
-  const heading = <Heading key="heading" title={shown?.name ?? 'Dogs'} />
-  const isChoice = shown !== undefined && dogs.length > 1
-  return (
-    <div
-      className="dog-names"
-      role={isChoice ? 'navigation' : undefined}
-      aria-label={isChoice ? 'Choose a dog' : undefined}
-    >
-      {isChoice
-        ? dogs.map((each) =>
-            each === shown ? (
-              heading
-            ) : (
-              <Link key={each.id} to={`/dogs/${each.id}`} aria-label={`Switch to ${each.name}`}>
-                {each.name}
-              </Link>
-            ),
-          )
-        : [heading]}
-    </div>
   )
 }

@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from 'react-router'
 
 import { ApiError, apiBlob, SessionExpiredError, UnreachableError } from '../api'
 import { DogFace } from '../components/DogFace'
+import { DogNames } from '../components/DogNames'
 import { Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
 import { PagesDialog } from '../components/Pages'
@@ -66,26 +67,31 @@ export function DogProof() {
       </ProofScreen>
     )
   }
+  const dog = dogs?.find((each) => String(each.id) === dogId) ?? proof?.dog
   return (
     <ProofScreen>
-      <Heading title="Vaccine proof" />
-      {/* With nothing to show, the error below says enough. */}
-      {proof && <SavedLine isSaved={saved !== undefined} />}
-      {dogs && dogs.length > 1 && (
-        <nav aria-label="Choose a dog" className="segments">
-          {dogs.map((each) => (
-            <Link
-              key={each.id}
-              to={`/proof/${each.id}`}
+      <header className="proof-header" data-dog={dog?.name}>
+        {/* With nothing to show, the error below says enough. */}
+        {proof && <SavedLine isSaved={saved !== undefined} />}
+        <div className="lead">
+          <div className="lead-words">
+            <DogNames
+              dogs={dogs ?? []}
+              shown={dog}
+              fallback="Vaccine proof"
+              path={(id) => `/proof/${id}`}
+              suffix=", vaccine proof"
               replace
-              aria-current={String(each.id) === dogId ? 'page' : undefined}
-            >
-              <DogFace name={each.name} size={28} />
-              {each.name}
-            </Link>
-          ))}
-        </nav>
-      )}
+            />
+            {dog && (
+              <p>
+                {dog.breed}, {dog.sex}
+              </p>
+            )}
+          </div>
+          {dog && <DogFace name={dog.name} size={116} />}
+        </div>
+      </header>
       {/* An old answer is still proof, and the line above says how old it is. */}
       {error && !proof && <LoadError error={error} reload={reload} />}
       {proof && <Vaccines key={proof.dog.id} proof={proof} fresh={data} saved={saved} />}
@@ -104,8 +110,8 @@ function SavedLine({ isSaved }: { isSaved: boolean }) {
   const updated = copy && moment(copy.savedAt)
   return (
     <div className="saved-line">
-      <p aria-live="polite" className={isGood ? 'is-saved' : undefined}>
-        {isGood && <StatusMark status="current" size={18} />}
+      <p aria-live="polite">
+        {(isGood || !saving) && <StatusMark status={isGood ? 'current' : 'overdue'} size={16} />}
         <span>
           {isGood
             ? `Saved offline, updated ${updated}`
@@ -117,7 +123,7 @@ function SavedLine({ isSaved }: { isSaved: boolean }) {
         </span>
       </p>
       {!isGood && !saving && (
-        <button type="button" className="button secondary" onClick={() => void sync()}>
+        <button type="button" className="button" onClick={() => void sync()}>
           Try again
         </button>
       )}
@@ -125,7 +131,7 @@ function SavedLine({ isSaved }: { isSaved: boolean }) {
   )
 }
 
-/** Light whatever the theme is, for bright front desks. The style sheet looks for the class. */
+/** The style sheet looks for the class, because the page and the tab bar have colors of their own here. */
 function ProofScreen({ children }: { children: ReactNode }) {
   return <div className="proof">{children}</div>
 }
@@ -208,11 +214,10 @@ function useToKeep(proof: Proof, summary?: ShareFile): ShareFile[] | undefined {
 }
 
 function Vaccines({ proof, fresh, saved }: { proof: Proof; fresh?: Proof; saved?: Proof }) {
-  const { dog } = proof
   const today = useToday(proof.tz)
   const { made, error, reload } = useSummary(proof, fresh, saved)
   const summary = made
-    ? { blob: made.blob, name: `${dog.name} vaccine summary ${made.day}.pdf` }
+    ? { blob: made.blob, name: `${proof.dog.name} vaccine summary ${made.day}.pdf` }
     : undefined
   const toKeep = useToKeep(proof, summary)
   // Not the server's status, which was right on the day it answered.
@@ -225,16 +230,7 @@ function Vaccines({ proof, fresh, saved }: { proof: Proof; fresh?: Proof; saved?
 
   return (
     <>
-      <section className="rabies-card" aria-labelledby="proof-dog">
-        <div className="proof-dog" data-dog={dog.name}>
-          <DogFace name={dog.name} size={64} />
-          <div>
-            <h2 id="proof-dog">{dog.name}</h2>
-            <p>
-              {dog.breed}, {dog.sex}
-            </p>
-          </div>
-        </div>
+      <section className="rabies-card" aria-label="Rabies">
         {rabies.length === 0 && (
           <div className="rabies gap">
             <StatusMark status="not_given" />
