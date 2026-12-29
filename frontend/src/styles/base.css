@@ -439,11 +439,6 @@ a.button {
   border-top: 1px solid var(--divider);
 }
 
-/* The rows of a form in a card line up with what else is in it. */
-.card .form-rows {
-  margin-inline: -16px;
-}
-
 .field label {
   max-width: 100%;
   color: var(--muted);
@@ -1234,6 +1229,7 @@ main:has(> .form-header) {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-height: 44px;
 }
 
 .form-header > :not(.back) {
@@ -1259,10 +1255,6 @@ main:has(> .form-header) {
   padding: 4px;
   border-radius: 26px;
   background: var(--card);
-}
-
-.card .segments {
-  background: var(--background);
 }
 
 .segments :is(button, label) {
@@ -1359,10 +1351,6 @@ main:has(> .form-header) {
 
 .under-rows {
   margin: -8px 16px 0;
-}
-
-.card .under-rows {
-  margin-inline: 0;
 }
 
 .already p {
@@ -1516,8 +1504,24 @@ main:has(> .settings) {
   text-decoration: none;
 }
 
-.item-link .muted {
+.item-link .muted,
+.added-row .muted {
   font-size: 0.9375rem;
+}
+
+.rows .added-row {
+  flex-direction: row;
+  min-height: 52px;
+  padding: 8px 16px;
+}
+
+.added-row strong {
+  flex: 1 1 auto;
+  max-width: 100%;
+}
+
+.setup-header {
+  container-type: inline-size;
 }
 
 .row-card :focus-visible {

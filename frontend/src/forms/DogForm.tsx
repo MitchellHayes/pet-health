@@ -79,7 +79,7 @@ export function DogForm({
   }
 
   return (
-    <form ref={submit.ref} className={dog ? 'form record' : 'form'} noValidate onSubmit={save} onChange={submit.onChange}>
+    <form ref={submit.ref} className={inSettings ? 'form' : 'form record'} noValidate onSubmit={save} onChange={submit.onChange}>
       <FormProblem submit={submit} fields={FIELDS} />
       <Rows>
         <Field label="Name" name="name" error={errors.name}>

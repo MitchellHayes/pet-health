@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 
+import { longDay } from '../src/dates.ts'
 import type { CareItem, Dog } from '../src/types.ts'
 import {
   addDog,
@@ -22,6 +23,7 @@ test.beforeEach(({ request }) => reset(request))
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const field = (page: Page | Locator, label: string) => page.getByLabel(label, { exact: true })
 const heading = (page: Page) => page.getByRole('heading', { level: 1 })
+const tabBar = (page: Page) => page.getByRole('navigation', { name: 'Main' })
 
 async function fillDog(page: Page, name: string): Promise<void> {
   await field(page, 'Name').fill(name)
@@ -107,6 +109,52 @@ test('setup can add another dog', async ({ page, request }) => {
 
   await expect(heading(page)).toHaveText('Vaccines and meds for Enzo')
   expect(await list<Dog>(request, '/dogs')).toMatchObject([{ name: 'Takumi' }, { name: 'Enzo' }])
+})
+
+test('setup has no tab bar, and a way out once there is a dog', async ({ page }) => {
+  const filled = page.locator('main .button:not(.secondary, .quiet, .danger)')
+  await page.goto('/setup')
+  await fillDog(page, 'Takumi')
+  await expect(tabBar(page)).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Close' })).toHaveCount(0)
+  await expect(filled).toHaveText(['Add dog'])
+  await button(page, 'Add dog').click()
+
+  await expect(heading(page)).toHaveText('Vaccines and meds for Takumi')
+  await expect(tabBar(page)).toHaveCount(0)
+  await expect(filled).toHaveText(['Add vaccine'])
+  await button(page, 'Add another dog').click()
+
+  await page.getByRole('link', { name: 'Close' }).click()
+  await expect(page).toHaveURL('/')
+  await expect(tabBar(page)).toBeVisible()
+})
+
+test('what was added so far says when it is due', async ({ page, request }) => {
+  const { dog, day } = await seedMed(request)
+  await addItem(request, { dog_id: dog.id, name: 'DHPP' })
+  await page.goto(`/setup?dog=${dog.id}`)
+  const added = page.getByRole('list', { name: 'Added so far' }).getByRole('listitem')
+  await expect(added).toHaveText([`HeartwormDue ${longDay(shift(day, 10))}`, 'DHPPNo due date'])
+  await expect(page.locator(':is(.card, .row-card) :is(.card, .row-card, .form-rows)')).toHaveCount(0)
+  // The date is at the right edge of the card, where the drawing for Settings has the kind.
+  const row = (await added.first().boundingBox())!
+  const due = (await added.first().getByText(/^Due/).boundingBox())!
+  expect(due.x + due.width).toBeCloseTo(row.x + row.width - 16, 0)
+})
+
+test('setup for a dog that is gone says so, and Done leads out', async ({ page, request }) => {
+  await addDog(request)
+  await page.goto('/setup?dog=9999')
+  await expect(page.getByRole('alert')).toContainText('That dog no longer exists')
+  await button(page, 'Done').click()
+  await expect(page).toHaveURL('/')
+})
+
+test('setup can be closed when it cannot tell whether there is a dog', async ({ page }) => {
+  await page.route('**/api/dogs', (route) => route.abort())
+  await page.goto('/setup')
+  await expect(page.getByRole('link', { name: 'Close' })).toBeVisible()
 })
 
 test('a blank dog name is pointed out, and the rest is kept', async ({ page }) => {
@@ -418,8 +466,6 @@ test('deleting a never-given item asks first', async ({ page, request }) => {
   await expect(page.getByRole('status')).toHaveText('Deleted Heartworm')
   expect(await list(request, '/care-items')).toEqual([])
 })
-
-const tabBar = (page: Page) => page.getByRole('navigation', { name: 'Main' })
 
 test('the edit screens have a way back and no tab bar', async ({ page, request }) => {
   const { dog, item } = await seedMed(request)

@@ -2,16 +2,18 @@ import { Link } from 'react-router'
 
 import { Heading } from './Heading'
 
-/** The top of a form for something new: what it is for, and a way out. */
-export function NewHeader({ title, closeTo }: { title: string; closeTo: string }) {
+/** The top of a form for something new: what it is for, and a way out if there is one. */
+export function NewHeader({ title, closeTo }: { title: string; closeTo?: string }) {
   return (
     <div className="form-header new">
       <Heading title={title} />
-      <Link to={closeTo} className="back" aria-label="Close">
-        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M6 6 L18 18 M18 6 L6 18" />
-        </svg>
-      </Link>
+      {closeTo !== undefined && (
+        <Link to={closeTo} className="back" aria-label="Close">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6 L18 18 M18 6 L6 18" />
+          </svg>
+        </Link>
+      )}
     </div>
   )
 }

@@ -9,6 +9,7 @@ import { MessageRegion } from './Message'
 const FORMS = [
   /^\/add\/?$/,
   /^\/(events|visits|weights)\/[^/]+\/?$/,
+  /^\/setup\/?$/,
   /^\/settings\/(dogs|items)\/[^/]+\/?$/,
 ]
 

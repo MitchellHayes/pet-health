@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { DogFace } from '../components/DogFace'
+import { NewHeader } from '../components/FormHeader'
 import { focusHeading, Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
 import { useMessage } from '../components/Message'
@@ -33,14 +34,21 @@ export function Setup() {
   const show = (search: Record<string, string>) => setParams(search, { replace: true })
 
   if (dogId === null) {
-    return (
-      <>
-        <Heading title="Add a dog" />
-        <DogForm onSaved={(dog) => show({ dog: String(dog.id) })} />
-      </>
-    )
+    return <NewDog onSaved={(dog) => show({ dog: String(dog.id) })} />
   }
   return <ShotsAndMeds key={dogId} dogId={dogId} onAnotherDog={() => show({})} />
+}
+
+/** Without a dog every screen leads here, so there is nothing to close it for. */
+function NewDog({ onSaved }: { onSaved(dog: Dog): void }) {
+  const { data, error } = useLoad<Dog[]>('/dogs')
+  const canClose = error !== undefined || (data !== undefined && data.length > 0)
+  return (
+    <>
+      <NewHeader title="Add a dog" closeTo={canClose ? '/' : undefined} />
+      <DogForm onSaved={onSaved} />
+    </>
+  )
 }
 
 function ShotsAndMeds({ dogId, onAnotherDog }: { dogId: number; onAnotherDog(): void }) {
@@ -69,15 +77,21 @@ function ShotsAndMeds({ dogId, onAnotherDog }: { dogId: number; onAnotherDog(): 
   const error = dog.error ?? items.error
   return (
     <>
-      <Heading title={dog.data ? `Vaccines and meds for ${dog.data.name}` : 'Vaccines and meds'} />
+      <div className="setup-header">
+        <div className="lead">
+          <div className="lead-words">
+            <Heading title={dog.data ? `Vaccines and meds for ${dog.data.name}` : 'Vaccines and meds'} />
+          </div>
+          {dog.data && <DogFace name={dog.data.name} size={72} />}
+        </div>
+      </div>
       {error && <LoadError error={error} reload={dog.error ? dog.reload : items.reload} />}
       {items.data && items.data.length > 0 && (
-        <section className="card">
-          {dog.data && <DogFace name={dog.data.name} size={56} />}
+        <section className="settings-part">
           <h2 id="added">Added so far</h2>
-          <ul className="rows" aria-labelledby="added">
+          <ul className="rows row-card" aria-labelledby="added">
             {items.data.map((item) => (
-              <li key={item.id}>
+              <li key={item.id} className="added-row name-and-status">
                 <strong>{item.name}</strong>
                 <span className="muted">
                   {item.next_due ? `Due ${longDay(item.next_due)}` : 'No due date'}
