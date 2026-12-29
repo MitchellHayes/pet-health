@@ -3,8 +3,9 @@
 A self-hosted PWA for two people to track health records for two dogs, Takumi and Enzo.
 It must do three things well: never miss a vaccine or med, add a record in under a minute, and show vaccine proof on a phone with no signal: rabies first, then every other vaccine with its dates.
 
-`mockups/` holds the approved screens as HTML. Match their layout and look. All health data in them is fake: never seed it.
-Read them as source for markup, sizes and colors. They use a template syntax and will not render on their own in a browser. `Dark` in a file name means the OLED version. Where a mockup and this spec disagree, the spec wins.
+`docs/design/STYLE_GUIDE.md` says how every screen looks and behaves, and `mockups/redesign/` holds the approved screens as HTML. Match their layout and look. All health data in them is fake: never seed it.
+Read them as source for markup, sizes and colors. They use a template syntax and will not render on their own in a browser. `Dark` in a file name means the OLED version. This spec wins on data, rules, security and wording, and the style guide wins on look.
+The older files in `mockups/` are out of date, except the Labs ones, which show what a labs screen must contain but not how it should look.
 
 ## Scope
 
@@ -110,13 +111,17 @@ Send `Cache-Control: private, no-store` on every API, document and calendar resp
 
 ## Screens
 
-| Screen | Mockup | Notes |
+The drawings are in `mockups/redesign/`.
+
+| Screen | Drawings | Notes |
 | --- | --- | --- |
-| Today | `Main` | The headline states the most urgent fact. Design the all-clear state too. |
-| Dog profile | `Takumi` | One shared screen for both dogs, with weight chart, vaccines, meds and visits. Lists every event with who added it, including two on the same day. |
-| Vaccine proof | `Certificate` | Rabies on top, all other vaccines with dates below, and a switch between dogs. Always light mode, for bright front desks. |
-| Add a record | `Add` | Tabs for vaccine, med, visit and weight. The mockup has no Visit tab yet, so match the others. Remembers the last clinic. |
-| Settings | None | Edit dogs and care items, theme, calendar URL, backup status. |
+| Today | `NewToday`, `NewTodayCalm` | The headline states the most urgent fact. Design the all-clear state too. |
+| Dog profile | `NewDog`, `NewEnzo` | One shared screen for both dogs, with weight chart, vaccines, meds and visits. Lists every event with who added it, including two on the same day. |
+| Vaccine proof | `NewProof`, `NewProofEnzo`, `NewProofUnsaved` | Rabies on top, all other vaccines with dates below, and a switch between dogs. Always light mode, for bright front desks. |
+| Add a record | `NewAdd`, `NewAddPaper` | Tabs for vaccine, med, visit and weight. Remembers the last clinic. |
+| Edit or delete a record | `NewEdit`, `NewDelete` | Asks before deleting, and what to do with its paperwork. |
+| Paperwork | `NewFile`, `NewLogPage` | The viewer, and logging several vaccines from one page. |
+| Settings | `NewSettings` | Edit dogs and care items, theme, calendar URL, backup status. |
 
 - Tab bar for phase 1: Today, Dogs, Add, Proof. Settings opens from Today.
 - "Mark given" on Today logs a med in one tap, then offers Undo. For two dogs, it logs one event each.
@@ -141,21 +146,7 @@ Send `Cache-Control: private, no-store` on every API, document and calendar resp
 
 ## Look
 
-Font: Figtree 400 to 700. Card radius 20 to 24px. Page gutter 20px. Nothing below 13px.
-
-| Token | Light | Dark (OLED) |
-| --- | --- | --- |
-| Background | `#F1F3F1` | `#000000` |
-| Card | `#FFFFFF` | `#0B1110` |
-| Card outline | none | `#2B3835` |
-| Text | `#14201E` | `#E4EBE9` |
-| Muted text | `#4E5B58` | `#A9B8B4` |
-| Accent | `#0B5B57` | `#5CC9BD` |
-| Text on accent | `#FFFFFF` | `#06201E` |
-| Divider | `#E3E8E5` | `#22302D` |
-| Overdue card | `#FFE3DD` | `#2A0E0A` |
-| Overdue accent | `#A3200F` | `#FF8A75` |
-| Takumi | `#FFB36B` | `#FFB36B` |
+`docs/design/STYLE_GUIDE.md` has the colors, type, sizes and parts. The colors are defined once, in `frontend/src/styles/tokens.css`.
 
 The theme follows the phone, with a manual override in Settings.
 

@@ -1,0 +1,168 @@
+# Pet Health style guide
+
+How every screen looks and behaves. It applies to new screens and to changes in old ones.
+
+The drawings are in `mockups/redesign/`. Read them as source for markup, sizes and colors. They use a template syntax, so they don't render on their own. `Dark` in a file name means the OLED version.
+
+**If sources disagree:** `SPEC.md` wins on data, rules, security and wording. This guide wins on look. The older files in `mockups/` are out of date, except the Labs ones, which show what a labs screen must contain but not how it should look.
+
+## Principles
+
+1. **Lead with one thing.** The most urgent fact is the biggest text on the screen. Everything else is quieter.
+2. **One main button.** A screen gets one filled button, plus `+` in the tab bar.
+3. **Space before boxes.** Lists sit straight on the background with thin dividers. A card is only for rows that belong together, such as a form. No outlined cards, and no card inside a card.
+4. **Color means something.** Teal is current, red is overdue, and orange or tan is a dog. Never use them as decoration.
+5. **Show time as length.** Dates that people compare become a bar or a ruler, with the exact date in words beside it.
+
+## Color
+
+Defined once in `frontend/src/styles/tokens.css` with `light-dark()`. Never write a hex value anywhere else, except in the dog drawings.
+
+| Token | Used for | Light | Dark |
+| --- | --- | --- | --- |
+| `--background` | Page background | `#F4F6F4` | `#000000` |
+| `--card` | Grouped rows, tab bar, dog tiles | `#FFFFFF` | `#111716` |
+| `--raised` | Selected segment, second button | `#E3E9E6` | `#232D2B` |
+| `--text` | Text and icons | `#14201E` | `#F0F4F2` |
+| `--muted` | Second line, labels | `#55625F` | `#9DABA7` |
+| `--faint` | Unselected dog name, 24px and up only | `#7B8884` | `#74827E` |
+| `--divider` | Lines between rows | `#DDE4E1` | `#1F2826` |
+| `--track` | Empty part of a bar | `#D3DBD8` | `#28322F` |
+| `--accent` | Current status, text actions, focus | `#0B5B57` | `#5CC9BD` |
+| `--overdue-accent` | Overdue, expired, delete | `#A3200F` | `#FF8A75` |
+| `--on-overdue-accent` | Text on the delete button | `#FFFFFF` | `#2B0A05` |
+| `--primary` | The one main button, and + | `#14201E` | `#F0F4F2` |
+| `--on-primary` | Text on the main button | `#FFFFFF` | `#0B1311` |
+| `--takumi-line` | Takumi's weight line and ruler dot | `#C2660F` | `#FFB36B` |
+| `--enzo-line` | Enzo's weight line and ruler dot | `#9A6A52` | `#D9B5A2` |
+| `--takumi` | Takumi's header on Proof | `#FFB36B` | `#FFB36B` |
+| `--enzo` | Enzo's header on Proof | `#D9B5A2` | `#D9B5A2` |
+| `--on-takumi-faint` | The other dog's name on Takumi's header | `#7A4A17` | `#7A4A17` |
+| `--on-enzo-faint` | The other dog's name on Enzo's header | `#6A4636` | `#6A4636` |
+| `--takumi-disc` | Behind Takumi when picked | `#FFD9B0` | `#4A3115` |
+| `--enzo-disc` | Behind Enzo when picked | `#EBD5CA` | `#3E2D26` |
+
+- Teal text is an action, such as `Add date`. Teal shapes mean current.
+- `--faint` fails contrast below 24px. Use `--muted` for small text.
+- Charts and the ruler use `--takumi-line` and `--enzo-line`. The lighter `--takumi` and `--enzo` are only for large areas.
+- A dog that isn't Takumi or Enzo uses `--muted` for its line and `--any-dog` for its areas.
+- Remove a token once nothing uses it. Likely ones: `--card-outline`, `--overdue-card`, `--segment-track`, `--segment`, `--choice-outline`, `--chart-fill`.
+- Proof is always light, whatever the theme. Its page is `#FFFFFF`, and its tab bar is `--raised` with the chosen tab in `--card`.
+
+## Type
+
+Figtree, already served by the app. Sizes are in `rem`, so they follow the phone's text size. Use `font-variant-numeric: tabular-nums` everywhere.
+
+| Size | Weight | Spacing | Used for |
+| --- | --- | --- | --- |
+| 54px | 600 | -0.045em | The rabies date on Proof |
+| 44px | 600 | -0.035em | The latest weight |
+| 40px | 600 | -0.035em | Dog names |
+| 38px | 600 | -0.035em | The headline on Today |
+| 28px | 600 | -0.03em | Titles of forms |
+| 24px | 600 | -0.025em | Titles beside a back button, dialog titles |
+| 20px | 600 | -0.015em | Section headings |
+| 17px | 600 | 0 | Names in lists, the main button |
+| 16px | 400 to 600 | 0 | Form rows |
+| 14 to 15px | 400 to 600 | 0 | Second lines, statuses, hints |
+| 13px | 600 | 0 | Tab bar, axis labels. Nothing is smaller. |
+
+Weight 700 is not used for headings. Size and space do that job.
+
+## Space and shape
+
+- Page gutter 20px. Sections 30 to 38px apart. Heading to content 12 to 18px.
+- Cards have radius 22px and no border or shadow. Small fields inside a card have radius 14px. Dialogs have radius 30px.
+- Buttons and the tab bar are fully round.
+- Touch targets are at least 44px. Form rows are 56px. List rows are 62 to 64px.
+- Content is at most 480px wide, centered.
+
+## Parts
+
+**Buttons**
+- *Main:* `--primary`, 56px high, full width. One a screen.
+- *Second:* `--raised`, no border.
+- *Text:* `--accent`, no background, still 44px high.
+- *Delete:* red text on the screen. It is filled red only inside the dialog that confirms it.
+
+**Tab bar.** A floating rounded bar with Today, Dogs and Proof, and a separate round `+` beside it. Content fades out behind it. Leave enough space under the page that nothing stays covered. Forms have no tab bar: they have a close or back button.
+
+**Form rows.** One card, with the label on the left, the value on the right and a chevron. Each row is a real `<label>` with its native control, styled to look like plain text, so the phone's own pickers still open. An empty value reads `Add date` or `Add`. An error goes under its row in red, with the warning mark, and is announced as before.
+
+**Segments.** Used for the record type and the theme. The track is `--card` and the chosen part is `--raised`.
+
+**Choosing a dog.** On forms: two large faces, with the chosen one on its colored disc. On the profile and Proof: the names side by side in 40px, with the other one in `--faint`. The names wrap if they don't fit. With one dog, show no choice.
+
+**Status.** Always a mark and words, never color alone.
+
+| Status | Mark | Words on the profile | Words on Proof |
+| --- | --- | --- | --- |
+| Current | Filled teal check | Until Oct 14, 2029 | Until Oct 14, 2029 |
+| Due soon | Clock | Due in 14 days | Until Jan 11, 2027 |
+| Overdue | Filled red triangle | Expired Dec 22 for a vaccine, Overdue 6 days for a med | Expired Dec 22, 2026 |
+| Date needed | Question mark | Date needed | Date needed |
+| Not given | Empty ring | No record, due Jan 18 | No record |
+
+On the profile, a current vaccine's bar is its mark, so it needs no icon.
+
+**Coverage bar.** One for each vaccine on the profile. The bar runs from the day it was given to the printed due date, and a tick marks today.
+- All of a dog's bars share one scale: from shortly before the oldest dose shown to shortly after the last due date.
+- Teal if current or due soon, red if expired. Never given is an empty ring on its due date. With no due date, show only a dot on the day it was given.
+- It is decoration for screen readers (`aria-hidden`), because the words beside it say the same.
+- It draws printed dates only. It never works one out.
+
+**30-day ruler.** On Today, above the list. One tick a day, and a dot in the dog's color for each due date. Dots on the same day sit side by side. If nothing is due within 30 days, leave it out.
+
+**Dog tiles.** On Today: face, name, `3 of 4 current` and one segment per vaccine. Teal is current, red is overdue, gray is no record or no date. Above 8 vaccines, use one bar.
+
+**Weight chart.** One line in the dog's color on the page background, with no fill and no grid. Label the first value and the latest one. Keep the text summary and the list under `All weights`.
+
+**Messages.** A `--primary` pill above the tab bar, with `Undo` underlined and a dismiss button. Never over a form's save button.
+
+**Dialogs.** A sheet at the bottom of the phone, centered on wide screens. The buttons are stacked. `Cancel` is last on the screen but still gets focus first.
+
+## Screens
+
+**Today**
+- With one overdue item, the headline names it: `Takumi's Bordetella is 6 days late`. The last part is red, and the dog's face sits beside it. The main button is `Log the vaccine`, or `Mark given` for a med that repeats.
+- With several overdue, the headline counts them: `Two vaccines are overdue`. Each is a row below it with its own button in the second style, and there is no main button.
+- With nothing late: `Nothing due until Friday`, and what is due then. Use the weekday within 6 days, otherwise the date.
+- The headline is made by the server, in `today.py`. It sends the parts, so the phone can color one of them.
+- In the list, only meds that repeat get a button. A vaccine that isn't due yet is a plain row that opens its form.
+- `You have an unfinished record` is one slim row, under the headline.
+- Keep `Needs a due date`, `Given today` and `Finished?`. They aren't drawn: make them rows in the same style.
+
+**Dog profile.** Vaccines come first, then weight, meds, history and other paperwork.
+
+**History.** One block a day, with the date once on the left. Every record is its own 44px link. The clinic and who added it are said once if they are the same for all of them, otherwise on each. Two records of one vaccine on the same day are both shown. Paperwork is one icon button for the block if they share a file, otherwise one on each row.
+
+**Log a record.** Opened from an overdue item, the dog and vaccine are already chosen.
+
+**Log vaccines from one page.** The paperwork stays pinned at the top while the rows scroll, at most a third of the screen high, and it scrolls by itself. On a very short screen or with large text it isn't pinned.
+
+**Proof.** The saved line comes first, then the dog, then rabies in the largest type in the app. An expired rabies date is red, and so is its line above. Nothing hides a gap.
+
+**Settings.** One card for each dog, then theme. Calendar and Backups are drawn for step 5.
+
+## Words
+
+- Plain and short, in sentence case. No exclamation marks.
+- Say `vaccine`, never `shot`.
+- Buttons say what happens: `Save 3 records`, `Delete both`.
+- Dates read `Oct 14, 2026`. Leave out the year only within the current year, and never on Proof.
+- Don't change wording that the app already has unless this guide shows it differently.
+
+## Always true
+
+- WCAG 2.2 AA in both themes. Focus is a 3px `--accent` outline.
+- Works at 320px wide, at 200% text and with names of 100 characters. Faces shrink or drop below the text first. Text wraps and is never cut off.
+- Motion is short, only confirms what happened, and is off with Reduce Motion.
+- No icon, chart, component or CSS library, and no emoji.
+
+## Adding something new
+
+1. Look for a part above that already does it.
+2. If there is none, build it from these tokens and sizes, in both themes.
+3. Add it to this guide in the same commit.
+
+For labs, in phase 2: reuse the bar with the lab's own normal range as the track and the result as the tick, and the weight chart for trends. Say `In range`, `High` or `Low` in words. Never explain what a result means for the dog's health.
