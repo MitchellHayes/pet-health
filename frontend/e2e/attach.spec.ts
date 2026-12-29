@@ -351,7 +351,7 @@ test.describe('deleting a record that has a file', () => {
 
     const kept = page.getByRole('region', { name: 'Other paperwork' })
     await expectAccessible(page)
-    await kept.getByRole('link', { name: 'View rabies.pdf' }).click()
+    await kept.getByRole('link', { name: /^View rabies\.pdf/ }).click()
     await expect(page.getByRole('img')).toBeVisible()
     await page.goBack()
     await button(kept, 'Delete rabies.pdf').click()

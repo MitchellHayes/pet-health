@@ -1325,13 +1325,6 @@ details[open] summary {
   margin-top: 16px;
 }
 
-.profile .card {
-  align-items: stretch;
-  gap: 4px;
-  padding: 16px 18px 6px;
-  border-radius: 24px;
-}
-
 .weight-now {
   display: flex;
   flex-wrap: wrap;
@@ -1374,8 +1367,9 @@ details[open] summary {
   font-size: 0.9375rem;
 }
 
+/* In rem, because the large number above reaches a little below its own line. */
 .all-weights {
-  margin-top: 6px;
+  margin-top: 0.5rem;
 }
 
 .chart {
@@ -1452,10 +1446,6 @@ details[open] summary {
   justify-content: space-between;
   gap: 12px;
   margin-top: 6px;
-}
-
-.chart-days span:only-child {
-  margin-left: auto;
 }
 
 .rows li.status-row {
@@ -1643,8 +1633,8 @@ details[open] summary {
   transform: translateX(-50%);
 }
 
-/* No room for more than today. */
 @container (max-width: 16rem) {
+  /* No room for more than today. */
   .coverage-months span {
     visibility: hidden;
   }
@@ -1694,15 +1684,135 @@ details[open] summary {
   font-weight: 600;
 }
 
+/* A day's records beside its date, or below it when large text leaves no room. */
 .history-day {
-  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  padding: 8px 0 12px;
+}
+
+.history-day + .history-day {
+  border-top: 1px solid var(--divider);
 }
 
 .history-day h3 {
+  flex: none;
+  width: 4rem;
   margin: 0;
+  padding-top: 11px;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 600;
+  line-height: 1.45;
+}
+
+/* With large text the date has a line of its own. */
+@container (max-width: 16rem) {
+  .history-day h3 {
+    width: 100%;
+    padding-top: 0;
+  }
+}
+
+.history-day > div {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.history-day ul,
+.files {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-day li,
+.files li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.history-day .row-link {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile .row-link strong {
+  text-decoration: none;
+}
+
+.history-day strong {
+  font-size: 1.0625rem;
+  line-height: 1.3;
+}
+
+.history-day .muted {
+  font-size: 0.875rem;
+}
+
+.files li {
+  align-items: center;
+  min-height: 72px;
+  padding: 6px 0;
+}
+
+.file {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  min-width: 0;
+  min-height: 60px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.file .thumbnail {
+  width: 48px;
+  height: 60px;
+  border-radius: 7px;
+}
+
+.file-words {
+  display: flex;
+  flex: 1 1 8rem;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.file-words .muted {
+  font-size: 0.875rem;
+}
+
+.icon-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.icon-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.icon-button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* Only there to disable what is in it. */
@@ -1816,10 +1926,6 @@ progress {
   flex-direction: column;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.file-name {
-  font-weight: 600;
 }
 
 /* A page is white whatever the theme, so it needs an edge. */

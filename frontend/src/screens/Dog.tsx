@@ -97,9 +97,15 @@ export function Dog() {
               items={items.data!}
               today={today.data!.today}
             />
-            <WeightSection key={dog.id} dogId={dog.id} name={dog.name} weights={weights.data!} />
+            <WeightSection
+              key={dog.id}
+              dogId={dog.id}
+              name={dog.name}
+              weights={weights.data!}
+              today={today.data!.today}
+            />
             <Meds items={items.data!} today={today.data!} />
-            <History items={items.data!} events={events.data!} visits={visits.data!} />
+            <History items={items.data!} events={events.data!} visits={visits.data!} today={today.data!.today} />
             <OtherPaperwork documents={documents.data!.filter((each) => each.uses === 0)} />
           </>
         )}

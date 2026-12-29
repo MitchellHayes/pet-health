@@ -35,9 +35,8 @@
   /* The same dogs, for a line or a dot. */
   --takumi-line: light-dark(#c2660f, #ffb36b);
   --enzo-line: light-dark(#9a6a52, #d9b5a2);
-  /* For a dog with no color of its own, and the small text on the color of one that has. */
+  /* For a dog with no color of its own. */
   --any-dog: light-dark(#d5ebe7, #e4ebe9);
-  --on-dog-muted: light-dark(#3a2410, #d9bfa3);
   /* Enzo's drawing. It is lighter in the dark, to stand out from black. */
   --enzo-face: light-dark(#6e4231, #a06b53);
   --enzo-ears: light-dark(#47281d, #6f4433);

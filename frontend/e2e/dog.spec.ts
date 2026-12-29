@@ -227,11 +227,14 @@ test('two events for one item on one day are both kept, until one is deleted', a
   const { day, dog, early, late } = await seedTwice(request)
   const { email } = (await (await request.get('/api/me')).json()) as { email: string }
   const by = `Added by ${email.split('@')[0]}`
+  const written = shortDay(day)
 
   await page.goto(`/dogs/${dog.id}`)
   await expect(rows(page, 'Vaccines')).toHaveText([`Rabies Until ${longDay(shift(day, 100))}. Log it`])
-  await expect(section(page, 'History').getByRole('heading', { level: 3 })).toHaveText([longDay(day)])
-  await expect(rows(page, 'History')).toHaveText([`Rabies${by}`, `Rabies${by}`])
+  await expect(section(page, 'History').getByRole('heading', { level: 3 })).toHaveText([written])
+  // Only one of them has a clinic. Who added them is the same, so that is said once.
+  await expect(rows(page, 'History')).toHaveText(['RabiesElm Street', 'Rabies'])
+  await expect(section(page, 'History').getByText(by)).toHaveCount(1)
 
   await section(page, 'History').locator(`a[href="/events/${early.id}"]`).click()
   await expect(heading(page)).toHaveText('Edit Rabies for Takumi')
@@ -268,15 +271,22 @@ test('history has every event and visit, newest day first, also of what is no lo
   await page.goto(`/dogs/${dog.id}`)
 
   await expect(section(page, 'History').getByRole('heading', { level: 3 })).toHaveText([
-    longDay(day),
-    longDay(shift(day, -3)),
+    ...[day, shift(day, -3)].map((each) =>
+      each.slice(0, 4) === day.slice(0, 4) ? shortDay(each) : longDay(each),
+    ),
     longDay(shift(day, -400)),
   ])
   await expect(rows(page, 'History')).toHaveText([
-    'VisitCheckup, Elm Street',
-    /^ChewAdded by \w+$/,
+    'Checkup',
     'Visit',
-    /^LymeAdded by \w+$/,
+    'Chew',
+    'Lyme',
+  ])
+  await expect(page.locator('.history-day > div > p')).toHaveText([
+    'Elm Street',
+    // The app doesn't know who added a visit.
+    /^Med added by \w+$/,
+    /^Added by \w+$/,
   ])
   await expect(section(page, 'Vaccines')).toContainText('No vaccines yet')
   expect((await rows(page, 'History').first().boundingBox())!.height).toBeLessThan(70)
@@ -581,11 +591,9 @@ test('the chart has a summary, and All weights lists every value', async ({ page
   await weigh(-30, 18.2)
   await page.goto(`/dogs/${dog.id}`)
   const chart = section(page, 'Weight').getByRole('img')
-  await expect(chart).toHaveAccessibleName(
-    `Takumi weighed 18.2 pounds on ${longDay(shift(day, -30))}.`,
-  )
-  await expect(chart.locator('.chart-line')).toHaveCount(0)
-  await expect(chart).toHaveText(shortDay(shift(day, -30)))
+  // One day makes no line.
+  await expect(section(page, 'Weight')).toContainText(`18.2 lb${shortDay(shift(day, -30))}`)
+  await expect(chart).toHaveCount(0)
 
   await weigh(-90, 13.2)
   await weigh(0, 18.6)
@@ -735,6 +743,31 @@ test('only a med that repeats and is due within 30 days can be marked given', as
     'Mark given Undated for Takumi',
   ])
   await expect(rows(page, 'Meds').first()).toContainText('Every month, overdue 2 days')
+})
+
+test('a day has one way to its file if all records share it, and otherwise one each', async ({ page, request }) => {
+  const day = await today(request)
+  const dog = await addDog(request)
+  const rabies = await addItem(request, { dog_id: dog.id, name: 'Rabies' })
+  const dhpp = await addItem(request, { dog_id: dog.id, name: 'DHPP' })
+  const [first, second] = [await addDocument(request, dog.id, 'a.pdf'), await addDocument(request, dog.id, 'b.pdf')]
+  const give = (care_item_id: number, days: number, document_id?: number) =>
+    addEvent(request, { care_item_id, given_on: shift(day, days), document_id })
+  await give(rabies.id, 0, first.id)
+  await give(dhpp.id, 0, first.id)
+  await give(rabies.id, -1, first.id)
+  await give(dhpp.id, -1, second.id)
+  await give(rabies.id, -2, first.id)
+  await give(dhpp.id, -2)
+  await page.goto(`/dogs/${dog.id}`)
+
+  const links = section(page, 'History').getByRole('link', { name: /^Paperwork/ })
+  await expect(links).toHaveCount(4)
+  await expect(links.nth(0)).toHaveAccessibleName(`Paperwork from ${shortDay(day)}`)
+  await expect(links.nth(1)).toHaveAccessibleName('Paperwork for DHPP')
+  await expect(links.nth(2)).toHaveAccessibleName('Paperwork for Rabies')
+  await expect(links.nth(1)).toHaveAttribute('href', `/documents/${second.id}`)
+  await expect(links.nth(3)).toHaveAccessibleName('Paperwork for Rabies')
 })
 
 test('nothing is left out without a word when part of it cannot be loaded', async ({ page, request }) => {

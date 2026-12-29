@@ -46,31 +46,29 @@ export function OtherPaperwork({ documents }: { documents: DocumentInfo[] }) {
 
   if (documents.length === 0) return null
   return (
-    <section className="card" aria-labelledby="paperwork">
+    <section aria-labelledby="paperwork">
       <h2 id="paperwork">Other paperwork</h2>
-      <ul className="rows">
+      <ul className="files">
         {documents.map((each) => (
-          <li key={each.id} className="with-button">
-            <Thumbnail id={each.id} />
-            <div className="row-link">
-              <span className="file-name">{each.original_name}</span>
-              <span className="muted">Added {longDate(each.created_at)}</span>
-            </div>
-            <Link
-              to={`/documents/${each.id}`}
-              className="button secondary"
-              aria-label={`View ${each.original_name}`}
-            >
-              View
+          <li key={each.id}>
+            <Link to={`/documents/${each.id}`} className="file">
+              <Thumbnail id={each.id} />
+              <span className="file-words">
+                <span className="visually-hidden">View </span>
+                <strong>{each.original_name}</strong>{' '}
+                <span className="muted">Added {longDate(each.created_at)}</span>
+              </span>
             </Link>
             <button
               type="button"
-              className="button quiet"
+              className="icon-button"
               aria-label={`Delete ${each.original_name}`}
               disabled={deleting || !online}
               onClick={() => setAsking(each)}
             >
-              Delete
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 7 H19 M9.5 7 V4.5 H14.5 V7 M7 7 L8 20 H16 L17 7" />
+              </svg>
             </button>
           </li>
         ))}

@@ -1,19 +1,20 @@
 import { Link } from 'react-router'
 
 import { WeightChart } from '../../components/WeightChart'
-import { longDay } from '../../dates'
+import { longDay, nearDay } from '../../dates'
 import type { Weight } from '../../types'
 import { change } from '../../weights'
-import { Row } from './Row'
 
 export function WeightSection({
   dogId,
   name,
   weights,
+  today,
 }: {
   dogId: number
   name: string
   weights: Weight[]
+  today: string
 }) {
   const latest = weights[0]
   return (
@@ -27,7 +28,7 @@ export function WeightSection({
             </p>
           )}
         </div>
-        <p className="weight-change">{change(weights)}</p>
+        <p className="weight-change">{change(weights) || (latest && nearDay(latest.weighed_on, today))}</p>
       </div>
       {!latest && (
         <div className="no-weights">
@@ -37,15 +38,21 @@ export function WeightSection({
           </Link>
         </div>
       )}
-      <WeightChart name={name} weights={weights} />
+      {/* A line needs two days. Until then the date above says it all. */}
+      {new Set(weights.map((each) => each.weighed_on)).size > 1 && (
+        <WeightChart name={name} weights={weights} />
+      )}
       {latest && (
         <details className="all-weights">
           <summary>All weights</summary>
           <ul className="rows">
             {weights.map((weight) => (
-              <Row key={weight.id} to={`/weights/${weight.id}`} title={`${weight.weight_lb} lb`}>
-                {longDay(weight.weighed_on)}
-              </Row>
+              <li key={weight.id}>
+                <Link to={`/weights/${weight.id}`} className="row-link">
+                  <strong>{weight.weight_lb} lb</strong>
+                  <span className="muted">{longDay(weight.weighed_on)}</span>
+                </Link>
+              </li>
             ))}
           </ul>
         </details>
