@@ -1,132 +1,25 @@
-import { type MouseEvent, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
-import { ApiError, apiFetch, mayHaveHappened, send } from '../api'
 import { DogFace } from '../components/DogFace'
 import { focusHeading, Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
-import { useMessage } from '../components/Message'
+import { MarkButton } from '../components/MarkButton'
 import { Ruler } from '../components/Ruler'
 import { StatusMark } from '../components/StatusMark'
 import { VaccineBar } from '../components/VaccineBar'
 import { fullDay, shortDay } from '../dates'
 import { dueDateLink } from '../forms/dueDate'
 import { continueUnfinished, findUnfinished } from '../forms/useDraft'
-import { markGiven } from '../markGiven'
-import { useOnline } from '../online'
-import { useSession } from '../session'
 import { unfinished } from '../storage'
-import { makeStore } from '../store'
-import type { CareEvent, CareItem, Entry, Today as Answer } from '../types'
-import { reloadShown, useLoad } from '../useLoad'
-import { capital, currentText, inDays, join } from '../words'
-
-/**
- * What is being saved: an entry, as `entryKey` names it, or `undo`. It is kept outside the
- * screen, because a save can outlast it. Whichever Today screen is shown then has to look busy
- * and stay unable to start another.
- */
-const saving = makeStore<string | null>(null)
+import type { Entry, Today as Answer } from '../types'
+import { useLoad } from '../useLoad'
+import { canMark, entryKey, isGiven, type Marking, repeats, useMarkGiven, whom } from '../useMarkGiven'
+import { capital, currentText, inDays } from '../words'
 
 export function Today() {
   const { data, error, reload } = useLoad<Answer>('/today')
-  const message = useMessage()
-  const { check } = useSession()
-  const busy = saving.use()
-  const online = useOnline()
-
-  async function give(entry: Entry, event: MouseEvent<HTMLButtonElement>) {
-    // The second click of a double tap, which may arrive after the first has been saved.
-    if (event.detail > 1 || saving.get() !== null || !online) return
-    const button = event.currentTarget
-    const dogs = data!.dogs.length
-    saving.set(entryKey(entry))
-    // An older Undo would be replaced by what comes of this.
-    message.clear()
-    try {
-      const outcome = await markGiven(entry)
-      // What the items are due now is for the server to say: it may not be the date just sent.
-      const [items] = await Promise.all([
-        outcome.result === 'logged'
-          ? apiFetch<CareItem[]>('/care-items').catch(() => undefined)
-          : undefined,
-        reloadShown(),
-      ])
-
-      // The button may be about to go away, and focus with it.
-      const focused = document.activeElement
-      const isSame = outcome.result === 'failed' || outcome.result === 'unsent'
-      if (!isSame && (focused === button || focused === document.body)) {
-        focusHeading()
-      }
-      const saved = outcome.events.map((each) => dogName(entry, each))
-      const { failed, unconfirmed, already } = outcome
-      const notSaved = failed.length > 0 ? ` Not saved for ${join(failed)}.` : ''
-      const theirs = already.length > 0 ? ` It was already logged for ${join(already)}.` : ''
-      const text = {
-        logged: `${entry.name} logged for ${whom(entry, dogs)}.${nextDue(entry, items)}`,
-        changed: 'This has already been updated. Nothing was logged.',
-        partial:
-          unconfirmed.length > 0
-            ? `Saved for ${join(saved)}, but couldn't confirm ${join(unconfirmed)}.${notSaved}${theirs} Check the list before trying again.`
-            : failed.length > 0
-              ? `Saved for ${join(saved)}, but not for ${join(failed)}.${theirs} Try again for ${join(failed)}.`
-              : `Saved for ${join(saved)}.${theirs}`,
-        failed: `Couldn't confirm it saved.${theirs} Check the list before trying again.`,
-        unsent: 'Nothing was logged.',
-      }[outcome.result]
-      message.show(
-        text,
-        outcome.events.length > 0
-          ? { label: 'Undo', run: () => void undo(entry, outcome.events, dogs) }
-          : undefined,
-      )
-      // Last, so that the notice takes focus.
-      check(outcome.error)
-    } finally {
-      saving.set(null)
-    }
-  }
-
-  /** Deletes what was just saved. Whatever can't be deleted is named, and can be tried again. */
-  async function undo(entry: Entry, events: CareEvent[], dogs: number) {
-    saving.set('undo')
-    try {
-      const left: CareEvent[] = []
-      let problem: unknown
-      let unsure = false
-      for (const each of events) {
-        try {
-          await send('DELETE', `/care-events/${each.id}`)
-        } catch (error) {
-          // Already gone, which is what was wanted.
-          if (error instanceof ApiError && error.status === 404) continue
-          left.push(each)
-          problem ??= error
-          unsure ||= mayHaveHappened(error)
-        }
-      }
-      await reloadShown()
-
-      const names = join(left.map((each) => dogName(entry, each)))
-      if (left.length === 0) {
-        const ids = new Set(events.map((each) => each.care_item_id))
-        const undone = { ...entry, items: entry.items.filter((item) => ids.has(item.id)) }
-        message.show(`Undone: ${entry.name} for ${whom(undone, dogs)}.`)
-        return
-      }
-      message.show(
-        unsure
-          ? `Couldn't confirm the undo. ${entry.name} may still be logged for ${names}.`
-          : `Couldn't undo it all. ${entry.name} is still logged for ${names}.`,
-        { label: 'Undo', run: () => void undo(entry, left, dogs) },
-      )
-      check(problem)
-    } finally {
-      saving.set(null)
-    }
-  }
-
+  const marking = useMarkGiven()
   // What the headline is about, if that is one overdue thing. It then needs no row of its own.
   const lead = data?.overdue.length === 1 ? data.overdue[0] : undefined
   const rows = (entries: Entry[]) =>
@@ -135,9 +28,7 @@ export function Today() {
         key={entryKey(entry)}
         entry={entry}
         dogs={data!.dogs.length}
-        busy={busy}
-        online={online}
-        onGive={give}
+        marking={marking}
       />
     ))
 
@@ -160,9 +51,7 @@ export function Today() {
             key={entryKey(lead)}
             entry={lead}
             dogs={data!.dogs.length}
-            busy={busy}
-            online={online}
-            onGive={give}
+            marking={marking}
           />
         )}
       </header>
@@ -254,11 +143,13 @@ function Lead({ data }: { data?: Answer }) {
   )
 }
 
+type RowProps = { entry: Entry; dogs: number; marking: Marking }
+
 /** The one main button, for the one thing that is overdue. */
-function LeadActions({ entry, dogs, busy, online, onGive }: RowProps) {
+function LeadActions({ entry, dogs, marking }: RowProps) {
   const { items, kind, name } = entry
   if (canMark(entry)) {
-    return <MarkButton {...{ entry, dogs, busy, online, onGive }} className="button" />
+    return <MarkButton {...{ entry, dogs, marking }} className="button" />
   }
   const what = kind === 'shot' ? 'Log the vaccine' : 'Log the med'
   const several = items.length > 1
@@ -307,34 +198,8 @@ function Unfinished() {
   )
 }
 
-type RowProps = {
-  entry: Entry
-  dogs: number
-  busy: string | null
-  online: boolean
-  onGive(entry: Entry, event: MouseEvent<HTMLButtonElement>): void
-}
-
-function MarkButton({ entry, dogs, busy, online, onGive, className }: RowProps & { className: string }) {
-  return (
-    // `aria-disabled`, because a disabled button would lose focus.
-    <button
-      type="button"
-      className={className}
-      aria-disabled={busy !== null || !online}
-      onClick={(event) => onGive(entry, event)}
-    >
-      {busy === entryKey(entry) ? 'Saving…' : 'Mark given'}
-      <span className="visually-hidden">
-        {' '}
-        {entry.name} for {whom(entry, dogs)}
-      </span>
-    </button>
-  )
-}
-
 /** One thing to do, as a row in its list. */
-function EntryRow({ entry, dogs, busy, online, onGive }: RowProps) {
+function EntryRow({ entry, dogs, marking }: RowProps) {
   const { days, due, kind, name } = entry
   const given = isGiven(entry)
   const forWhom = whom(entry, dogs)
@@ -418,7 +283,7 @@ function EntryRow({ entry, dogs, busy, online, onGive }: RowProps) {
             </Link>
           ))}
         {canMark(entry) ? (
-          <MarkButton {...{ entry, dogs, busy, online, onGive }} className="button secondary" />
+          <MarkButton {...{ entry, dogs, marking }} className="button secondary" />
         ) : (
           // A link can only name one item, so each dog gets its own.
           entry.items.map((item) => (
@@ -447,52 +312,9 @@ function EntryRow({ entry, dogs, busy, online, onGive }: RowProps) {
   )
 }
 
-/** All of an entry's items agree. */
-function isGiven(entry: Entry): boolean {
-  return entry.items.some((item) => item.given_today)
-}
-
-/** Only a med that repeats has a next date to suggest. */
-function repeats(entry: Entry): boolean {
-  return entry.items.every((item) => item.suggested_next_due !== null)
-}
-
-/** Whether one tap can log it. A second dose today has to be logged on purpose. */
-function canMark(entry: Entry): boolean {
-  return repeats(entry) && !isGiven(entry)
-}
-
 /** Where to log it, with the dog and the item chosen. */
 function logLink(entry: Entry, item: Entry['items'][number]): string {
   return `/add?type=${entry.kind}&dog=${item.dog_id}&item=${item.id}`
-}
-
-/** Changes when the entry's dogs or date do. */
-function entryKey(entry: Entry): string {
-  return `${entry.items.map((item) => item.id).join('-')}:${entry.due}`
-}
-
-/** `Takumi`, `both dogs`, `all 3 dogs`, or the names when it is only some of them. */
-function whom(entry: Entry, dogs: number): string {
-  const count = entry.items.length
-  if (count > 1 && count === dogs) return count === 2 ? 'both dogs' : `all ${count} dogs`
-  return join(entry.items.map((item) => item.dog_name))
-}
-
-function dogName(entry: Entry, event: CareEvent): string {
-  return entry.items.find((item) => item.id === event.care_item_id)!.dog_name
-}
-
-/** When the items are due next, or nothing if the server couldn't be asked. */
-function nextDue(entry: Entry, items: CareItem[] | undefined): string {
-  if (!items) return ''
-  const dues = entry.items.map((item) => ({
-    name: item.dog_name,
-    due: items.find((other) => other.id === item.id)?.next_due,
-  }))
-  if (dues.some(({ due }) => !due)) return ''
-  if (dues.every(({ due }) => due === dues[0].due)) return ` Next due ${shortDay(dues[0].due!)}.`
-  return ` Next due ${dues.map(({ name, due }) => `${shortDay(due!)} for ${name}`).join(', ')}.`
 }
 
 function lowerFirst(text: string): string {

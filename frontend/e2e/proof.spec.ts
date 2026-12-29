@@ -156,6 +156,8 @@ test('the summary is shared, or downloaded', async ({ page, request }) => {
   const day = await today(request)
   const dog = await addDog(request)
   await page.goto(`/proof/${dog.id}`)
+  // Once a new copy is saved, the summary is read again. A click in that moment would be lost.
+  await page.waitForLoadState('networkidle')
   const download = page.waitForEvent('download')
   await button(page, 'Share vaccine summary').click()
   expect((await download).suggestedFilename()).toBe(`Takumi vaccine summary ${day}.pdf`)
