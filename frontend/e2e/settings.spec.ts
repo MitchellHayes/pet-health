@@ -353,7 +353,7 @@ test('an open form is under the card and not in it, and leaves the other pet alo
   expect((await other.boundingBox())!.height).toBe(height)
   await expect(page.locator(':is(.card, .row-card, .form-rows) :is(.card, .row-card, .form-rows)')).toHaveCount(0)
   const list = await page.getByRole('region', { name: 'Enzo' }).getByRole('list').boundingBox()
-  const kind = await page.getByRole('group', { name: 'Kind' }).boundingBox()
+  const kind = await page.getByRole('group', { name: 'Kind', exact: true }).boundingBox()
   expect(kind!.y).toBeGreaterThan(list!.y + list!.height)
 
   await page.getByRole('region', { name: 'Enzo' }).getByRole('button', { name: 'Cancel' }).click()
@@ -901,6 +901,7 @@ test('every route is accessible', async ({ page, request }) => {
   await expectAccessible(page)
 
   await page.goto('/settings')
+  await page.getByRole('button', { name: /^Rex / }).click()
   await expect(page.getByRole('link', { name: 'Edit Rex' })).toBeVisible()
   await button(page, 'Add a pet').click()
   await expectAccessible(page)

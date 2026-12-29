@@ -83,7 +83,7 @@ function ShotsAndMeds({ petId, onAnotherPet }: { petId: number; onAnotherPet(): 
           <div className="lead-words">
             <Heading title={pet.data ? `Vaccines and meds for ${pet.data.name}` : 'Vaccines and meds'} />
           </div>
-          {pet.data && <PetFace name={pet.data.name} size={72} />}
+          {pet.data && <PetFace pet={pet.data} size={72} />}
         </div>
       </div>
       {error && <LoadError error={error} reload={pet.error ? pet.reload : items.reload} />}

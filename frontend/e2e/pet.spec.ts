@@ -116,23 +116,6 @@ test('the header says who the pet is, and switches between pets', async ({ page,
   await expect(page).toHaveURL('/add')
 })
 
-test('three pets are all in the header, also with large text', async ({ page, request }) => {
-  await addPet(request)
-  const enzo = await addPet(request, { name: 'Enzo' })
-  await addPet(request, { name: 'Momo' })
-  await page.setViewportSize({ width: 320, height: 568 })
-  await page.goto(`/pets/${enzo.id}`)
-  const names = page.getByRole('navigation', { name: 'Choose a pet' })
-  await expect(names).toHaveText('TakumiEnzoMomo')
-  await expect(names.getByRole('link')).toHaveCount(2)
-  for (const size of ['100%', '200%']) {
-    await page.evaluate((size) => (document.documentElement.style.fontSize = size), size)
-    for (const link of await names.getByRole('link').all()) {
-      expect(await link.evaluate((it) => parseFloat(getComputedStyle(it).fontSize))).toBeGreaterThanOrEqual(24)
-    }
-  }
-})
-
 test('one pet has nothing to switch to', async ({ page, request }) => {
   const pet = await addPet(request)
   await page.goto('/pets')

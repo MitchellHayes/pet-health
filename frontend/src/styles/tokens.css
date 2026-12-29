@@ -25,23 +25,17 @@
   --backdrop: light-dark(rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.72));
   /* What is cut out of a filled mark. */
   --mark-cut: light-dark(#ffffff, #000000);
-  --takumi: #ffb36b;
-  --enzo: #d9b5a2;
-  /* The other pet's name, on top of those. At 24px and up. */
-  --on-takumi-faint: #7a4a17;
-  --on-enzo-faint: #6a4636;
-  /* The same pets, for a line or a dot. */
-  --takumi-line: light-dark(#c2660f, #ffb36b);
-  --enzo-line: light-dark(#9a6a52, #d9b5a2);
-  /* Behind the one that is picked. */
-  --takumi-disc: light-dark(#ffd9b0, #4a3115);
-  --enzo-disc: light-dark(#ebd5ca, #3e2d26);
-  /* For a pet with no color of its own. */
-  --any-pet: light-dark(#d5ebe7, #e4ebe9);
-  /* Enzo's drawing. It is lighter in the dark, to stand out from black. */
-  --enzo-face: light-dark(#6e4231, #a06b53);
-  --enzo-ears: light-dark(#47281d, #6f4433);
-  --enzo-muzzle: light-dark(#8b5b46, #c08b72);
+  /* The drawings of Enzo and Aston. They are lighter in the dark, to stand out from black. */
+  --enzo-coat: light-dark(#6b432f, #8f6048);
+  --enzo-ears: light-dark(#533223, #744a36);
+  --enzo-folds: light-dark(#371f15, #4e3024);
+  --enzo-muzzle: light-dark(#583625, #7a4f3b);
+  --enzo-snout: light-dark(#855943, #a87860);
+  --enzo-collar: light-dark(#868d92, #9aa1a6);
+  --aston-coat: light-dark(#23272b, #454d55);
+  --aston-ears: light-dark(#181b1e, #363d44);
+  --aston-inside: light-dark(#4a3f40, #5e5152);
+  --aston-whiskers: light-dark(#9aa3a8, #dde3e6);
 }
 
 :root[data-theme='light'] {
@@ -50,4 +44,68 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
+}
+
+/* The color of a pet, for whatever is about it. The first three fill its drawing, `--line` is for a
+   chart, and `--disc` is behind its face. `--header` is the top of Proof, with `--other-name` for
+   the other pet's name on it, at 24px and up. pets.ts has the names. */
+/* Gray, and anything unknown. */
+[data-color] {
+  --coat: #8d9492;
+  --shade: #626967;
+  --muzzle: #e6eae9;
+  --line: light-dark(#5e6866, #b4bdba);
+  --disc: light-dark(#d9dfdd, #2f3836);
+  --header: light-dark(#c3cbc9, #2f3836);
+  --other-name: light-dark(#474f4d, var(--muted));
+}
+
+[data-color='orange'] {
+  --coat: #e58e3c;
+  --shade: #d97b2b;
+  --muzzle: #fff4e6;
+  --line: light-dark(#c2660f, #ffb36b);
+  --disc: light-dark(#ffd9b0, #4a3115);
+  --header: light-dark(#ffb36b, #4a3115);
+  --other-name: light-dark(#7a4a17, var(--muted));
+}
+
+[data-color='tan'] {
+  --coat: #a98068;
+  --shade: #7a5442;
+  --muzzle: #e9d3c6;
+  --line: light-dark(#9a6a52, #d9b5a2);
+  --disc: light-dark(#ebd5ca, #3e2d26);
+  --header: light-dark(#d9b5a2, #3e2d26);
+  --other-name: light-dark(#6a4636, var(--muted));
+}
+
+[data-color='gold'] {
+  --coat: #d9ae48;
+  --shade: #ad8226;
+  --muzzle: #fbf0d0;
+  --line: light-dark(#86660e, #ebc765);
+  --disc: light-dark(#f6e5b4, #42350f);
+  --header: light-dark(#ebc765, #42350f);
+  --other-name: light-dark(#5e4a0c, var(--muted));
+}
+
+[data-color='blue'] {
+  --coat: #8a9cb0;
+  --shade: #62748a;
+  --muzzle: #e2e9f0;
+  --line: light-dark(#54708e, #a9bfd6);
+  --disc: light-dark(#d3dfeb, #2a3746);
+  --header: light-dark(#b9cbdd, #2a3746);
+  --other-name: light-dark(#40566e, var(--muted));
+}
+
+[data-color='mauve'] {
+  --coat: #ac8faa;
+  --shade: #835f80;
+  --muzzle: #f1e4f0;
+  --line: light-dark(#85607f, #d3b0cf);
+  --disc: light-dark(#ebdae9, #3e2c3c);
+  --header: light-dark(#d9bcd6, #3e2c3c);
+  --other-name: light-dark(#633f5e, var(--muted));
 }

@@ -113,6 +113,7 @@ const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) 
     async (page) => {
       await expect(page.getByRole('button', { name: 'Track again' })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Restore' })).toBeVisible()
+      for (const card of await page.locator('.fold-pet').all()) await card.click()
     },
   ],
   [

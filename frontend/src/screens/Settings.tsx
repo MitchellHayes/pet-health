@@ -2,7 +2,7 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'rea
 import { Link, useNavigate, useParams } from 'react-router'
 
 import { isConflict } from '../api'
-import { Chevron } from '../components/Chevron'
+import { Chevron, ChevronDown } from '../components/Chevron'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { PetFace } from '../components/PetFace'
 import { EditHeader } from '../components/FormHeader'
@@ -14,6 +14,7 @@ import { saveOver } from '../forms/edits'
 import { itemBody, ItemForm, type ItemFormHandle, newItemKey } from '../forms/ItemForm'
 import { hasDraft } from '../forms/useDraft'
 import { FormProblem, useSubmit } from '../forms/useSubmit'
+import { isMany } from '../pets'
 import { type Theme, theme } from '../theme'
 import type { CareEvent, CareItem, DocumentInfo, Pet } from '../types'
 import { reloadShown, useLoad } from '../useLoad'
@@ -27,6 +28,20 @@ export function Settings() {
   const message = useMessage()
   const failed = [pets, items, archived].find((each) => each.error)
   const loaded = pets.data && items.data && archived.data
+  const Card = isMany(pets.data ?? []) ? FoldedPet : PetItems
+  const cards =
+    loaded &&
+    pets.data!.map((pet) => (
+      <Card
+        key={pet.id}
+        pet={pet}
+        items={items.data!.filter((item) => item.pet_id === pet.id && item.active)}
+        onAdded={(item) => {
+          message.show(`Added ${item.name}`)
+          void items.reload()
+        }}
+      />
+    ))
 
   return (
     <>
@@ -35,17 +50,14 @@ export function Settings() {
         {failed && <LoadError error={failed.error!} reload={failed.reload} />}
         {loaded && (
           <>
-            {pets.data!.map((pet) => (
-              <PetItems
-                key={pet.id}
-                pet={pet}
-                items={items.data!.filter((item) => item.pet_id === pet.id && item.active)}
-                onAdded={(item) => {
-                  message.show(`Added ${item.name}`)
-                  void items.reload()
-                }}
-              />
-            ))}
+            {isMany(pets.data!) ? (
+              <section className="settings-part pet-cards" aria-labelledby="pets">
+                <h2 id="pets">Pets</h2>
+                {cards}
+              </section>
+            ) : (
+              cards
+            )}
             <Reveal label="Add a pet" draftKey={NEW_PET}>
               {(close) => (
                 <PetForm
@@ -88,50 +100,109 @@ function ItemLink({ item, children }: { item: CareItem; children: ReactNode }) {
   )
 }
 
-function PetItems({
-  pet,
-  items,
-  onAdded,
-}: {
-  pet: Pet
-  items: CareItem[]
-  onAdded(item: CareItem): void
-}) {
+type PetProps = { pet: Pet; items: CareItem[]; onAdded(item: CareItem): void }
+
+function PetItems({ pet, items, onAdded }: PetProps) {
   return (
     <section className="settings-part" aria-labelledby={`pet-${pet.id}`}>
       <div className="pet-title">
-        <PetFace name={pet.name} size={44} />
+        <PetFace pet={pet} size={44} />
         <h2 id={`pet-${pet.id}`}>{pet.name}</h2>
         <Link to={`/settings/pets/${pet.id}`}>
           Edit <span className="visually-hidden">{pet.name}</span>
         </Link>
       </div>
-      <Reveal
-        label={
-          <>
-            Add a vaccine or med <span className="visually-hidden">for {pet.name}</span>
-          </>
-        }
-        draftKey={newItemKey(pet.id)}
-        rows={items.map((item) => (
-          <li key={item.id}>
-            <ItemLink item={item}>{about(item)}</ItemLink>
-          </li>
-        ))}
-      >
-        {(close) => (
-          <ItemForm
-            petId={pet.id}
-            inSettings
-            onCancel={close}
-            onSaved={(item) => {
-              onAdded(item)
-              close()
-            }}
-          />
-        )}
-      </Reveal>
+      <Items pet={pet} items={items} onAdded={onAdded} />
     </section>
+  )
+}
+
+/** The cards that are open, by pet, for as long as the app is: opening an item leaves this screen. */
+const unfolded = new Set<number>()
+
+/** The same as a card that is closed at first, for when there are many pets. */
+function FoldedPet({ pet, items, onAdded }: PetProps) {
+  // What was typed is kept while the card is closed, but only an open one shows that it is there.
+  const [isOpen, setIsOpen] = useState(() => unfolded.has(pet.id) || hasDraft(newItemKey(pet.id)))
+
+  function turn() {
+    if (isOpen) unfolded.delete(pet.id)
+    else unfolded.add(pet.id)
+    setIsOpen(!isOpen)
+  }
+
+  const heading = (
+    <h3>
+      <button
+        type="button"
+        id={`pet-${pet.id}`}
+        className="fold fold-pet"
+        aria-expanded={isOpen}
+        onClick={turn}
+      >
+        <PetFace pet={pet} size={44} />
+        <span className="face-words">
+          <strong>{pet.name}</strong> <span className="muted">{tracked(items)}</span>
+        </span>
+        <ChevronDown />
+      </button>
+    </h3>
+  )
+  return (
+    <div role="group" aria-label={pet.name}>
+      {isOpen ? (
+        <Items pet={pet} items={items} onAdded={onAdded} heading={heading} />
+      ) : (
+        <div className="row-card">{heading}</div>
+      )}
+    </div>
+  )
+}
+
+/** `2 vaccines, 1 med` */
+function tracked(items: CareItem[]): string {
+  const vaccines = items.filter((item) => item.kind === 'shot').length
+  const meds = items.length - vaccines
+  const parts = [vaccines > 0 && count(vaccines, 'vaccine'), meds > 0 && count(meds, 'med')]
+  return parts.filter(Boolean).join(', ') || 'No vaccines or meds yet'
+}
+
+/** A pet's card, with a way to add to it. With a `heading` it also has the way to edit the pet. */
+function Items({ pet, items, onAdded, heading }: PetProps & { heading?: ReactNode }) {
+  return (
+    <Reveal
+      label={
+        <>
+          Add a vaccine or med <span className="visually-hidden">for {pet.name}</span>
+        </>
+      }
+      draftKey={newItemKey(pet.id)}
+      heading={heading}
+      rows={items.map((item) => (
+        <li key={item.id}>
+          <ItemLink item={item}>{about(item)}</ItemLink>
+        </li>
+      ))}
+      last={
+        heading && (
+          <Link to={`/settings/pets/${pet.id}`} className="add-row">
+            Edit {pet.name}
+          </Link>
+        )
+      }
+    >
+      {(close) => (
+        <ItemForm
+          petId={pet.id}
+          inSettings
+          onCancel={close}
+          onSaved={(item) => {
+            onAdded(item)
+            close()
+          }}
+        />
+      )}
+    </Reveal>
   )
 }
 
@@ -139,17 +210,21 @@ function PetItems({
  * A button that opens a form in its place, and takes focus back when the form closes. The form
  * is given `close` for its Cancel button. It starts open if something typed into the form is
  * waiting under `draftKey`, as after signing in again. With `rows`, the button is the last row of
- * a card that has them, and the form comes under that card.
+ * a card that has them, and the form comes under that card. `heading` and `last` are around them.
  */
 function Reveal({
   label,
   draftKey,
   rows,
+  heading,
+  last,
   children,
 }: {
   label: ReactNode
   draftKey: string
   rows?: ReactNode[]
+  heading?: ReactNode
+  last?: ReactNode
   children(close: () => void): ReactNode
 }) {
   const [open, setOpen] = useState(() => hasDraft(draftKey))
@@ -176,10 +251,12 @@ function Reveal({
   const hasRows = rows !== undefined && rows.length > 0
   return (
     <>
-      {rows && (hasRows || opener) ? (
+      {rows && (heading || hasRows || opener) ? (
         <div className="row-card">
+          {heading}
           {hasRows && <ul className="rows">{rows}</ul>}
           {opener}
+          {last}
         </div>
       ) : (
         opener
@@ -191,6 +268,12 @@ function Reveal({
       )}
     </>
   )
+}
+
+/** Focuses the first of these that is there: a row, or the card that is closed over it. */
+function focusFirst(...selectors: string[]) {
+  const all = selectors.map((each) => document.querySelector<HTMLElement>(each))
+  all.find((each) => each !== null)?.focus()
 }
 
 function NotTracked({
@@ -209,7 +292,9 @@ function NotTracked({
 
   // Its button goes with its row, so focus follows it back to the pet's list.
   useEffect(() => {
-    if (restored !== null) document.querySelector<HTMLElement>(`[data-item="${restored}"]`)?.focus()
+    if (restored === null) return
+    const petId = items.find((item) => item.id === restored)?.pet_id
+    focusFirst(`[data-item="${restored}"]`, `#pet-${petId}`)
   }, [restored])
 
   function trackAgain({ id, name }: CareItem) {
@@ -262,7 +347,7 @@ function Archived({ pets }: { pets: Pet[] }) {
   // Its button goes with its row, so focus follows the pet to where it is now.
   useEffect(() => {
     if (restored === null) return
-    document.querySelector<HTMLElement>(`a[href="/settings/pets/${restored}"]`)?.focus()
+    focusFirst(`a[href="/settings/pets/${restored}"]`, `button#pet-${restored}`)
   }, [restored])
 
   function restore({ id, name }: Pet) {
@@ -286,11 +371,11 @@ function Archived({ pets }: { pets: Pet[] }) {
       <ul className="rows row-card">
         {pets.map((pet) => (
           <li key={pet.id} className="with-button">
-            <Link to={`/settings/pets/${pet.id}`} className="row-link item-link">
-              <span className="name-and-status">
+            <Link to={`/settings/pets/${pet.id}`} className="row-link archived-link">
+              <PetFace pet={pet} size={44} />
+              <span className="face-words">
                 <strong>{pet.name}</strong> <span className="muted">{breedOf(pet)}</span>
               </span>
-              <Chevron />
             </Link>
             <button
               type="button"

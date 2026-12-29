@@ -78,6 +78,10 @@ function measure(): string[] {
     return false
   }
 
+  /** What scrolls sideways by itself, so what is in it can be out of view until then. */
+  const sideways = (element: Element) =>
+    element.parentElement?.closest('.face-row') as HTMLElement | null | undefined
+
   // Sideways
   if (document.documentElement.scrollWidth > wide) {
     problems.push(`scrolls sideways: ${document.documentElement.scrollWidth}px in ${wide}px`)
@@ -87,7 +91,7 @@ function measure(): string[] {
   const isDialog = root !== document.body
   for (const element of [...(isDialog ? [root] : []), ...root.querySelectorAll('#root *, dialog *')]) {
     // What is inside a drawing is the drawing's own business.
-    if (!isShown(element) || element.parentElement?.closest('svg')) continue
+    if (!isShown(element) || element.parentElement?.closest('svg') || sideways(element)) continue
     const box = element.getBoundingClientRect()
     if (box.width === 0) continue
     if (box.left < (wide - WIDEST) / 2 - SLACK || box.right > (wide + WIDEST) / 2 + SLACK) {
@@ -106,7 +110,8 @@ function measure(): string[] {
     const text = walker.currentNode as Text
     const element = text.parentElement!
     // What is in a control is checked with the control.
-    if (text.data.trim() && isShown(element) && !element.closest('select, textarea')) {
+    // Names in a row of faces are shortened. The links and buttons around them are checked below.
+    if (text.data.trim() && isShown(element) && !element.closest('select, textarea, .face-name')) {
       texts.push([element, text])
     }
   }
@@ -183,6 +188,8 @@ function measure(): string[] {
       control.closest('p')!.textContent.trim() !== control.textContent.trim()
     const isHit = (hit: Element) =>
       control.contains(hit) || (hit.closest('label') as HTMLLabelElement | null)?.control === control
+    const row = sideways(control)
+    if (row) row.scrollLeft = (control as HTMLElement).offsetLeft - row.clientWidth / 3
     const { width, height } = control.getBoundingClientRect()
     /** Points are measured from the control's own corner, so that they move with it. */
     const at = (x: number, y: number) => (): [number, number] => {

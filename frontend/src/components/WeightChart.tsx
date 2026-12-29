@@ -15,7 +15,15 @@ const down = (y: number) => BOTTOM - y * (BOTTOM - TOP)
  * the reader's text size. The line is stretched to fit, and the rest is placed in percent to keep
  * its shape.
  */
-export function WeightChart({ name, weights }: { name: string; weights: Weight[] }) {
+export function WeightChart({
+  name,
+  color,
+  weights,
+}: {
+  name: string
+  color: string
+  weights: Weight[]
+}) {
   const points = scale(weights).points.map(({ x, y }) => ({ x: x * 100, y: down(y) }))
   const [first] = points
   const last = points[points.length - 1]
@@ -28,7 +36,7 @@ export function WeightChart({ name, weights }: { name: string; weights: Weight[]
   const isAbove = points[1].y >= first.y
 
   return (
-    <div role="img" aria-label={summary(name, weights)} className="chart" data-pet={name}>
+    <div role="img" aria-label={summary(name, weights)} className="chart" data-color={color}>
       <div className={isAbove ? 'chart-plot label-above' : 'chart-plot'}>
         <div className="chart-lines">
           <svg width="100%" height="100%" aria-hidden="true">

@@ -110,18 +110,19 @@ A filter that a list doesn't know is refused, never ignored.
 
 ## Screens
 
-The drawings are in `mockups/redesign/`.
+The drawings are in `mockups/redesign/`. Those that start with `Pets` are for three pets or more.
 
 | Screen | Drawings | Notes |
 | --- | --- | --- |
-| Today | `NewToday`, `NewTodayCalm` | The headline states the most urgent fact. Design the all-clear state too. |
-| Pet profile | `NewDog`, `NewEnzo` | One shared screen for all pets, with weight chart, vaccines, meds and visits. Shows the latest days of its history. |
+| Today | `NewToday`, `NewTodayCalm`, `PetsToday` | The headline states the most urgent fact. Design the all-clear state too. |
+| Pet profile | `NewDog`, `NewEnzo`, `PetsProfile` | One shared screen for all pets, with weight chart, vaccines, meds and visits. Shows the latest days of its history. |
 | Full history | `NewHistory` | Every event and visit of one pet, for ten years or more, by year, vaccine, med or visit. Says who added each event, and shows both of two on the same day. |
-| Vaccine proof | `NewProof`, `NewProofEnzo`, `NewProofUnsaved` | Rabies on top, all other vaccines with dates below, and a switch between pets. Follows the theme, like every screen. |
-| Add a record | `NewAdd`, `NewAddPaper` | Tabs for vaccine, med, visit and weight. Remembers the last clinic. |
+| Vaccine proof | `NewProof`, `NewProofEnzo`, `NewProofUnsaved`, `PetsProof` | Rabies on top, all other vaccines with dates below, and a switch between pets. Follows the theme, like every screen. |
+| Add a record | `NewAdd`, `NewAddPaper`, `PetsAdd` | Tabs for vaccine, med, visit and weight. Remembers the last clinic. |
 | Edit or delete a record | `NewEdit`, `NewDelete` | Asks before deleting, and what to do with its paperwork. |
 | Paperwork | `NewFile`, `NewLogPage` | The viewer, and logging several vaccines from one page. |
-| Settings | `NewSettings` | Edit, archive and delete pets and care items, theme. |
+| Settings | `NewSettings`, `PetsSettings` | Edit, archive and delete pets and care items, theme. |
+| Add or edit a pet | `PetsForm` | Dog or cat, name and color, with a preview. |
 
 - Tab bar for phase 1: Today, Pets, Add, Proof. Settings opens from Today.
 - "Mark given" on Today logs a med in one tap, then offers Undo. For pets that share a row, it logs one event each. On a pet's page it logs only that pet.

@@ -11,10 +11,11 @@ import { VaccineBar } from '../components/VaccineBar'
 import { fullDay, shortDay } from '../dates'
 import { dueDateLink } from '../forms/dueDate'
 import { continueUnfinished, findUnfinished } from '../forms/useDraft'
+import { isMany } from '../pets'
 import { unfinished } from '../storage'
 import type { Entry, Today as Answer } from '../types'
 import { useLoad } from '../useLoad'
-import { canMark, type Counted, entryKey, isGiven, type Marking, repeats, useMarkGiven, whom } from '../useMarkGiven'
+import { canMark, entryKey, isGiven, type Marking, repeats, useMarkGiven, whom } from '../useMarkGiven'
 import { capital, currentText, inDays } from '../words'
 
 export function Today() {
@@ -77,7 +78,7 @@ export function Today() {
             </section>
           )}
           <section className="pet-tiles" aria-label="Vaccines up to date">
-            {data.pets.map((pet) => {
+            {byNeed(data.pets).map((pet) => {
               const count = currentText(pet.shots_ok, pet.shots_total)
               return (
                 <Link
@@ -87,7 +88,7 @@ export function Today() {
                   aria-label={`${pet.name}, ${count}`}
                 >
                   <span className="pet-tile-top">
-                    <PetFace name={pet.name} size={40} />
+                    <PetFace pet={pet} size={40} />
                     <span className="pet-tile-words">
                       <strong>{pet.name}</strong> <span className="muted">{count}</span>
                     </span>
@@ -103,19 +104,30 @@ export function Today() {
   )
 }
 
+/** With more tiles than this, the ones that need something come first. */
+const MOST = 6
+
+/** The pets in their own order, or with so many, those with a vaccine that isn't current first. */
+function byNeed(pets: Answer['pets']): Answer['pets'] {
+  if (pets.length <= MOST) return pets
+  const needs = (pet: Answer['pets'][number]) => pet.vaccines.some((each) => each !== 'current')
+  return [...pets.filter(needs), ...pets.filter((pet) => !needs(pet))]
+}
+
 /** The headline, with what belongs to it above, below and beside it. */
 function Lead({ data }: { data?: Answer }) {
   const pets = data?.pets ?? []
   const overdue = data?.overdue ?? []
   const { headline, headline_late: late, headline_next: next } = data ?? {}
   const [first, ...others] = overdue.length === 1 ? overdue[0].items : []
+  const who = first && others.length === 0 && pets.find(({ id }) => id === first.pet_id)
   return (
     <div className="lead">
       <div className="lead-words">
-        {next && pets.length < 3 && (
+        {next && !isMany(pets) && (
           <div className="lead-faces">
             {pets.map((pet) => (
-              <PetFace key={pet.id} name={pet.name} size={96} />
+              <PetFace key={pet.id} pet={pet} size={96} />
             ))}
           </div>
         )}
@@ -137,12 +149,12 @@ function Lead({ data }: { data?: Answer }) {
         </Heading>
         {next && <p className="lead-next">{next}</p>}
       </div>
-      {first && others.length === 0 && <PetFace name={first.pet_name} size={92} />}
+      {who && <PetFace pet={who} size={92} />}
     </div>
   )
 }
 
-type RowProps = { entry: Entry; pets: Counted[]; marking: Marking }
+type RowProps = { entry: Entry; pets: Answer['pets']; marking: Marking }
 
 /** The one main button, for the one thing that is overdue. */
 function LeadActions({ entry, pets, marking }: RowProps) {
@@ -212,6 +224,7 @@ function EntryRow({ entry, pets, marking }: RowProps) {
   const overdue = days !== null && days < 0
   // What isn't due yet and can't be done in one tap needs no button: the row opens its form.
   const [only] = entry.items
+  const who = pets.find(({ id }) => id === only.pet_id)
   const opens = days !== null && days > 0 && !several && !given && !canMark(entry)
   // Said only of a vaccine. An older dose may never have been entered, so it isn't "the first".
   const noRecord = kind === 'shot' && !needsDate && !overdue && only.latest_event_id === null
@@ -240,7 +253,7 @@ function EntryRow({ entry, pets, marking }: RowProps) {
         <Link to={logLink(entry, only)} className="entry">
           {what}
           <span className="entry-end">
-            <PetFace name={only.pet_name} size={32} />
+            {who && <PetFace pet={who} size={32} />}
             <Chevron />
           </span>
           <span className="visually-hidden">. Log it</span>

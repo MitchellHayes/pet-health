@@ -2,8 +2,9 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 
 import { ApiError, apiBlob, SessionExpiredError, UnreachableError } from '../api'
+import type { Faced } from '../components/FaceRow'
 import { PetFace } from '../components/PetFace'
-import { PetNames } from '../components/PetNames'
+import { PetNames, withShown } from '../components/PetNames'
 import { Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
 import { PagesDialog } from '../components/Pages'
@@ -12,6 +13,7 @@ import { StatusMark } from '../components/StatusMark'
 import { longDay, moment } from '../dates'
 import { loadFile } from '../files'
 import { originalPath, summaryPath } from '../paths'
+import { isMany } from '../pets'
 import { filesOf, reasonFor, savedFile, sync, useSavedProof } from '../proofStore'
 import { statusOn, todayIn } from '../status'
 import { lastProof } from '../storage'
@@ -68,15 +70,16 @@ export function PetProof() {
     )
   }
   const pet = pets?.find((each) => String(each.id) === petId) ?? proof?.pet
+  const all = withShown<Faced>(pets ?? [], pet)
   return (
     <ProofScreen>
-      <header className="proof-header" data-pet={pet?.name}>
+      <header className="proof-header" data-color={pet?.color}>
         {/* With nothing to show, the error below says enough. */}
         {proof && <SavedLine isSaved={saved !== undefined} />}
         <div className="lead">
           <div className="lead-words">
             <PetNames
-              pets={pets ?? []}
+              pets={all}
               shown={pet}
               fallback="Vaccine proof"
               path={(id) => `/proof/${id}`}
@@ -89,7 +92,7 @@ export function PetProof() {
               </p>
             )}
           </div>
-          {pet && <PetFace name={pet.name} size={116} />}
+          {pet && !isMany(all) && <PetFace pet={pet} size={116} />}
         </div>
       </header>
       {/* An old answer is still proof, and the line above says how old it is. */}

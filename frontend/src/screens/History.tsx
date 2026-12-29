@@ -65,7 +65,7 @@ export function History() {
       {error && <LoadError error={error} reload={reload} />}
       {pet && isLoaded && (
         <Records
-          name={pet.name}
+          color={pet.color}
           today={today.data!.today}
           items={items.data!}
           events={events.data!}
@@ -107,13 +107,13 @@ function useUnfolded(first: string) {
 type Unfolded = ReturnType<typeof useUnfolded>
 
 function Records({
-  name,
+  color,
   today,
   items,
   events,
   visits,
 }: {
-  name: string
+  color: string
   today: string
   items: CareItem[]
   events: CareEvent[]
@@ -139,7 +139,7 @@ function Records({
   return (
     <div
       className="history"
-      data-pet={name}
+      data-color={color}
       onClickCapture={(event) => {
         used = (event.target as Element).closest('a')?.getAttribute('href') ?? null
       }}

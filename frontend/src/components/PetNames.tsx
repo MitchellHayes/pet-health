@@ -1,11 +1,13 @@
 import { Link } from 'react-router'
 
-import type { Pet } from '../types'
+import { isMany } from '../pets'
+import { Face, type Faced, FaceRow } from './FaceRow'
 import { Heading } from './Heading'
 
-type Named = Pick<Pet, 'id' | 'name'>
-
-/** A pet's name as the heading, among links to the others. They keep their order on every page. */
+/**
+ * A pet's name as the heading, and the way to the others. With two pets the names are side by side,
+ * and with more there is a row of faces above. They keep their order on every page.
+ */
 export function PetNames({
   pets,
   shown,
@@ -14,8 +16,8 @@ export function PetNames({
   suffix = '',
   replace,
 }: {
-  pets: Named[]
-  shown?: Named
+  pets: Faced[]
+  shown?: Faced
   /** The heading while there is no pet. */
   fallback: string
   /** Where a pet's name leads. */
@@ -31,26 +33,48 @@ export function PetNames({
       {shown && suffix && <span className="visually-hidden">{suffix}</span>}
     </Heading>
   )
-  // A copy from the phone can be older than the pet.
-  const all = shown && !pets.some((each) => each.id === shown.id) ? [shown, ...pets] : pets
-  const isChoice = shown !== undefined && all.length > 1
+  const isChoice = shown !== undefined && pets.length > 1
+  const hasRow = isChoice && isMany(pets)
   return (
     <div
       className="pet-names"
-      role={isChoice ? 'navigation' : undefined}
-      aria-label={isChoice ? 'Choose a pet' : undefined}
+      role={isChoice && !hasRow ? 'navigation' : undefined}
+      aria-label={isChoice && !hasRow ? 'Choose a pet' : undefined}
     >
-      {isChoice
-        ? all.map((each) =>
-            each.id === shown.id ? (
-              heading
-            ) : (
-              <Link key={each.id} to={path(each.id)} replace={replace} aria-label={`Switch to ${each.name}`}>
-                {each.name}
-              </Link>
-            ),
-          )
-        : [heading]}
+      {hasRow
+        ? [
+            <nav key="row" aria-label="Choose a pet">
+              <FaceRow chosen={shown.id}>
+                {pets.map((each) => (
+                  <Link
+                    key={each.id}
+                    to={path(each.id)}
+                    replace={replace}
+                    aria-current={each.id === shown.id ? 'page' : undefined}
+                  >
+                    <Face pet={each} />
+                  </Link>
+                ))}
+              </FaceRow>
+            </nav>,
+            heading,
+          ]
+        : isChoice
+          ? pets.map((each) =>
+              each.id === shown.id ? (
+                heading
+              ) : (
+                <Link key={each.id} to={path(each.id)} replace={replace} aria-label={`Switch to ${each.name}`}>
+                  {each.name}
+                </Link>
+              ),
+            )
+          : [heading]}
     </div>
   )
+}
+
+/** The pets there are, with the one that is shown: a copy from the phone can be older than it. */
+export function withShown<P extends { id: number }>(pets: P[], shown?: P): P[] {
+  return shown && !pets.some((each) => each.id === shown.id) ? [shown, ...pets] : pets
 }

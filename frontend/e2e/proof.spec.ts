@@ -9,6 +9,7 @@ import {
   expect,
   expectAccessible,
   pdf,
+  replace,
   reset,
   shift,
   test,
@@ -221,7 +222,7 @@ for (const [theme, page_, bar, chosen, header_, text] of [
   ['dark', 'rgb(0, 0, 0)', 'rgb(17, 23, 22)', 'rgb(35, 45, 43)', 'rgb(74, 49, 21)', 'rgb(240, 244, 242)'],
 ] as const) {
   test(`it is ${theme} when the app is`, async ({ page, request }) => {
-    await addPet(request)
+    await addPet(request, { color: 'orange' })
     // The choice in the app wins over the phone's.
     await page.emulateMedia({ colorScheme: theme === 'light' ? 'dark' : 'light' })
     await page.addInitScript((value) => localStorage.setItem('theme', value), theme)
@@ -270,14 +271,21 @@ test('with one pet there is nothing to choose', async ({ page, request }) => {
 })
 
 test("the header is in the pet's color, up to the edges", async ({ page, request }) => {
+  await addPet(request)
+  // With two pets or fewer, because a row of faces takes the place of the large one.
+  const pet = await addPet(request, { name: 'Rex' })
   for (const [name, color] of [
-    ['Takumi', 'rgb(255, 179, 107)'],
-    ['Enzo', 'rgb(217, 181, 162)'],
-    ['Momo', 'rgb(213, 235, 231)'],
+    ['orange', 'rgb(255, 179, 107)'],
+    ['tan', 'rgb(217, 181, 162)'],
+    ['gold', 'rgb(235, 199, 101)'],
+    ['blue', 'rgb(185, 203, 221)'],
+    ['mauve', 'rgb(217, 188, 214)'],
+    ['gray', 'rgb(195, 203, 201)'],
   ]) {
-    const pet = await addPet(request, { name })
+    const fields = { name: 'Rex', species: 'dog', sex: 'male', breed: 'Mixed', birth_date: null }
+    await replace(request, `/pets/${pet.id}`, { ...fields, color: name, birth_date_is_estimate: false })
     await page.goto(`/proof/${pet.id}`)
-    await isFor(page, name)
+    await isFor(page, 'Rex')
     await expect(header(page)).toHaveCSS('background-color', color)
     await expect(header(page)).toContainText('Mixed, male')
     const box = (await header(page).boundingBox())!

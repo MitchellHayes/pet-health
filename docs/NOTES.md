@@ -7,8 +7,8 @@ What the code, `SPEC.md` and `docs/design/STYLE_GUIDE.md` don't say. Keep it sho
 - Steps 1 to 4 and the redesign (R1 to R7) are built. The owner checked them on an iPhone by 2026-12-29.
 - Step 5 is built: `GET /api/summary`, with no screens.
 - R8 is built: less on Today, the profile and Settings, and the full history. It still needs a check on an iPhone.
-- R9 part A is built: dogs are pets everywhere, which can be cats too. On screen only words changed.
-- **Next:** R9 part B, its screens. Until then nothing in the app adds a cat or picks a color. Step 6 is on hold until asked for. The stages are in [design/PROMPT.md](design/PROMPT.md).
+- R9 is built: any number of dogs and cats. The owner hasn't reviewed it yet, and it needs a check on an iPhone.
+- **Next:** phase 2, labs. Step 6 is on hold until asked for. The stages are in [design/PROMPT.md](design/PROMPT.md).
 - Every browser test runs in Chromium, none in Safari. New screens need a check by hand on an iPhone.
 
 ## For step 6 and the real server
@@ -52,6 +52,9 @@ What the code, `SPEC.md` and `docs/design/STYLE_GUIDE.md` don't say. Keep it sho
 
 **Screens**
 
+- The faces of Takumi, Enzo, Mozzie and Aston are an easter egg. Don't add a way to pick them, or anything that mentions them.
+- A new pet's color isn't kept as typed until it is picked, so that the name can still suggest one. After a save without an answer it is, or the next try would not know its own pet again.
+- A row of faces scrolls to what has focus itself, because browsers don't always. Only for the keyboard: a tap must not move what is under it.
 - The vaccine bars show only the time left: they start today, and a full one is a year or more. The owner chose this over the drawn ones.
 - Weights from only one day have no chart. The chart's gridlines are at round numbers, not the drawing's.
 - Proof has a dark mode, and the face stays inside its header. The owner asked for both. The rabies date stops growing at 16% of the screen's width, or `May 28` breaks onto two lines on some phones.

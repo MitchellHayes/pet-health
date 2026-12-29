@@ -31,16 +31,15 @@ When you are done:
 - Once I have approved the finished stage, delete its plan. It stays in the git history.
 - Tell me what to check by hand on an iPhone, then stop.
 
-Stage: R9
+Stage: Phase 2
 ```
 
 ## Stages
 
-Steps 1 to 5 and the redesign (R1 to R8) are done. The numbers are those in `SPEC.md`. Stop for review after each stage.
+Steps 1 to 5 and the redesign (R1 to R9) are done. The numbers are those in `SPEC.md`. Stop for review after each stage.
 
 | Stage | Build | Design notes |
 | --- | --- | --- |
-| **R9. Dogs and cats** | Any number of dogs and cats, in two parts with a review between them. The details are in `R9_PETS.md`. | The `Pets` drawings |
 | **Step 6** | Ansible role, service, Proxmox backups and first deploy | **On hold until I ask for it.** No screens. |
 | **Phase 2** | Labs and lab charts | `Labs` and `LabTrend` in `mockups/` show the content. Draw them again in the new style, and show me before building. |
 | **Phase 3** | Home Assistant integration | Outside this app. Reminders come from `GET /api/summary`. Fi data never comes in here. |

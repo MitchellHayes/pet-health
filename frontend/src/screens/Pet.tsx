@@ -14,6 +14,7 @@ import type {
   Visit,
   Weight,
 } from '../types'
+import { isMany } from '../pets'
 import { together, useLoad } from '../useLoad'
 import { breedOf, currentText } from '../words'
 import { Meds } from './pet/Meds'
@@ -82,7 +83,7 @@ export function Pet() {
               </p>
             )}
           </div>
-          {pet && <PetFace name={pet.name} size={92} />}
+          {pet && !isMany(pets.data ?? []) && <PetFace pet={pet} size={92} />}
         </div>
       </header>
       <div className="profile">
@@ -99,6 +100,7 @@ export function Pet() {
               key={pet.id}
               petId={pet.id}
               name={pet.name}
+              color={pet.color}
               weights={weights.data!}
               today={today.data!.today}
             />

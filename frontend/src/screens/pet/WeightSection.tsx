@@ -10,11 +10,13 @@ import { change } from '../../weights'
 export function WeightSection({
   petId,
   name,
+  color,
   weights,
   today,
 }: {
   petId: number
   name: string
+  color: string
   weights: Weight[]
   today: string
 }) {
@@ -46,7 +48,7 @@ export function WeightSection({
       )}
       {/* A line needs two days. Until then the date above says it all. */}
       {new Set(weights.map((each) => each.weighed_on)).size > 1 && (
-        <WeightChart name={name} weights={weights} />
+        <WeightChart name={name} color={color} weights={weights} />
       )}
       {latest && (
         <details className="all-weights">

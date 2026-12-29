@@ -1507,7 +1507,7 @@ test('the pet is chosen by its face, and with one pet there is no choice', async
     await expect(choice.getByRole('button', { pressed: true })).toHaveAccessibleName(name)
     // Not by color alone: only the chosen one has a ring around it.
     const ringed = await choice.locator('.disc').evaluateAll((discs) =>
-      discs.filter((each) => getComputedStyle(each).boxShadow !== 'none').map((each) => each.getAttribute('data-pet')),
+      discs.filter((each) => getComputedStyle(each).boxShadow !== 'none').map((each) => each.nextSibling!.textContent),
     )
     expect(ringed).toEqual([name])
   }

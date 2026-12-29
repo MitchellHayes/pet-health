@@ -217,6 +217,7 @@ test('a record that could not be saved', async ({ page, request }) => {
 test('Settings, with both forms open and wrong', async ({ page, request }) => {
   const { pet } = await seedLong(request)
   await page.goto('/settings')
+  await page.locator('.fold-pet').first().click()
   await button(page, `Add a vaccine or med for ${pet.name}`).click()
   await page.getByRole('radio', { name: 'Med', exact: true }).check()
   await field(page, 'Repeats every').fill('1.5')
@@ -263,6 +264,7 @@ test('focus in what stays at the bottom does not move the page', async ({ page, 
 test('on a phone 360 wide, a repeat and its unit have a row each in a card', async ({ page, request }) => {
   const { pet } = await seedLong(request)
   await page.goto('/settings')
+  await page.locator('.fold-pet').first().click()
   await button(page, `Add a vaccine or med for ${pet.name}`).click()
   await page.getByRole('radio', { name: 'Med', exact: true }).check()
   for (const width of [360, 375]) {
