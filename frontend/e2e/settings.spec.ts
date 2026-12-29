@@ -251,6 +251,82 @@ test('settings edits a dog and adds another', async ({ page, request }) => {
   await expect(button(page, 'Add a vaccine or med for Enzo')).toBeFocused()
 })
 
+test('each dog has one card, and a row says what it is', async ({ page, request }) => {
+  const { dog, item } = await seedMed(request)
+  await addItem(request, { dog_id: dog.id, name: 'Rabies', is_rabies: true })
+  await addItem(request, { dog_id: dog.id, kind: 'med', name: 'Ear drops' })
+  await addDog(request, { name: 'Enzo' })
+  await page.goto('/settings')
+
+  const takumi = page.getByRole('region', { name: 'Takumi' })
+  for (const [name, about] of [
+    ['Heartworm', 'Every 3 months'],
+    ['Rabies', 'Vaccine'],
+    ['Ear drops', 'Med'],
+  ]) {
+    const row = takumi.getByRole('link', { name: `${name} ${about}`, exact: true })
+    expect((await row.boundingBox())!.height, name).toBeGreaterThanOrEqual(52)
+  }
+  // A dog with nothing yet has only the way to add something.
+  const enzo = page.getByRole('region', { name: 'Enzo' })
+  await expect(enzo.getByRole('listitem')).toHaveCount(0)
+  const add = button(page, 'Add a vaccine or med for Enzo')
+  await expect(add).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  expect((await add.boundingBox())!.height).toBeGreaterThanOrEqual(50)
+
+  // The whole row is the link, up to the edges of the card.
+  const row = takumi.getByRole('link', { name: /Heartworm/ })
+  expect((await row.boundingBox())!.width).toBe(350)
+  await row.click({ position: { x: 345, y: 26 } })
+  await expect(page).toHaveURL(`/settings/items/${item.id}`)
+})
+
+test('Settings leads back to Today, and has the tab bar with no tab chosen', async ({ page, request }) => {
+  await addDog(request)
+  await page.goto('/settings')
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveCount(4)
+  await expect(page.locator('[aria-current]')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Back to Today' }).click()
+  await expect(page).toHaveURL('/')
+})
+
+test('an open form is under the card and not in it, and leaves the other dog alone', async ({ page, request }) => {
+  await seedMed(request)
+  const enzo = await addDog(request, { name: 'Enzo' })
+  await addItem(request, { dog_id: enzo.id, name: 'Lepto' })
+  await page.goto('/settings')
+  const other = page.getByRole('region', { name: 'Takumi' })
+  const { height } = (await other.boundingBox())!
+
+  await button(page, 'Add a vaccine or med for Enzo').click()
+  await button(page, 'Add a dog').click()
+  await expect(field(page, 'Breed')).toBeVisible()
+  expect((await other.boundingBox())!.height).toBe(height)
+  await expect(page.locator(':is(.card, .row-card, .form-rows) :is(.card, .row-card, .form-rows)')).toHaveCount(0)
+  const list = await page.getByRole('region', { name: 'Enzo' }).getByRole('list').boundingBox()
+  const kind = await page.getByRole('group', { name: 'Kind' }).boundingBox()
+  expect(kind!.y).toBeGreaterThan(list!.y + list!.height)
+
+  await page.getByRole('region', { name: 'Enzo' }).getByRole('button', { name: 'Cancel' }).click()
+  await expect(button(page, 'Add a vaccine or med for Enzo')).toBeFocused()
+})
+
+test('the parts of the theme are on one line', async ({ page, request }) => {
+  await addDog(request)
+  await page.goto('/settings')
+  const label = page.locator('label', { hasText: 'Same as phone' })
+  expect((await label.boundingBox())!.height).toBe(44)
+})
+
+test('the theme can be changed while the rest cannot be loaded', async ({ page, request }) => {
+  await addDog(request)
+  await page.route('**/api/**', (route) => route.abort())
+  await page.goto('/settings')
+  await expect(button(page, 'Try again')).toBeVisible()
+  await page.getByRole('radio', { name: 'Dark' }).check()
+  await expect(page.locator('body')).toHaveCSS('background-color', DARK)
+})
+
 test('editing a name keeps the other fields, as they are now', async ({ page, request }) => {
   const { item, day } = await seedMed(request)
   await page.goto('/settings')

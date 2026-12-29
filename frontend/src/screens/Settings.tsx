@@ -2,8 +2,10 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'rea
 import { Link, useNavigate, useParams } from 'react-router'
 
 import { ApiError, send } from '../api'
+import { Chevron } from '../components/Chevron'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { DogFace } from '../components/DogFace'
+import { EditHeader } from '../components/FormHeader'
 import { Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
 import { useMessage } from '../components/Message'
@@ -26,56 +28,63 @@ export function Settings() {
 
   return (
     <>
-      <Heading title="Settings" />
-      {error && <LoadError error={error} reload={dogs.error ? dogs.reload : items.reload} />}
-      {loaded && (
-        <>
-          {dogs.data!.map((dog) => (
-            <DogCard
-              key={dog.id}
-              dog={dog}
-              items={items.data!.filter((item) => item.dog_id === dog.id && item.active)}
-              onAdded={(item) => {
-                message.show(`Added ${item.name}`)
-                void items.reload()
-              }}
-            />
-          ))}
-          <Reveal label="Add a dog" draftKey={NEW_DOG}>
-            {(close) => (
-              <DogForm
-                inSettings
-                onCancel={close}
-                onSaved={(dog) => {
-                  message.show(`Added ${dog.name}`)
-                  // Closed before the reload, so that there is no form left to send twice.
-                  close()
-                  void dogs.reload()
+      <EditHeader title="Settings" backTo="/" backLabel="Back to Today" />
+      <div className="settings">
+        {error && <LoadError error={error} reload={dogs.error ? dogs.reload : items.reload} />}
+        {loaded && (
+          <>
+            {dogs.data!.map((dog) => (
+              <DogItems
+                key={dog.id}
+                dog={dog}
+                items={items.data!.filter((item) => item.dog_id === dog.id && item.active)}
+                onAdded={(item) => {
+                  message.show(`Added ${item.name}`)
+                  void items.reload()
                 }}
               />
-            )}
-          </Reveal>
-          <NotTracked dogs={dogs.data!} items={items.data!} reload={items.reload} />
-        </>
-      )}
-      <ThemeChoice />
+            ))}
+            <Reveal label="Add a dog" draftKey={NEW_DOG}>
+              {(close) => (
+                <DogForm
+                  inSettings
+                  onCancel={close}
+                  onSaved={(dog) => {
+                    message.show(`Added ${dog.name}`)
+                    // Closed before the reload, so that there is no form left to send twice.
+                    close()
+                    void dogs.reload()
+                  }}
+                />
+              )}
+            </Reveal>
+            <NotTracked dogs={dogs.data!} items={items.data!} reload={items.reload} />
+          </>
+        )}
+        <ThemeChoice />
+      </div>
     </>
   )
 }
 
-function ItemLink({ item, children }: { item: CareItem; children?: ReactNode }) {
-  const { kind, repeat_every: every, repeat_unit: unit } = item
-  const about =
-    kind === 'shot' ? 'Vaccine' : every && unit ? `Med, ${repeatText(every, unit).toLowerCase()}` : 'Med'
+/** What an item is, for its row in the dog's list. */
+function about({ kind, repeat_every: every, repeat_unit: unit }: CareItem): string {
+  if (kind === 'shot') return 'Vaccine'
+  return every && unit ? repeatText(every, unit) : 'Med'
+}
+
+function ItemLink({ item, children }: { item: CareItem; children: ReactNode }) {
   return (
-    <Link to={`/settings/items/${item.id}`} data-item={item.id} className="row-link">
-      <strong>{item.name}</strong>
-      <span className="muted">{children ?? about}</span>
+    <Link to={`/settings/items/${item.id}`} data-item={item.id} className="row-link item-link">
+      <span className="name-and-status">
+        <strong>{item.name}</strong> <span className="muted">{children}</span>
+      </span>
+      <Chevron />
     </Link>
   )
 }
 
-function DogCard({
+function DogItems({
   dog,
   items,
   onAdded,
@@ -85,23 +94,14 @@ function DogCard({
   onAdded(item: CareItem): void
 }) {
   return (
-    <section className="card" aria-labelledby={`dog-${dog.id}`}>
+    <section className="settings-part" aria-labelledby={`dog-${dog.id}`}>
       <div className="dog-title">
-        <DogFace name={dog.name} size={48} />
+        <DogFace name={dog.name} size={44} />
         <h2 id={`dog-${dog.id}`}>{dog.name}</h2>
-        <Link to={`/settings/dogs/${dog.id}`} className="button secondary">
+        <Link to={`/settings/dogs/${dog.id}`}>
           Edit <span className="visually-hidden">{dog.name}</span>
         </Link>
       </div>
-      {items.length > 0 && (
-        <ul className="rows">
-          {items.map((item) => (
-            <li key={item.id}>
-              <ItemLink item={item} />
-            </li>
-          ))}
-        </ul>
-      )}
       <Reveal
         label={
           <>
@@ -109,6 +109,11 @@ function DogCard({
           </>
         }
         draftKey={newItemKey(dog.id)}
+        rows={items.map((item) => (
+          <li key={item.id}>
+            <ItemLink item={item}>{about(item)}</ItemLink>
+          </li>
+        ))}
       >
         {(close) => (
           <ItemForm
@@ -129,15 +134,18 @@ function DogCard({
 /**
  * A button that opens a form in its place, and takes focus back when the form closes. The form
  * is given `close` for its Cancel button. It starts open if something typed into the form is
- * waiting under `draftKey`, as after signing in again.
+ * waiting under `draftKey`, as after signing in again. With `rows`, the button is the last row of
+ * a card that has them, and the form comes under that card.
  */
 function Reveal({
   label,
   draftKey,
+  rows,
   children,
 }: {
   label: ReactNode
   draftKey: string
+  rows?: ReactNode[]
   children(close: () => void): ReactNode
 }) {
   const [open, setOpen] = useState(() => hasDraft(draftKey))
@@ -151,17 +159,33 @@ function Reveal({
     wasOpen.current = open
   }, [open])
 
-  if (!open) {
-    return (
-      <button ref={button} type="button" className="button secondary" onClick={() => setOpen(true)}>
-        {label}
-      </button>
-    )
-  }
+  const opener = !open && (
+    <button
+      ref={button}
+      type="button"
+      className={rows ? 'add-row' : 'button secondary'}
+      onClick={() => setOpen(true)}
+    >
+      {label}
+    </button>
+  )
+  const hasRows = rows !== undefined && rows.length > 0
   return (
-    <div ref={panel} className="form">
-      {children(() => setOpen(false))}
-    </div>
+    <>
+      {rows && (hasRows || opener) ? (
+        <div className="row-card">
+          {hasRows && <ul className="rows">{rows}</ul>}
+          {opener}
+        </div>
+      ) : (
+        opener
+      )}
+      {open && (
+        <div ref={panel} className="form">
+          {children(() => setOpen(false))}
+        </div>
+      )}
+    </>
   )
 }
 
@@ -199,10 +223,10 @@ function NotTracked({
 
   if (inactive.length === 0) return null
   return (
-    <section ref={submit.ref} className="card" aria-labelledby="not-tracked">
+    <section ref={submit.ref} className="settings-part" aria-labelledby="not-tracked">
       <h2 id="not-tracked">Not tracked</h2>
       <FormProblem submit={submit} />
-      <ul className="rows">
+      <ul className="rows row-card">
         {inactive.map((item) => (
           <li key={item.id} className="with-button">
             <ItemLink item={item}>For {dogs.find((dog) => dog.id === item.dog_id)?.name}</ItemLink>

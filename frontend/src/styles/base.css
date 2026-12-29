@@ -381,7 +381,6 @@ dialog .button.danger {
 .rows .button,
 .entry .button,
 .unfinished .button,
-.dog-title .button,
 .saved-line .button {
   align-self: auto;
   min-height: 44px;
@@ -789,20 +788,6 @@ a.button {
 .row-link strong {
   text-decoration: underline;
   text-decoration-color: var(--accent);
-}
-
-.dog-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  align-self: stretch;
-  gap: 12px;
-}
-
-/* The name stays whole while there is room for it on a line of its own. */
-.dog-title h2 {
-  flex: 1 0 auto;
-  max-width: 100%;
 }
 
 .dog-face {
@@ -1449,6 +1434,120 @@ details[open] summary {
 
 .record > .button[type='submit'] {
   margin-top: auto;
+}
+
+/* Settings */
+main:has(> .settings) {
+  gap: 32px;
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.settings-part {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dog-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+}
+
+/* The name stays whole while there is room for it on a line of its own. */
+.dog-title h2 {
+  flex: 1 0 auto;
+  max-width: 100%;
+}
+
+.dog-title a {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 44px;
+  min-height: 44px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* As wide as their words need, so that the longest stays on one line. */
+.settings .heading .segments {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.settings .heading .segments label {
+  flex: 1 1 auto;
+  max-width: 100%;
+}
+
+/* A card whose rows reach its edges. */
+.row-card {
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--card);
+}
+
+.row-card li {
+  padding: 0;
+}
+
+.row-card + .form {
+  margin-top: 8px;
+}
+
+.item-link {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 8px 16px;
+}
+
+.item-link strong {
+  flex: 1 1 auto;
+  max-width: 100%;
+  text-decoration: none;
+}
+
+.item-link .muted {
+  font-size: 0.9375rem;
+}
+
+.row-card :focus-visible {
+  outline-offset: -3px;
+  border-radius: 22px;
+}
+
+.add-row {
+  width: 100%;
+  min-height: 50px;
+  padding: 8px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rows + .add-row {
+  border-top: 1px solid var(--divider);
+}
+
+/* The card's padding is on what is in the row, so that a long name has all of it. */
+.row-card .with-button {
+  gap: 0;
+}
+
+.row-card .with-button .button {
+  margin: 4px 16px 8px;
 }
 
 /* A dog's profile. The top is in the dog's color, or in the dark its name is. */
