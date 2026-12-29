@@ -40,6 +40,8 @@ What the code, `SPEC.md` and `docs/design/STYLE_GUIDE.md` don't say. Keep it sho
 - After a save with no clear answer, the app looks at the server before saying what happened.
 - "Everyone is up to date" needs every dog to have vaccines, all of them given and current. Otherwise, with nothing due, it is "Nothing is due soon".
 - A file is listed under other paperwork only after its record was deleted and the file kept.
+- A vaccine or med with nothing logged is deleted without stopping it first, because no record goes with it.
+- The question about setup in `App.tsx` reads the archive only after `/dogs` has answered with none. Reading both at once led to setup right after a dog was restored.
 
 **Screens**
 
@@ -57,7 +59,8 @@ What the code, `SPEC.md` and `docs/design/STYLE_GUIDE.md` don't say. Keep it sho
 - If both people change the same field, the last save wins without notice. A change that lands between an edit's read and its save can also be overwritten.
 - Correcting a med's date given leaves its next due date alone.
 - `Mark given` is still offered days after a monthly dose, with Undo.
-- A dog can't be deleted in the app, only through the API.
+- Deleting a dog, or a vaccine or med with its records, can't be undone. Until the Proxmox backups of step 6 there is no copy to go back to.
+- An archived dog's page and proof still open at their old address. Only the lists leave it out.
 - The tab bar and Back leave a half-typed form without asking. `Done` in setup asks.
 - A name of about 100 characters is cut off in the closed vaccine and medicine lists.
 - History leaves out weights, which are under "All weights".

@@ -49,7 +49,7 @@ The app still checks every request itself, so reaching the server directly gets 
 
 Dates with no time are stored as `YYYY-MM-DD`. "Today" uses the `TZ` setting, never UTC.
 
-**dogs:** id, name, sex, breed, birth_date (nullable), birth_date_is_estimate, photo_document_id (nullable)
+**dogs:** id, name, sex, breed, birth_date (nullable), birth_date_is_estimate, photo_document_id (nullable), archived
 
 **care_items:** something a dog needs on a schedule
 - id, dog_id, kind (`shot` or `med`; the app shows `shot` as "vaccine"), name
@@ -80,12 +80,15 @@ A care item can have a `next_due` before it has ever been given. That covers a p
 5. The dog's tile on Today counts active vaccines that have been given and are not past their due date, out of all active vaccines. "Due soon" counts. "Overdue", "date needed" and never given do not.
 6. Editing, deleting or undoing an event recalculates the item from its remaining events. If none remain, `next_due` goes back to `initial_next_due`. Confirm before deleting; Undo needs no confirmation.
 7. Two events for one item on the same day are both kept and both shown, each with its own details. Neither replaces the other. The item's `next_due` is the earliest date among them, ignoring any with no date, so a reminder can come early but never late.
+8. A dog is archived before it can be deleted. An archived dog is out of sight everywhere but in Settings, with everything it has, and can be restored. Deleting it takes all its records and files, and asks for its name.
+9. A vaccine or med with records stops being tracked before it can be deleted. Deleting it takes its records, and asks what to do with its paperwork. A file that another record has always stays.
 
 ## API
 
 All under `/api`, JSON, with an OpenAPI schema.
 
 - Create, read, update and delete for `dogs`, `care-items`, `care-events`, `visits`, `weights`
+- `GET /dogs?archived=true`, and `PUT /dogs/{id}/archived` to archive or restore a dog
 - `POST /documents`, `GET /documents/{id}/file`, `DELETE /documents/{id}`
 - `GET /today`: the headline and its parts, each dog's vaccines by status, overdue items, items with no date, upcoming items
 - `GET /dogs/{id}/vaccine-proof`: dog details, plus the latest event for every active vaccine (every event from the latest date, if there are several) with given date, next due, status and document ID. Rabies comes first and includes its tag number.
@@ -112,7 +115,7 @@ The drawings are in `mockups/redesign/`.
 | Add a record | `NewAdd`, `NewAddPaper` | Tabs for vaccine, med, visit and weight. Remembers the last clinic. |
 | Edit or delete a record | `NewEdit`, `NewDelete` | Asks before deleting, and what to do with its paperwork. |
 | Paperwork | `NewFile`, `NewLogPage` | The viewer, and logging several vaccines from one page. |
-| Settings | `NewSettings` | Edit dogs and care items, theme. |
+| Settings | `NewSettings` | Edit, archive and delete dogs and care items, theme. |
 
 - Tab bar for phase 1: Today, Dogs, Add, Proof. Settings opens from Today.
 - "Mark given" on Today logs a med in one tap, then offers Undo. For two dogs, it logs one event each. On a dog's page it logs only that dog.

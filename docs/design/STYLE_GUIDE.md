@@ -193,12 +193,14 @@ On the profile, a current vaccine's bar is its mark, so it needs no icon.
 - One certificate has the main button. Two records on the same latest day can each have one, and then both are second-style buttons. Older records are not shown.
 - The other vaccines are rows on the page, with `Paperwork` beside the date it was given.
 
-**Settings.** For each dog a 44px face, the name in 20px and `Edit`, above one card. Then `Add a dog`, `Not tracked` if there is anything in it, and the theme. The Calendar and Backups drawn there are left out: Home Assistant sends the reminders, and Proxmox makes the backups.
+**Settings.** For each dog a 44px face, the name in 20px and `Edit`, above one card. Then `Add a dog`, `Not tracked` and `Archived` if there is anything in them, and the theme. The Calendar and Backups drawn there are left out: Home Assistant sends the reminders, and Proxmox makes the backups.
 - A row of the card is 52px and all of it is the link: the name, then `Vaccine`, `Every month` or `Med`, and a chevron. `Add a vaccine or med` is the last row.
 - That row and `Add a dog` open their form in place. A dog's form comes under its card, never in it. Both can be open, because closing one would lose what was typed. This is the only screen that can have two filled buttons.
 - The parts of the theme are as wide as their words need, so that `Same as phone` stays on one line.
 - The edit screens look like `Edit a record`. A vaccine or med says `For Takumi` under its title, because both dogs can have one by that name.
-- Under `Save` is `Delete` in red text, or `Stop tracking` in teal text, which deletes nothing.
+- Under `Save` is `Stop tracking` or `Archive Takumi` in teal text, which delete nothing. Once a vaccine or med isn't tracked, or a dog is archived, `Delete` in red text takes its place.
+- An archived dog says `In the archive` under its title. Its row in Settings has `Restore`.
+- The question before deleting says how much goes. For a dog its name has to be typed first, in a box on `--raised` with a thin edge, and `Delete for good` waits until it matches.
 
 **Setup.** A form like the others, with no tab bar.
 - `Add a dog` has a close button only if there is a dog already. Without one there is nowhere to go.

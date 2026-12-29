@@ -86,7 +86,15 @@ const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) 
   [
     'Settings',
     () => '/settings',
-    (page) => expect(page.getByRole('button', { name: 'Track again' })).toBeVisible(),
+    async (page) => {
+      await expect(page.getByRole('button', { name: 'Track again' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Restore' })).toBeVisible()
+    },
+  ],
+  [
+    "an archived dog's settings",
+    ({ archived }) => `/settings/dogs/${archived.id}`,
+    (page) => expect(page.getByRole('button', { name: /^Delete / })).toBeVisible(),
   ],
   [
     "a dog's settings",

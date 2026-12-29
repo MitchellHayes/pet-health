@@ -426,41 +426,6 @@ def test_a_folder_that_cannot_be_deleted_does_not_fail_the_request(
     assert api.get(f"/api/documents/{document['id']}").status_code == 404
 
 
-def test_deleting_a_dog_deletes_its_leftovers(api, dog, upload, uploads):
-    upload()
-
-    assert api.delete(f"/api/dogs/{dog['id']}").status_code == 204
-
-    assert list(uploads.iterdir()) == []
-
-
-def test_kept_paperwork_blocks_deleting_a_dog(api, dog, upload, uploads, record):
-    kept, leftover = upload(), upload()
-    api.delete(record("visits", kept["id"]))
-    for item in api.get("/api/care-items").json():
-        api.delete(f"/api/care-items/{item['id']}")
-
-    response = api.delete(f"/api/dogs/{dog['id']}")
-
-    assert response.status_code == 409
-    assert response.json() == {"detail": "This dog still has paperwork. Delete that first."}
-    # Nothing is deleted by a refusal.
-    assert exists(api, uploads, kept) and exists(api, uploads, leftover)
-
-    assert api.delete(f"/api/documents/{kept['id']}").status_code == 204
-    assert api.delete(f"/api/dogs/{dog['id']}").status_code == 204
-
-
-def test_dog_with_records_keeps_its_files(api, dog, upload, uploads, record):
-    leftover = upload()
-    record("visits", None)
-
-    response = api.delete(f"/api/dogs/{dog['id']}")
-
-    assert response.json() == {"detail": "This dog still has records. Delete those first."}
-    assert exists(api, uploads, leftover)
-
-
 class TestBatch:
     URL = "/api/care-events/batch"
 

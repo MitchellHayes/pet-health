@@ -119,10 +119,12 @@ def _entry(items: list[Due]) -> EntryOut:
 
 
 def _answer(session: Session, today: date) -> TodayOut:
-    dogs = {dog.id: dog for dog in session.scalars(select(Dog).order_by(Dog.id))}
+    in_use = select(Dog).where(~Dog.archived).order_by(Dog.id)
+    dogs = {dog.id: dog for dog in session.scalars(in_use)}
     vaccines: dict[int, list[Standing]] = {id: [] for id in dogs}
     items = []
-    for item in session.scalars(select(CareItem).where(CareItem.active).order_by(CareItem.id)):
+    tracked = select(CareItem).join(Dog).where(CareItem.active, ~Dog.archived).order_by(CareItem.id)
+    for item in session.scalars(tracked):
         latest = latest_events(session, item.id)
         ever_given = bool(latest)
         status = status_of(item.next_due, ever_given=ever_given, today=today)

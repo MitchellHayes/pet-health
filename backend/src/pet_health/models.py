@@ -80,6 +80,8 @@ class Dog(Base):
     photo_document_id: Mapped[int | None] = mapped_column(
         ForeignKey("documents.id", ondelete="SET NULL", use_alter=True)
     )
+    # Out of sight with everything it has, until it is restored or deleted.
+    archived: Mapped[bool] = mapped_column(server_default=false())
 
 
 class CareItem(Base):

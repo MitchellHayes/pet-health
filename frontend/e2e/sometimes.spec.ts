@@ -136,6 +136,30 @@ test('the question before deleting a record', async ({ page, request }) => {
   await expectWellBuilt(page)
 })
 
+test('the questions before archiving and deleting a dog', async ({ page, request }) => {
+  const { dog, archived } = await seedLong(request)
+  await page.goto(`/settings/dogs/${dog.id}`)
+  await page.getByRole('button', { name: /^Archive / }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expectWellBuilt(page)
+
+  await page.goto(`/settings/dogs/${archived.id}`)
+  await page.getByRole('button', { name: /^Delete / }).click()
+  await page.getByRole('dialog').getByRole('textbox').fill(archived.name)
+  await expect(button(page, 'Delete for good')).toBeEnabled()
+  await expectWellBuilt(page)
+})
+
+test('the question before deleting an item with records', async ({ page, request }) => {
+  const { day, second, old } = await seedLong(request)
+  const file = await addDocument(request, second.id, FILE)
+  await addEvent(request, { care_item_id: old.id, given_on: day, document_id: file.id })
+  await page.goto(`/settings/items/${old.id}`)
+  await button(page, 'Delete').click()
+  await expect(button(page, 'Delete, but keep the paperwork')).toBeVisible()
+  await expectWellBuilt(page)
+})
+
 test('the question before leaving setup', async ({ page, request }) => {
   const { empty } = await seedLong(request)
   await page.goto(`/setup?dog=${empty.id}`)

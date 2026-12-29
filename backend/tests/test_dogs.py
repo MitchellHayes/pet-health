@@ -3,8 +3,6 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-from pet_health.models import Weight
-
 REX = {"name": "Rex", "sex": "male", "breed": "Mixed"}
 # Everything a PUT must send.
 WHOLE_REX = REX | {"birth_date": "2020-05-01", "birth_date_is_estimate": True}
@@ -16,7 +14,7 @@ def test_crud(api):
     created = api.post("/api/dogs", json=new)
     assert created.status_code == 201
     dog = created.json()
-    assert dog == new | {"id": dog["id"], "photo_document_id": None}
+    assert dog == new | {"id": dog["id"], "photo_document_id": None, "archived": False}
     url = f"/api/dogs/{dog['id']}"
 
     assert api.get("/api/dogs").json() == [dog]
@@ -27,6 +25,7 @@ def test_crud(api):
     assert changed.json() == dog | {"name": "Max"}
     assert api.get(url).json() == dog | {"name": "Max"}
 
+    assert api.put(f"{url}/archived", json={"archived": True}).status_code == 200
     deleted = api.delete(url)
     assert deleted.status_code == 204
     assert deleted.content == b""
@@ -126,15 +125,6 @@ def test_huge_ids(api, number):
     url = f"/api/dogs/{number}"
     for response in (api.get(url), api.put(url, json=WHOLE_REX), api.delete(url)):
         assert response.status_code in (404, 422)
-
-
-def test_delete_with_records_is_refused(app, api, dog):
-    with app.state.sessions.begin() as session:
-        session.add(Weight(dog_id=dog["id"], weighed_on=date(2027, 3, 1), weight_lb=40.5))
-    response = api.delete(f"/api/dogs/{dog['id']}")
-    assert response.status_code == 409
-    assert response.json() == {"detail": "This dog still has records. Delete those first."}
-    assert api.get(f"/api/dogs/{dog['id']}").json() == dog
 
 
 def test_schema_lists_the_endpoints(api):

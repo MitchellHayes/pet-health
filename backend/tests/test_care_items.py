@@ -411,15 +411,6 @@ def test_suggestion_without_a_date(api, med):
     assert_invalid(api.get(f"/api/care-items/{med['id']}/suggested-next-due"), "given_on")
 
 
-def test_delete_with_events_is_refused(app, api, shot):
-    add_event(app, shot, date(2027, 3, 1))
-    url = f"/api/care-items/{shot['id']}"
-    response = api.delete(url)
-    assert response.status_code == 409
-    assert response.json() == {"detail": "This item has been logged. Stop tracking it instead."}
-    assert api.get(url).status_code == 200
-
-
 def test_a_name_that_is_there_is_refused(api, dog, shot):
     new = {"dog_id": dog["id"], "kind": "shot", "name": " dhpp "}
     refused = api.post("/api/care-items", json=new)

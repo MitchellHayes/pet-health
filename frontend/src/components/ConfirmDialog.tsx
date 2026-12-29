@@ -1,10 +1,14 @@
 import { Modal } from './Modal'
 
-/** Asks before something that can't be undone. `other` is a second way to go ahead. */
+/**
+ * Asks before something that can't be undone, or with `isSafe` something that can. `other` is a
+ * second way to go ahead.
+ */
 export function ConfirmDialog({
   title,
   text,
   confirmLabel,
+  isSafe = false,
   onConfirm,
   other,
   onCancel,
@@ -12,6 +16,7 @@ export function ConfirmDialog({
   title: string
   text: string
   confirmLabel: string
+  isSafe?: boolean
   onConfirm(): void
   other?: { label: string; run(): void }
   onCancel(): void
@@ -19,7 +24,7 @@ export function ConfirmDialog({
   return (
     <Modal title={title} text={text} onCancel={onCancel}>
       <div className="actions">
-        <button type="button" className="button danger" onClick={onConfirm}>
+        <button type="button" className={isSafe ? 'button' : 'button danger'} onClick={onConfirm}>
           {confirmLabel}
         </button>
         {other && (

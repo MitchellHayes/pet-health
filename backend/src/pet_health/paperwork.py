@@ -75,12 +75,6 @@ def _if_unused(session: Session, document_id: int | None) -> Document | None:
     return session.scalar(query)
 
 
-def delete_leftovers_of_dog(session: Session, dog_id: int) -> None:
-    """Deletes what was uploaded for a dog but never saved with a record."""
-    for document in session.scalars(_leftovers().where(Document.dog_id == dog_id)).all():
-        delete_document(session, document)
-
-
 def delete_old_leftovers(session: Session, data_dir: Path, now: datetime) -> None:
     """Deletes uploads that never made it into a record, and folders that have no document."""
     cutoff = now - LEFTOVER_AFTER

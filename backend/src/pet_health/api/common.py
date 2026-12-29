@@ -1,4 +1,4 @@
-"""What the endpoints share: field types, date limits and finding or deleting rows."""
+"""What the endpoints share: field types, date limits and finding rows."""
 
 import re
 from collections.abc import Iterable
@@ -19,7 +19,6 @@ from pydantic import (
     StringConstraints,
     create_model,
 )
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from pet_health.models import Base, Dog
@@ -206,13 +205,3 @@ def refuse_taken(name: str, names: Iterable[str]) -> None:
     """
     if name.casefold() in {each.casefold() for each in names}:
         raise HTTPException(409, f"{name} has already been added")
-
-
-def delete(session: Session, row: Base, conflict: str) -> None:
-    """Deletes the row. If other rows still depend on it, answers 409 with `conflict`."""
-    session.delete(row)
-    try:
-        # Now, rather than at commit, so that a refusal can be caught here.
-        session.flush()
-    except IntegrityError:
-        raise HTTPException(409, conflict) from None

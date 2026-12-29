@@ -12,6 +12,8 @@ export type Dog = {
   birth_date: string | null
   birth_date_is_estimate: boolean
   photo_document_id: number | null
+  /** Whether it is out of sight, with everything it has. */
+  archived: boolean
 }
 
 export type CareEvent = {
@@ -123,7 +125,7 @@ export type ProofVaccine = {
 }
 
 export type Proof = {
-  dog: Omit<Dog, 'photo_document_id'>
+  dog: Omit<Dog, 'photo_document_id' | 'archived'>
   /** The time zone the dogs live in, and the day it was there when the server answered. */
   tz: string
   today: string

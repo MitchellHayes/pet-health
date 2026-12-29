@@ -30,7 +30,7 @@ function useDogs() {
 /** `/proof` shows the dog that was shown last, or the first one. */
 export function FirstProof() {
   const { dogs, isEmpty, error, reload } = useDogs()
-  if (isEmpty) return <Navigate to="/setup" replace />
+  if (isEmpty) return <Navigate to="/" replace />
   const dog = dogs?.find((each) => String(each.id) === lastProof.get()) ?? dogs?.[0]
   if (dog) return <Navigate to={`/proof/${dog.id}`} replace />
   return (
@@ -58,7 +58,7 @@ export function DogProof() {
     if (shownId !== undefined) lastProof.set(String(shownId))
   }, [shownId])
 
-  if (isEmpty) return <Navigate to="/setup" replace />
+  if (isEmpty) return <Navigate to="/" replace />
   if (error instanceof ApiError && [404, 422].includes(error.status)) {
     return (
       <ProofScreen>

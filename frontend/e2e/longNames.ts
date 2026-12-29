@@ -1,6 +1,6 @@
 import type { APIRequestContext } from '@playwright/test'
 
-import { addDocument, addDog, addEvent, addItem, addVisit, addWeight, pdf, reset, shift, today } from './helpers.ts'
+import { addDocument, addDog, addEvent, addItem, addVisit, addWeight, archive, pdf, reset, shift, today } from './helpers.ts'
 
 /** The longest name the server takes, as one word. That is the hardest to fit. */
 export const long = (start: string) => start.padEnd(100, 'abcdefghij')
@@ -44,7 +44,9 @@ export async function seedLong(request: APIRequestContext) {
   })
   await addItem(request, { dog_id: dog.id, name: wordy('DHPP') })
   await addItem(request, { dog_id: second.id, name: wordy('Lyme'), initial_next_due: shift(day, 14) })
-  await addItem(request, { dog_id: second.id, name: long('Old'), active: false })
+  const old = await addItem(request, { dog_id: second.id, name: long('Old'), active: false })
+  const archived = await addDog(request, { name: long('Rex'), breed: wordy('Poodle') })
+  await archive(request, archived)
   const daily = { kind: 'med', repeat_every: 1, repeat_unit: 'day' } as const
   const drops = await addItem(request, { ...daily, dog_id: dog.id, name: long('Drops') })
   await addEvent(request, { care_item_id: drops.id, given_on: day, next_due_as_printed: shift(day, 1) })
@@ -70,7 +72,7 @@ export async function seedLong(request: APIRequestContext) {
   })
   await addWeight(request, { dog_id: dog.id, weighed_on: shift(day, -400), weight_lb: 98.25 })
   const weight = await addWeight(request, { dog_id: dog.id, weighed_on: day, weight_lb: 120.75 })
-  return { day, dog, second, empty, rabies, event, overdue, drops, visit, file, weight }
+  return { day, dog, second, empty, rabies, event, overdue, drops, visit, file, weight, old, archived }
 }
 
 export type Long = Awaited<ReturnType<typeof seedLong>>

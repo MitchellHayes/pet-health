@@ -371,16 +371,38 @@ def test_page_counts_are_added_in_place(tmp_path):
     engine.dispose()
 
 
+def test_archived_is_added_in_place(tmp_path):
+    engine = make_engine(tmp_path)
+    with engine.begin() as c:
+        config = db._alembic_config()
+        config.attributes["connection"] = c
+        command.upgrade(config, "0002")
+        for name in ("Stays", "Goes"):
+            c.exec_driver_sql(
+                "INSERT INTO dogs (name, sex, breed) VALUES (?, 'male', 'Mutt')", (name,)
+            )
+        c.exec_driver_sql("DELETE FROM dogs WHERE name = 'Goes'")
+
+    migrate(engine)
+
+    with Session(engine) as session:
+        dog = session.scalars(select(Dog)).one()
+        assert (dog.id, dog.name, dog.archived) == (1, "Stays", False)
+        # 2 was given out before, so it must not come back.
+        assert add(session, Dog) == 3
+    engine.dispose()
+
+
 def test_rebuilding_documents_keeps_links(engine, session, add_revision):
     session.execute(update(Dog).values(photo_document_id=1))
     event_id = add(session, CareEvent, document_id=1)
     visit_id = add(session, Visit, document_id=1)
     session.close()
-    add_revision("0003", "0002", *rebuild("documents"))
+    add_revision("0004", "0003", *rebuild("documents"))
 
     migrate(engine)
 
-    assert revision_of(engine) == "0003"
+    assert revision_of(engine) == "0004"
     assert session.get(Dog, 1).photo_document_id == 1
     assert session.get(CareEvent, event_id).document_id == 1
     assert session.get(Visit, visit_id).document_id == 1
@@ -390,20 +412,20 @@ def test_rebuilding_documents_keeps_links(engine, session, add_revision):
 def test_rebuilding_dogs_with_records_works(engine, session, add_revision):
     weight_id = add(session, Weight)
     session.close()
-    add_revision("0003", "0002", *rebuild("dogs"))
+    add_revision("0004", "0003", *rebuild("dogs"))
 
     migrate(engine)
 
-    assert revision_of(engine) == "0003"
+    assert revision_of(engine) == "0004"
     assert session.get(Weight, weight_id).dog_id == 1
     assert session.get(CareItem, 1).dog_id == 1
 
 
 def test_failed_upgrade_changes_nothing(engine, add_revision):
-    add_revision("0003", "0002", "op.create_table('first', sa.Column('id', sa.Integer()))")
+    add_revision("0004", "0003", "op.create_table('first', sa.Column('id', sa.Integer()))")
     failing = add_revision(
+        "0005",
         "0004",
-        "0003",
         "op.create_table('second', sa.Column('id', sa.Integer()))",
         "raise RuntimeError('migration broke')",
     )
@@ -412,20 +434,20 @@ def test_failed_upgrade_changes_nothing(engine, add_revision):
         migrate(engine)
 
     assert {"first", "second"}.isdisjoint(inspect(engine).get_table_names())
-    assert revision_of(engine) == "0002"
+    assert revision_of(engine) == "0003"
     assert_ordinary_connections(engine)
 
     failing.unlink()
     migrate(engine)
 
     assert "first" in inspect(engine).get_table_names()
-    assert revision_of(engine) == "0003"
+    assert revision_of(engine) == "0004"
 
 
 def test_dangling_reference_is_rolled_back(engine, add_revision):
     add_revision(
+        "0004",
         "0003",
-        "0002",
         "op.create_table('first', sa.Column('id', sa.Integer()))",
         'op.execute("INSERT INTO weights (dog_id, weighed_on, weight_lb) '
         "VALUES (999, '2030-01-02', 1)\")",
@@ -438,7 +460,7 @@ def test_dangling_reference_is_rolled_back(engine, add_revision):
     assert "first" not in inspect(engine).get_table_names()
     with engine.connect() as c:
         assert c.exec_driver_sql("SELECT count(*) FROM weights").scalar() == 0
-    assert revision_of(engine) == "0002"
+    assert revision_of(engine) == "0003"
     assert_ordinary_connections(engine)
 
 

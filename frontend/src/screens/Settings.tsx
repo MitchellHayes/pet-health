@@ -1,7 +1,7 @@
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 
-import { ApiError, send } from '../api'
+import { isConflict } from '../api'
 import { Chevron } from '../components/Chevron'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { DogFace } from '../components/DogFace'
@@ -9,27 +9,30 @@ import { EditHeader } from '../components/FormHeader'
 import { LoadError } from '../components/LoadError'
 import { useMessage } from '../components/Message'
 import { DogForm, NEW_DOG } from '../forms/DogForm'
+import { deleteOnce } from '../forms/deleteOnce'
 import { saveOver } from '../forms/edits'
 import { itemBody, ItemForm, type ItemFormHandle, newItemKey } from '../forms/ItemForm'
 import { hasDraft } from '../forms/useDraft'
 import { FormProblem, useSubmit } from '../forms/useSubmit'
 import { type Theme, theme } from '../theme'
-import type { CareItem, Dog } from '../types'
-import { useLoad } from '../useLoad'
-import { repeatText } from '../words'
+import type { CareEvent, CareItem, DocumentInfo, Dog } from '../types'
+import { reloadShown, useLoad } from '../useLoad'
+import { count, repeatText } from '../words'
+import { ArchiveOrDelete, setArchived } from './ArchiveOrDelete'
 
 export function Settings() {
   const dogs = useLoad<Dog[]>('/dogs')
   const items = useLoad<CareItem[]>('/care-items')
+  const archived = useLoad<Dog[]>('/dogs?archived=true')
   const message = useMessage()
-  const error = dogs.error ?? items.error
-  const loaded = dogs.data && items.data
+  const failed = [dogs, items, archived].find((each) => each.error)
+  const loaded = dogs.data && items.data && archived.data
 
   return (
     <>
       <EditHeader title="Settings" backTo="/" backLabel="Back to Today" />
       <div className="settings">
-        {error && <LoadError error={error} reload={dogs.error ? dogs.reload : items.reload} />}
+        {failed && <LoadError error={failed.error!} reload={failed.reload} />}
         {loaded && (
           <>
             {dogs.data!.map((dog) => (
@@ -52,12 +55,14 @@ export function Settings() {
                     message.show(`Added ${dog.name}`)
                     // Closed before the reload, so that there is no form left to send twice.
                     close()
-                    void dogs.reload()
+                    // All of it: until now there may have been only archived dogs.
+                    void reloadShown()
                   }}
                 />
               )}
             </Reveal>
             <NotTracked dogs={dogs.data!} items={items.data!} reload={items.reload} />
+            <Archived dogs={archived.data!} />
           </>
         )}
         <ThemeChoice />
@@ -248,6 +253,64 @@ function NotTracked({
   )
 }
 
+/** The dogs that are out of sight. Opening one leads to deleting it. */
+function Archived({ dogs }: { dogs: Dog[] }) {
+  const message = useMessage()
+  const submit = useSubmit()
+  const [restored, setRestored] = useState<number | null>(null)
+
+  // Its button goes with its row, so focus follows the dog to where it is now.
+  useEffect(() => {
+    if (restored === null) return
+    document.querySelector<HTMLElement>(`a[href="/settings/dogs/${restored}"]`)?.focus()
+  }, [restored])
+
+  function restore({ id, name }: Dog) {
+    void submit.run(
+      async () => {
+        await setArchived(id, false)
+        await reloadShown()
+      },
+      () => {
+        message.show(`Restored ${name}`)
+        setRestored(id)
+      },
+    )
+  }
+
+  if (dogs.length === 0) return null
+  return (
+    <section ref={submit.ref} className="settings-part" aria-labelledby="archived">
+      <h2 id="archived">Archived</h2>
+      <FormProblem submit={submit} />
+      <ul className="rows row-card">
+        {dogs.map((dog) => (
+          <li key={dog.id} className="with-button">
+            <Link to={`/settings/dogs/${dog.id}`} className="row-link item-link">
+              <span className="name-and-status">
+                <strong>{dog.name}</strong> <span className="muted">{dog.breed}</span>
+              </span>
+              <Chevron />
+            </Link>
+            <button
+              type="button"
+              className="button secondary"
+              aria-describedby={`archived-${dog.id}`}
+              disabled={submit.blocked}
+              onClick={() => restore(dog)}
+            >
+              Restore
+            </button>
+            <span id={`archived-${dog.id}`} hidden>
+              {dog.name}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 /** Starts or stops tracking an item, which changes nothing else about it. */
 const track = (id: number, active: boolean) =>
   saveOver<CareItem>(`/care-items/${id}`, (now) => ({ ...itemBody(now), active }))
@@ -289,23 +352,27 @@ export function EditDog() {
   const navigate = useNavigate()
   const message = useMessage()
 
+  function leave(text: string) {
+    message.show(text)
+    navigate('/settings')
+    // Which dogs there are decides whether the other screens can be opened.
+    void reloadShown()
+  }
+
   return (
     <>
       <EditHeader
         title={data ? `Edit ${data.name}` : 'Edit dog'}
+        note={data?.archived ? 'In the archive' : undefined}
         backTo="/settings"
         backLabel="Back to Settings"
       />
       {error && <LoadError error={error} reload={reload} />}
       {data && (
-        <DogForm
-          key={data.id}
-          dog={data}
-          onSaved={(dog) => {
-            message.show(`Saved ${dog.name}`)
-            navigate('/settings')
-          }}
-        />
+        <>
+          <DogForm key={data.id} dog={data} onSaved={(dog) => leave(`Saved ${dog.name}`)} />
+          <ArchiveOrDelete dog={data} reload={reload} onDone={leave} />
+        </>
       )}
     </>
   )
@@ -353,7 +420,7 @@ export function EditItem() {
   )
 }
 
-/** An item with records is kept for them, so it can only stop being tracked. */
+/** An item with records first stops being tracked, and only then can it be deleted. */
 function StopOrDelete({
   item,
   form,
@@ -371,10 +438,15 @@ function StopOrDelete({
   const submit = useSubmit()
   const [asking, setAsking] = useState<'stop' | 'delete' | null>(null)
   const given = item.latest_events.length > 0
-  const offered = !given || item.active
+  const canDelete = !given || !item.active
+  // What goes with it, to say so before it does.
+  const events = useLoad<CareEvent[]>(given && canDelete ? `/care-events?care_item_id=${item.id}` : null)
 
-  // A refused delete can leave nothing to offer, and still has to be explained.
-  if (!offered && submit.problem === null) return null
+  if (given && canDelete) {
+    if (events.error) return <LoadError error={events.error} reload={events.reload} />
+    if (!events.data) return null
+  }
+  const { text, hasOwnFiles } = whatGoes(events.data ?? [])
 
   function stop() {
     setAsking(null)
@@ -384,15 +456,15 @@ function StopOrDelete({
     )
   }
 
-  function remove() {
+  function remove(paperwork: 'keep' | 'delete') {
     setAsking(null)
     void submit.run(
       async () => {
         try {
-          await send('DELETE', `/care-items/${item.id}`)
+          await deleteOnce(`/care-items/${item.id}`, `?paperwork=${paperwork}`)
         } catch (error) {
-          // It has been logged since this screen loaded. Reloading offers to stop instead.
-          if (error instanceof ApiError && error.status === 409) await reload()
+          // It has been logged or tracked again since. Reloading offers to stop instead.
+          if (isConflict(error)) await reload()
           throw error
         }
       },
@@ -403,27 +475,39 @@ function StopOrDelete({
   return (
     <div ref={submit.ref} className="form delete-record">
       <FormProblem submit={submit} />
-      {offered && (
-        <button
-          type="button"
-          className={given ? 'button quiet' : 'button danger'}
-          disabled={saving || submit.blocked}
-          onClick={() => {
-            if (!given) setAsking('delete')
-            // It saves the item as it was, so anything typed above would be lost.
-            else if (form.current?.unsaved()) setAsking('stop')
-            else stop()
-          }}
-        >
-          {given ? 'Stop tracking' : 'Delete'}
-        </button>
-      )}
-      {asking === 'delete' && (
+      <button
+        type="button"
+        className={canDelete ? 'button danger' : 'button quiet'}
+        disabled={saving || submit.blocked}
+        onClick={() => {
+          if (canDelete) setAsking('delete')
+          // It saves the item as it was, so anything typed above would be lost.
+          else if (form.current?.unsaved()) setAsking('stop')
+          else stop()
+        }}
+      >
+        {canDelete ? 'Delete' : 'Stop tracking'}
+      </button>
+      {asking === 'delete' && !given && (
         <ConfirmDialog
           title={`Delete ${item.name}?`}
           text="Nothing was logged for it, so no records go with it."
           confirmLabel="Delete"
-          onConfirm={remove}
+          onConfirm={() => remove('keep')}
+          onCancel={() => setAsking(null)}
+        />
+      )}
+      {asking === 'delete' && given && (
+        <ConfirmDialog
+          title={`Delete ${item.name} for good?`}
+          text={text}
+          confirmLabel="Delete for good"
+          onConfirm={() => remove(hasOwnFiles ? 'delete' : 'keep')}
+          other={
+            hasOwnFiles
+              ? { label: 'Delete, but keep the paperwork', run: () => remove('keep') }
+              : undefined
+          }
           onCancel={() => setAsking(null)}
         />
       )}
@@ -438,4 +522,23 @@ function StopOrDelete({
       )}
     </div>
   )
+}
+
+/** What goes with an item that has these records. A file that others have too stays with them. */
+function whatGoes(events: CareEvent[]): { text: string; hasOwnFiles: boolean } {
+  const here = new Map<number, { file: DocumentInfo; uses: number }>()
+  for (const { document: file } of events) {
+    if (file) here.set(file.id, { file, uses: (here.get(file.id)?.uses ?? 0) + 1 })
+  }
+  const files = [...here.values()]
+  const own = files.filter(({ file, uses }) => file.uses === uses).length
+  const records = events.length === 1 ? 'record' : count(events.length, 'record')
+  const sentences = [
+    own > 0
+      ? `Its ${records} and ${count(own, 'file')} go too.`
+      : `Its ${records} ${events.length === 1 ? 'goes' : 'go'} too.`,
+    files.length > own && 'A file that other records have stays.',
+    "This can't be undone.",
+  ]
+  return { text: sentences.filter(Boolean).join(' '), hasOwnFiles: own > 0 }
 }

@@ -2244,6 +2244,33 @@ main:has(> .settings) {
   margin-top: -12px;
 }
 
+/* The question that wants a name typed. */
+.type-name,
+.type-name .stacked {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 16px;
+  min-width: 0;
+}
+
+.type-name .stacked {
+  gap: 8px;
+}
+
+.type-name label {
+  overflow-wrap: anywhere;
+}
+
+.type-name input {
+  min-height: 56px;
+  padding: 0 16px;
+  border: 1px solid var(--muted);
+  border-radius: 16px;
+  background: var(--raised);
+  color: var(--text);
+}
+
 .thumbnail {
   display: block;
   flex: none;

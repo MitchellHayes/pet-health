@@ -1,5 +1,7 @@
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router'
+import { useEffect, useState } from 'react'
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router'
 
+import { apiFetch } from './api'
 import { Layout } from './components/Layout'
 import { MessageProvider } from './components/Message'
 import { Add } from './screens/Add'
@@ -49,10 +51,43 @@ export default function App() {
   )
 }
 
-/** With no dogs there is nothing to show, so every screen leads to setup. */
+/**
+ * With no dogs there is nothing to show, so every screen leads to setup. If there are some in the
+ * archive it leads to Settings, which can restore them.
+ */
 function NeedsDog() {
+  const { pathname } = useLocation()
   const { data, error } = useLoad<Dog[]>('/dogs')
-  if (data?.length === 0) return <Navigate to="/setup" replace />
+  const isEmpty = data?.length === 0
+  const hasArchived = useHasArchived(isEmpty ? data : undefined)
+  const inSettings = pathname.startsWith('/settings')
+  if (isEmpty) {
+    if (hasArchived === false) return <Navigate to="/setup" replace />
+    if (hasArchived && !inSettings) return <Navigate to="/settings" replace />
+    // Settings stays while this loads, or archiving the last dog would take its screen away.
+    if (hasArchived === undefined && !inSettings) return null
+  }
   // After a failure the screen is shown anyway, and says what is wrong itself.
   return data || error ? <Outlet /> : null
+}
+
+/**
+ * Whether there are dogs in the archive, asked each time `/dogs` has answered with none. Only
+ * then, and not with `useLoad`: reloading both at once after a dog is restored could show for a
+ * moment that there is none in either. Null if it can't be read.
+ */
+function useHasArchived(none: Dog[] | undefined): boolean | null | undefined {
+  const [found, setFound] = useState<boolean | null>()
+  useEffect(() => {
+    if (!none) return setFound(undefined)
+    let isCurrent = true
+    apiFetch<Dog[]>('/dogs?archived=true').then(
+      (dogs) => isCurrent && setFound(dogs.length > 0),
+      () => isCurrent && setFound(null),
+    )
+    return () => {
+      isCurrent = false
+    }
+  }, [none])
+  return found
 }

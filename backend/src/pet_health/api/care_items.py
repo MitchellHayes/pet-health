@@ -3,11 +3,12 @@
 from datetime import date, datetime
 from typing import Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pet_health.api.common import (
+    DataDir,
     Day,
     FilterId,
     Id,
@@ -20,16 +21,16 @@ from pet_health.api.common import (
     all_required,
     check_due,
     check_past,
-    delete,
     find,
     find_dog,
     invalid,
     refuse_taken,
 )
-from pet_health.api.documents import DocumentOut
+from pet_health.api.documents import DocumentOut, Paperwork
 from pet_health.care import latest_events, recalculate
 from pet_health.db import reading, writing
-from pet_health.models import CareEvent, CareItem
+from pet_health.models import CareEvent, CareItem, Dog
+from pet_health.paperwork import record_deleted, writing_files
 from pet_health.rules import Status, status_of, suggest_next_due
 
 router = APIRouter(prefix="/api/care-items")
@@ -130,9 +131,12 @@ def list_items(
     today: Today,
     dog_id: FilterId = None,
 ) -> list[ItemOut]:
+    """Of one dog, or of every dog that isn't archived."""
     query = select(CareItem).order_by(CareItem.id)
     if dog_id is not None:
         query = query.where(CareItem.dog_id == dog_id)
+    else:
+        query = query.join(Dog).where(~Dog.archived)
     with reading(sessions) as session:
         return [_out(session, item, today) for item in session.scalars(query)]
 
@@ -190,10 +194,22 @@ def change_item(id: PathId, body: ItemChange, sessions: Sessions, today: Today) 
 
 
 @router.delete("/{id}", status_code=204)
-def remove_item(id: PathId, sessions: Sessions) -> None:
-    with writing(sessions) as session:
+def remove_item(
+    id: PathId, sessions: Sessions, data_dir: DataDir, paperwork: Paperwork = "keep"
+) -> None:
+    """Deletes it with its records. One that has any must no longer be tracked."""
+    with writing_files(sessions, data_dir) as session:
         item = find(session, CareItem, id, "care item")
-        delete(session, item, "This item has been logged. Stop tracking it instead.")
+        events = session.scalars(select(CareEvent).where(CareEvent.care_item_id == id)).all()
+        if events and item.active:
+            raise HTTPException(409, "This item has been logged. Stop tracking it first.")
+        # A file goes only if no other record has it, so all of these go first.
+        files = {event.document_id for event in events}
+        for event in events:
+            session.delete(event)
+        for document_id in files:
+            record_deleted(session, document_id, keep=paperwork == "keep")
+        session.delete(item)
 
 
 @router.get("/{id}/suggested-next-due")

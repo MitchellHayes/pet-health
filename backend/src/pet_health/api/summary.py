@@ -101,6 +101,6 @@ def read_summary(sessions: Sessions, today: Today) -> SummaryOut:
                     needs_date=_needs_date(session, dog),
                     latest_weight=_latest_weight(session, dog),
                 )
-                for dog in session.scalars(select(Dog).order_by(Dog.id))
+                for dog in session.scalars(select(Dog).where(~Dog.archived).order_by(Dog.id))
             ]
         )

@@ -39,18 +39,21 @@ async function call<T>(
   return (response.status() === 204 ? undefined : await response.json()) as T
 }
 
-/** Deletes every record. What others depend on goes last, or the API refuses. */
+/** Deletes every dog, and with it everything there is. Only an archived dog can be deleted. */
 export async function reset(request: APIRequestContext): Promise<void> {
-  for (const path of ['/care-events', '/care-items', '/visits', '/weights', '/documents', '/dogs']) {
-    for (const { id } of await call<{ id: number }[]>(request, 'GET', path)) {
-      await call(request, 'DELETE', `${path}/${id}`)
-    }
+  for (const dog of await call<Dog[]>(request, 'GET', '/dogs')) await archive(request, dog)
+  for (const { id } of await call<Dog[]>(request, 'GET', '/dogs?archived=true')) {
+    await call(request, 'DELETE', `/dogs/${id}`)
   }
+}
+
+export function archive(request: APIRequestContext, { id }: Dog): Promise<Dog> {
+  return call(request, 'PUT', `/dogs/${id}/archived`, { archived: true })
 }
 
 export function addDog(
   request: APIRequestContext,
-  fields: Partial<Omit<Dog, 'id' | 'photo_document_id'>> = {},
+  fields: Partial<Omit<Dog, 'id' | 'photo_document_id' | 'archived'>> = {},
 ): Promise<Dog> {
   const defaults = { name: 'Takumi', sex: 'male', breed: 'Mixed' }
   return call(request, 'POST', '/dogs', { ...defaults, ...fields })

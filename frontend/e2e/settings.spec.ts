@@ -407,7 +407,7 @@ test('editing a name keeps the other fields, as they are now', async ({ page, re
   ])
 })
 
-test('an item with records is stopped, not deleted', async ({ page, request }) => {
+test('an item with records is stopped before it can be deleted', async ({ page, request }) => {
   const { item, day } = await seedMed(request)
   const event = await addEvent(request, { care_item_id: item.id, given_on: day })
   await page.goto(`/settings/items/${item.id}`)
@@ -555,7 +555,7 @@ test('a refused delete says why and offers to stop tracking', async ({ page, req
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
 
   await expect(page.getByRole('alert')).toHaveText(
-    'This item has been logged. Stop tracking it instead.',
+    'This item has been logged. Stop tracking it first.',
   )
   await expect(button(page, 'Stop tracking')).toBeVisible()
   await expect(button(page, 'Delete')).toHaveCount(0)

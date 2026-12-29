@@ -1,12 +1,12 @@
 import { type ReactNode, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
-import { ApiError, apiFetch, mayHaveHappened, send, SessionExpiredError } from '../api'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { EditHeader } from '../components/FormHeader'
 import { LoadError } from '../components/LoadError'
 import { useMessage } from '../components/Message'
 import { longDay } from '../dates'
+import { deleteOnce, isMissing } from '../forms/deleteOnce'
 import { EventForm } from '../forms/EventForm'
 import { FormProblem, useSubmit } from '../forms/useSubmit'
 import { VisitForm } from '../forms/VisitForm'
@@ -204,26 +204,8 @@ function DeleteRecord({
     void submit.run(() => remove(files), () => onDeleted(deleted), { gone })
   }
 
-  async function remove(files: 'keep' | 'delete') {
-    try {
-      await send('DELETE', files === 'delete' ? `${path}?paperwork=delete` : path)
-      return
-    } catch (error) {
-      // Already gone, which is what was wanted.
-      if (isMissing(error)) return
-      if (!mayHaveHappened(error)) throw error
-      unsure.current = true
-    }
-    try {
-      await apiFetch(path)
-    } catch (error) {
-      if (isMissing(error)) return
-      if (error instanceof SessionExpiredError) throw error
-      throw new Error("Couldn't confirm it was deleted. Try again when you are back online.")
-    }
-    // The server may not be done with it yet, so this is all that can be said.
-    throw new Error("Couldn't confirm it was deleted, and it is still here so far. Try again.")
-  }
+  const remove = (files: 'keep' | 'delete') =>
+    deleteOnce(path, files === 'delete' ? '?paperwork=delete' : '', () => (unsure.current = true))
 
   /** The person has moved on, so how it went can only be said in a message. */
   function gone(error?: unknown) {
@@ -268,11 +250,6 @@ function DeleteRecord({
       )}
     </div>
   )
-}
-
-/** Whether there is nothing at the address. One that can't be an id at all is refused with 422. */
-function isMissing(error: unknown): boolean {
-  return error instanceof ApiError && (error.status === 404 || error.status === 422)
 }
 
 function capital(text: string): string {
