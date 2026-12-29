@@ -7,7 +7,7 @@ def new_visit(dog: dict, visited_on: str = "2027-03-01", **fields) -> dict:
     return {"dog_id": dog["id"], "visited_on": visited_on} | fields
 
 
-CHANGEABLE = ("visited_on", "clinic", "reason", "notes")
+CHANGEABLE = ("visited_on", "clinic", "reason", "notes", "document_id")
 
 
 def change_of(visit: dict, **fields) -> dict:
@@ -31,7 +31,7 @@ def test_crud(api, dog):
     created = api.post("/api/visits", json=new)
     assert created.status_code == 201
     visit = created.json()
-    assert visit == new | {"id": visit["id"], "document_id": None}
+    assert visit == new | {"id": visit["id"], "document_id": None, "document": None}
     url = f"/api/visits/{visit['id']}"
 
     assert api.get("/api/visits").json() == [visit]

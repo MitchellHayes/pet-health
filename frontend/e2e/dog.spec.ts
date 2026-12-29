@@ -40,7 +40,7 @@ async function add<T>(request: APIRequestContext, path: string, data: unknown): 
 
 /** What a PUT of the event replaces. */
 function eventBody(event: CareEvent) {
-  const { id: _, care_item_id: _item, document_id: _document, created_by: _by, created_at: _at, ...body } = event
+  const { id: _, care_item_id: _item, document: _document, created_by: _by, created_at: _at, ...body } = event
   return body
 }
 
@@ -665,6 +665,7 @@ test('saving a visit or weight keeps what the other person changed', async ({ pa
     clinic: null,
     reason: 'Limping',
     notes: 'Rest',
+    document_id: null,
   })
   await button(page, 'Save').click()
   await expect(message(page)).toHaveText('Visit saved for Takumi')

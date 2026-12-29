@@ -66,7 +66,7 @@ export function addItem(
   return call(request, 'POST', '/care-items', { kind: 'shot', ...fields })
 }
 
-type EventFields = Omit<CareEvent, 'id' | 'document_id' | 'created_by' | 'created_at'>
+type EventFields = Omit<CareEvent, 'id' | 'document_id' | 'document' | 'created_by' | 'created_at'>
 
 export function addEvent(
   request: APIRequestContext,
@@ -77,7 +77,7 @@ export function addEvent(
 
 export function addVisit(
   request: APIRequestContext,
-  fields: Pick<Visit, 'dog_id' | 'visited_on'> & Partial<Omit<Visit, 'id' | 'document_id'>>,
+  fields: Pick<Visit, 'dog_id' | 'visited_on'> & Partial<Omit<Visit, 'id' | 'document_id' | 'document'>>,
 ): Promise<Visit> {
   return call(request, 'POST', '/visits', fields)
 }

@@ -3,10 +3,11 @@
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 
 from pet_health.api.common import (
+    DataDir,
     Day,
     Input,
     Name,
@@ -21,7 +22,8 @@ from pet_health.api.common import (
     refuse_taken,
 )
 from pet_health.db import reading, writing
-from pet_health.models import Dog
+from pet_health.models import Dog, Document
+from pet_health.paperwork import delete_leftovers_of_dog, writing_files
 
 router = APIRouter(prefix="/api/dogs")
 
@@ -86,7 +88,11 @@ def change_dog(id: PathId, body: DogChange, sessions: Sessions, today: Today) ->
 
 
 @router.delete("/{id}", status_code=204)
-def remove_dog(id: PathId, sessions: Sessions) -> None:
-    with writing(sessions) as session:
+def remove_dog(id: PathId, sessions: Sessions, data_dir: DataDir) -> None:
+    with writing_files(sessions, data_dir) as session:
         dog = find(session, Dog, id, "dog")
+        delete_leftovers_of_dog(session, id)
+        kept = select(Document.id).where(Document.dog_id == id, Document.uses == 0)
+        if session.scalar(kept.limit(1)) is not None:
+            raise HTTPException(409, "This dog still has paperwork. Delete that first.")
         delete(session, dog, "This dog still has records. Delete those first.")

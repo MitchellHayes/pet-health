@@ -112,6 +112,7 @@ def test_last_given_is_the_first_record(api, dog):
         "clinic": None,
         "notes": None,
         "document_id": None,
+        "document": None,
         "created_by": "a@example.com",
         "created_at": "2027-03-10T17:00:00Z",
     }
@@ -225,6 +226,7 @@ def test_latest_events_are_every_event_of_the_latest_day(app, api, shot):
         "clinic": None,
         "notes": None,
         "document_id": None,
+        "document": None,
         "created_by": "a@example.com",
         "created_at": "2027-03-10T17:00:00Z",
     }

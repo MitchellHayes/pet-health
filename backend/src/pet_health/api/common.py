@@ -3,6 +3,7 @@
 import re
 from collections.abc import Iterable
 from datetime import date, timedelta
+from pathlib import Path as FilePath
 from typing import Annotated, get_type_hints
 from zoneinfo import ZoneInfo
 
@@ -89,6 +90,7 @@ def _optional_text(max_length: int):
 
 Day = Annotated[date, BeforeValidator(_written_as_a_day)]
 Name = _text(100, min_length=1)
+FileName = _text(255, min_length=1)
 ShortText = _optional_text(200)
 Notes = _optional_text(5000)
 # An id sent in a body, one taken from the path, and one that a list can be filtered by.
@@ -101,6 +103,10 @@ def _sessions(request: Request) -> sessionmaker[Session]:
     return request.app.state.sessions
 
 
+def _data_dir(request: Request) -> FilePath:
+    return request.app.state.settings.data_dir
+
+
 def _today(request: Request) -> date:
     """The date where the dogs live, which near midnight is not the date in UTC."""
     time_zone = ZoneInfo(request.app.state.settings.tz)
@@ -108,6 +114,7 @@ def _today(request: Request) -> date:
 
 
 Sessions = Annotated[sessionmaker[Session], Depends(_sessions)]
+DataDir = Annotated[FilePath, Depends(_data_dir)]
 Today = Annotated[date, Depends(_today)]
 
 

@@ -10,10 +10,12 @@ from sqlalchemy import (
     MetaData,
     TypeDecorator,
     false,
+    func,
+    select,
     text,
     true,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column, relationship
 
 NAMING_CONVENTION = {
     "ix": "ix_%(table_name)s_%(column_0_N_name)s",
@@ -119,6 +121,7 @@ class CareEvent(Base):
     clinic: Mapped[str | None]
     notes: Mapped[str | None]
     document_id: Mapped[int | None] = _document_id()
+    document: Mapped["Document | None"] = relationship()
     created_by: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
 
@@ -134,6 +137,7 @@ class Visit(Base):
     reason: Mapped[str | None]
     notes: Mapped[str | None]
     document_id: Mapped[int | None] = _document_id()
+    document: Mapped["Document | None"] = relationship()
 
 
 class Weight(Base):
@@ -163,6 +167,19 @@ class Document(Base):
     # Whether the owner kept it after deleting its record.
     kept: Mapped[bool] = mapped_column(server_default=false())
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
+def _count_using(model: type[Base], column):
+    query = select(func.count(model.id)).where(column == Document.id)
+    return query.correlate(Document.__table__).scalar_subquery()
+
+
+# How many records have this document. Worked out by each query that loads one.
+Document.uses = column_property(
+    _count_using(CareEvent, CareEvent.document_id)
+    + _count_using(Visit, Visit.document_id)
+    + _count_using(Dog, Dog.photo_document_id)
+)
 
 
 class CalendarFeed(Base):

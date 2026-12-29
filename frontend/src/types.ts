@@ -26,6 +26,7 @@ export type CareEvent = {
   clinic: string | null
   notes: string | null
   document_id: number | null
+  document: DocumentInfo | null
   created_by: string
   created_at: string
 }
@@ -54,6 +55,7 @@ export type Visit = {
   reason: string | null
   notes: string | null
   document_id: number | null
+  document: DocumentInfo | null
 }
 
 export type Weight = {
@@ -90,4 +92,22 @@ export type Today = {
   needs_date: Entry[]
   upcoming: Entry[]
   next_later: Entry | null
+}
+
+/** An uploaded photo or PDF. Several records may share one. */
+export type DocumentInfo = {
+  id: number
+  dog_id: number
+  original_name: string
+  mime_type: string
+  size: number
+  sha256: string
+  /** How many pages it has, and how many of the first ones have a picture. */
+  pages: number
+  images: number
+  /** Whether it was kept after its record was deleted. */
+  kept: boolean
+  /** How many records have it. */
+  uses: number
+  created_at: string
 }

@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from pet_health.app import create_app
 from pet_health.config import Settings
-from pet_health.db import make_engine, migrate
+from pet_health.db import make_engine, migrate, prepare_data_dir
 from pet_health.models import CalendarFeed
 
 FEED_SECRET = "s" * 43
@@ -131,7 +131,7 @@ def now() -> FakeClock:
 @pytest.fixture
 def app(settings, fake_keys, now):
     """The real app on a migrated database, with a feed secret and some probe routes."""
-    settings.data_dir.mkdir()
+    prepare_data_dir(settings.data_dir)
     app = create_app(settings, fetch=fake_keys, now=now)
     migrate(app.state.engine)
     with app.state.sessions.begin() as session:

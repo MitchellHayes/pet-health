@@ -26,6 +26,7 @@ from pet_health.api.common import (
     invalid,
     refuse_taken,
 )
+from pet_health.api.documents import DocumentOut
 from pet_health.care import latest_events, recalculate
 from pet_health.db import reading, writing
 from pet_health.models import CareEvent, CareItem
@@ -76,6 +77,7 @@ class EventOut(Output):
     clinic: str | None
     notes: str | None
     document_id: int | None
+    document: DocumentOut | None
     created_by: str
     created_at: datetime
 

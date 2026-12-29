@@ -17,6 +17,7 @@
 1. **Deleting a record asks what to do with its paperwork:** delete both, or keep the paperwork.
 2. **After a restart, the app opens on Today and offers `Continue`** if a form was left half filled in the last day.
 3. **Dog photos wait** for a later step.
+4. **One file can belong to several records,** and several vaccines can be logged at once from one file. A vet's vaccine history lists many on one page. Decided on 2026-12-28, after task 1.
 
 ## Global Constraints
 
@@ -41,6 +42,8 @@
 - **Uploads never attached to a record are deleted after two days.** Drafts last one day. The check runs at each upload, because nothing runs on a schedule until step 5.
 - **Kept paperwork is listed on the dog's profile,** under `Other paperwork`, where it can be viewed or deleted. Otherwise nobody could find it again.
 - **Replacing or removing a file deletes the old one,** once the form is saved. Undo right after saving deletes the record and its new file without asking.
+- **A shared file is deleted only once nothing uses it.** Kept paperwork is deleted only when someone asks, even if it was attached to a record again since.
+- **Several vaccines are saved all together or not at all,** in one request, so a lost connection can't leave half a page logged. Each due date is typed in from the paperwork. Reading them from the file is phase 4.
 - **Attachments go on vaccines, meds and visits,** one per record. Several pages belong in one PDF, which the iPhone's scanner makes.
 - **At most 10 pages get images.** Beyond that the viewer says `Showing 10 of 14 pages` and offers the original.
 - **The proof answer includes the time zone,** so the phone's "today" matches the server's even while travelling.
@@ -123,28 +126,31 @@ frontend/
 
 **Files:**
 - Create: `backend/src/pet_health/api/documents.py`
-- Modify: `backend/src/pet_health/api/{__init__,care_events,care_items,visits,dogs}.py`
+- Create: `backend/src/pet_health/paperwork.py`, the rules for linking and deleting
+- Modify: `backend/src/pet_health/models.py`, `backend/src/pet_health/api/{__init__,common,care_events,care_items,visits,dogs}.py`, `frontend/src/forms/{EventForm,VisitForm}.tsx`, whose edits must send `document_id` back
 - Test: `backend/tests/test_api_documents.py`, and the existing event, visit and dog tests
 
 **Interfaces:**
 
 | Request | Answer |
 | --- | --- |
-| `POST /api/documents?dog_id=1&name=rabies.pdf`, raw body | 201 `{id, dog_id, original_name, mime_type, size, sha256, pages, images, created_at}` |
+| `POST /api/documents?dog_id=1&name=rabies.pdf`, raw body | 201 `{id, dog_id, original_name, mime_type, size, sha256, pages, images, kept, uses, created_at}`. `uses` is how many records have it. |
 | `GET /api/documents/{id}` | the same |
 | `GET /api/documents/{id}/file` | the original, under its original name |
 | `GET /api/documents/{id}/pages/{n}` | the JPEG of page `n` |
-| `GET /api/documents?dog_id=1` | the kept ones that no record uses, newest first |
+| `GET /api/documents?dog_id=1` | those that a record uses or the owner kept, newest first |
 | `DELETE /api/documents/{id}` | 204, and records that used it have none |
-| `DELETE /api/care-events/{id}?paperwork=delete`, and the same for visits | 204, and its document is deleted too |
+| `DELETE /api/care-events/{id}?paperwork=delete`, and the same for visits | 204, and its document is deleted too, unless another record uses it |
+| `POST /api/care-events/batch`, `{events: [...]}` | 201 with the new events. All are saved, or none. |
 
-- Events and visits accept `document_id`, in `POST` and `PUT`. Event answers also include `document`, the row above or null.
+- Events and visits accept `document_id`, in `POST` and `PUT`. Event and visit answers also include `document`, the row above or null.
 
 **Rules**
 - Over 25 MB is a 413 with `Files can be up to 25 MB`, from `Content-Length` when it is honest and from counting bytes when it isn't.
 - A document must belong to the record's dog: otherwise 422 on `document_id` with `That file belongs to another dog`.
-- Deleting a record keeps its document and marks it `kept`, unless `paperwork=delete` is sent. Keeping is the default, so a request that leaves it out loses nothing.
-- Giving a record another file, or none, deletes the old document. No document is ever deleted this way while another record uses it. Files go only after the transaction commits, so a failure can leave a stray file but never a missing one.
+- Deleting the last record that uses a document keeps it and marks it `kept`, unless `paperwork=delete` is sent. Keeping is the default, so a request that leaves it out loses nothing.
+- Giving a record another file, or none, deletes the old document, unless the owner had kept it. No document is ever deleted this way while another record uses it. Files go only after the transaction commits, so a failure can leave a stray file but never a missing one.
+- A batch holds 1 to 50 events, each checked like a single one. A field error names the event by its place in the list. The same vaccine may be there twice, on different days.
 - Each upload also deletes documents over two days old that nothing uses and nobody kept, and folders in `uploads/` that old with no row.
 - Deleting a dog first deletes its leftover uploads. Kept paperwork blocks it, with `This dog still has paperwork. Delete that first.`
 - Files are sent with `X-Content-Type-Options: nosniff` and the stored type, never one from the request. Names with quotes, line breaks or non-English letters are safe in the header.
@@ -156,6 +162,8 @@ frontend/
   - If the database refuses the row, its files are gone.
   - A document linked while the clean-up runs is kept, and so is one the owner kept, however old.
   - Deleting a record with, without and with a wrong `paperwork` choice.
+  - Three records sharing a file: it stays until the last one lets go of it.
+  - A batch with one bad event saves none of them.
 - [ ] **Step 2: Run them and see them fail**
 - [ ] **Step 3: Implement.** Read the body in the async route, and do the rest in a thread.
 - [ ] **Step 4: Run all tests, then commit:** `feat: add document uploads`
@@ -170,16 +178,18 @@ frontend/
 
 **Interfaces:**
 - `Attach`: `{ dogId, value: DocumentInfo | null, onChange(next), onBusy(busy) }`
+- `isNew` in the draft says whether the file was uploaded by this form. Undo deletes only such a file.
 - Route `/documents/:id`, which shows the page images from top to bottom, with `Share original`.
 
 **Behavior**
 - The button says `Attach a photo or PDF`, as in the mockup. On a phone it offers the camera, the photo library and files.
+- If the dog has files already, `Use a file already uploaded` lists them by name and date, with a small picture of page 1.
 - While uploading: `Uploading…` with progress and `Cancel`. Saving waits for it. A failure keeps the rest of the form and offers `Try again`.
 - Once attached: a small picture of page 1, the file's name, `View` and `Remove`.
 - Files over 25 MB are refused on the phone, before anything is sent.
 - Switching to the other dog removes the attachment and says so.
 - The dog profile's history marks records that have paperwork, in words.
-- Deleting a record that has paperwork asks `Delete its paperwork too?`, naming the file, with `Delete both`, `Keep the paperwork` and `Cancel`. `Keep the paperwork` still deletes the record. A record without any asks as it does now.
+- Deleting a record that has paperwork asks `Delete its paperwork too?`, naming the file, with `Delete both`, `Keep the paperwork` and `Cancel`. `Keep the paperwork` still deletes the record. A record without any asks as it does now, and so does one whose paperwork other records use, which adds `Its paperwork stays on 4 other records.`
 - The dog profile lists kept files under `Other paperwork`, each with `View` and `Delete`. With none, the section isn't there.
 
 - [ ] **Step 1: Write the failing browser tests**
@@ -187,12 +197,40 @@ frontend/
   - Reloading after the upload keeps the attachment, and so does signing in again.
   - A lost upload answer can be retried, and only one file ends up linked.
   - Replace, remove, cancel, a refused file, and switching dog.
-  - Undo after saving deletes the file as well.
+  - Undo after saving deletes a file uploaded by that form, and leaves one that was there before.
+  - A second vaccine uses the same file without uploading it again.
   - Each of the three answers when deleting a record. A kept file can be viewed from the profile, then deleted.
   - `expectAccessible` and `expectWellBuilt` with a file attached, uploading and refused.
 - [ ] **Step 2: Run them and see them fail**
 - [ ] **Step 3: Implement**
 - [ ] **Step 4: Run everything, then commit:** `feat: attach photos and PDFs to records`
+
+---
+
+### Task 3b: Log several vaccines from one file
+
+**Files:**
+- Create: `frontend/src/screens/LogPage.tsx`, `frontend/e2e/log-page.spec.ts`
+- Modify: `frontend/src/App.tsx`, `frontend/src/forms/EventForm.tsx`, `frontend/src/screens/{Document,Dog}.tsx`
+
+**Behavior**
+- Once a file is attached to a new vaccine, the form offers `Log more vaccines from this page`. A file's own screen offers `Log vaccines from this page`.
+- Route `/documents/:id/log`. The page images stay in view above the form, and can be made larger.
+- One row per vaccine and day: `Vaccine`, `Date given`, `Next due`, and `Tag number` for rabies. `Clinic` is asked once, for all. `Add another` starts a row with the same date.
+- The same vaccine can have several rows, for doses on different days. A new vaccine can be added from the list, as on the Add screen.
+- `Next due` stays blank unless typed. Rows without one are counted before saving: `3 vaccines have no due date and will say "Date needed"`.
+- A dose already logged for that day is pointed out in its row. Rows can be removed.
+- `Save 5 vaccines` saves them all or none. `Undo` then deletes them all. If only some could be deleted, it says which are left and offers `Undo` again.
+- What was typed is kept as in every other form, through a reload or signing in again.
+
+- [ ] **Step 1: Write the failing browser tests**
+  - Eight doses of five vaccines from one page, all with the file attached, and their due dates right.
+  - One bad row saves nothing, and its field is the one marked.
+  - A lost answer doesn't log anything twice. Undo, also when it fails halfway.
+  - `expectAccessible` and `expectWellBuilt` with one row and with ten.
+- [ ] **Step 2: Run them and see them fail**
+- [ ] **Step 3: Implement**
+- [ ] **Step 4: Run everything, then commit:** `feat: log several vaccines from one file`
 
 ---
 

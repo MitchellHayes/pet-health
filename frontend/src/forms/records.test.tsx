@@ -35,7 +35,8 @@ const event: CareEvent = {
   duration_label: '1 month',
   clinic: 'Elm Street',
   notes: 'With food',
-  document_id: null,
+  document_id: 7,
+  document: null,
   created_by: 'a@example.com',
   created_at: '2027-01-31T12:00:00Z',
 }
@@ -46,7 +47,8 @@ const visit: Visit = {
   clinic: 'Elm Street',
   reason: 'Checkup',
   notes: null,
-  document_id: null,
+  document_id: 8,
+  document: null,
 }
 const weight: Weight = { id: 5, dog_id: 1, weighed_on: '2027-01-02', weight_lb: 18.4 }
 
@@ -127,6 +129,7 @@ test('changing a dose replaces the whole record, and keeps what the form does no
         duration_label: '1 month',
         clinic: 'Elm Street',
         notes: '',
+        document_id: 7,
       },
     },
   ])
@@ -175,7 +178,13 @@ test('changing a visit replaces the whole record', async () => {
     {
       method: 'PUT',
       url: '/api/visits/4',
-      body: { visited_on: '2027-01-02', clinic: 'Elm Street', reason: 'Limping', notes: '' },
+      body: {
+        visited_on: '2027-01-02',
+        clinic: 'Elm Street',
+        reason: 'Limping',
+        notes: '',
+        document_id: 8,
+      },
     },
   ])
   expect(onSaved).toHaveBeenCalledOnce()

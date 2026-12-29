@@ -13,7 +13,7 @@ def new_event(item: dict, given_on: str = "2027-03-01", **fields) -> dict:
 
 CHANGEABLE = (
     "given_on", "next_due_as_printed", "product", "lot_number", "tag_number",
-    "duration_label", "clinic", "notes",
+    "duration_label", "clinic", "notes", "document_id",
 )
 
 
@@ -50,6 +50,7 @@ def test_crud(api, shot, make_token, now):
     assert event == new | {
         "id": event["id"],
         "document_id": None,
+        "document": None,
         "created_by": "a@example.com",
         "created_at": "2027-03-10T17:00:00Z",
     }

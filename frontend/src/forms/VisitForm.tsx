@@ -46,7 +46,11 @@ export function VisitForm({
     event.preventDefault()
     if (!submit.validate(missingDay('visited_on', day))) return
     form.save(
-      (values, day, now) => ({ visited_on: day, ...values, ...(now ? {} : { dog_id: dogId }) }),
+      (values, day, now) => ({
+        visited_on: day,
+        ...values,
+        ...(now ? { document_id: now.document_id } : { dog_id: dogId }),
+      }),
       onSaved,
     )
   }

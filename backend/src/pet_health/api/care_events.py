@@ -1,13 +1,19 @@
 """The care events: each time a shot or med was given."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date
+from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from pet_health.api.care_items import EventOut
 from pet_health.api.common import (
+    DataDir,
     Day,
     FilterId,
     Id,
@@ -23,9 +29,11 @@ from pet_health.api.common import (
     find,
     invalid,
 )
+from pet_health.api.documents import Paperwork, check_document
 from pet_health.care import recalculate
 from pet_health.db import reading, writing
 from pet_health.models import CareEvent, CareItem
+from pet_health.paperwork import let_go, record_deleted, writing_files
 
 router = APIRouter(prefix="/api/care-events")
 
@@ -43,6 +51,8 @@ class EventFields(Input):
     duration_label: ShortText = None
     clinic: ShortText = None
     notes: Notes = None
+    # A document may be shared, as when one page lists several vaccines.
+    document_id: Id | None = None
 
 
 class EventChange(all_required(EventFields)):
@@ -58,6 +68,12 @@ class EventIn(EventFields):
     seen_ids: list[Id] | None = None
 
 
+class EventsIn(Input):
+    """Several new events, such as every vaccine on one page."""
+
+    events: Annotated[list[EventIn], Field(min_length=1, max_length=50)]
+
+
 def _check(body: EventFields, today: date) -> None:
     """The checks that depend on more than one field, or on today."""
     check_past("given_on", body.given_on, today)
@@ -67,7 +83,7 @@ def _check(body: EventFields, today: date) -> None:
         raise invalid("next_due_as_printed", "Must be after the date it was given")
 
 
-def _refuse_unseen(session: Session, body: EventIn) -> None:
+def _refuse_unseen(session: Session, body: EventIn, what: str = "") -> None:
     """Answers 409 if the day has an event that the user hasn't been shown."""
     if body.seen_ids is None:
         return
@@ -75,7 +91,41 @@ def _refuse_unseen(session: Session, body: EventIn) -> None:
         CareEvent.care_item_id == body.care_item_id, CareEvent.given_on == body.given_on
     )
     if not set(session.scalars(of_day)).issubset(body.seen_ids):
-        raise HTTPException(409, "Something else is already logged for that day")
+        raise HTTPException(409, f"Something else is already logged for {what}that day")
+
+
+def _find_item(session: Session, body: EventIn) -> CareItem:
+    """The item to log, once its document is known to be for the same dog."""
+    item = session.get(CareItem, body.care_item_id)
+    if item is None:
+        raise invalid("care_item_id", "That care item no longer exists")
+    check_document(session, body.document_id, item.dog_id)
+    return item
+
+
+def _add(session: Session, body: EventIn, request: Request) -> CareEvent:
+    event = CareEvent(
+        **body.model_dump(exclude={"seen_ids"}),
+        created_by=request.state.user_email,
+        created_at=request.app.state.now(),
+    )
+    session.add(event)
+    _recalculate_item(session, event.care_item_id)
+    return event
+
+
+@contextmanager
+def _in_event(index: int) -> Iterator[None]:
+    """Makes a field error say which event of a batch it is about."""
+    try:
+        yield
+    except RequestValidationError as error:
+        raise RequestValidationError(
+            [
+                {**each, "loc": ("body", "events", index, *each["loc"][1:])}
+                for each in error.errors()
+            ]
+        ) from None
 
 
 def _recalculate_item(session: Session, item_id: int) -> None:
@@ -104,17 +154,29 @@ def list_events(
 def add_event(body: EventIn, request: Request, sessions: Sessions, today: Today) -> EventOut:
     _check(body, today)
     with writing(sessions) as session:
-        if session.get(CareItem, body.care_item_id) is None:
-            raise invalid("care_item_id", "That care item no longer exists")
+        _find_item(session, body)
         _refuse_unseen(session, body)
-        event = CareEvent(
-            **body.model_dump(exclude={"seen_ids"}),
-            created_by=request.state.user_email,
-            created_at=request.app.state.now(),
-        )
-        session.add(event)
-        _recalculate_item(session, event.care_item_id)
-        return EventOut.model_validate(event)
+        return EventOut.model_validate(_add(session, body, request))
+
+
+@router.post("/batch", status_code=201)
+def add_events(
+    body: EventsIn, request: Request, sessions: Sessions, today: Today
+) -> list[EventOut]:
+    """Saves all of them, or none if there is anything wrong with one."""
+    listed = set()
+    with writing(sessions) as session:
+        # Everything is checked before anything is added, so these can't count each other.
+        for index, event in enumerate(body.events):
+            with _in_event(index):
+                _check(event, today)
+                item = _find_item(session, event)
+                if (item.id, event.given_on) in listed:
+                    raise invalid("given_on", "This vaccine is in the list twice for that day")
+            listed.add((item.id, event.given_on))
+            _refuse_unseen(session, event, f"{item.name} ")
+        added = [_add(session, event, request) for event in body.events]
+        return [EventOut.model_validate(event) for event in added]
 
 
 @router.get("/{id}")
@@ -124,19 +186,28 @@ def read_event(id: PathId, sessions: Sessions) -> EventOut:
 
 
 @router.put("/{id}")
-def change_event(id: PathId, body: EventChange, sessions: Sessions, today: Today) -> EventOut:
+def change_event(
+    id: PathId, body: EventChange, sessions: Sessions, today: Today, data_dir: DataDir
+) -> EventOut:
     _check(body, today)
-    with writing(sessions) as session:
+    with writing_files(sessions, data_dir) as session:
         event = find(session, CareEvent, id, "record")
+        dog_id = session.get_one(CareItem, event.care_item_id).dog_id
+        check_document(session, body.document_id, dog_id)
+        old = event.document_id
         for field, value in body.model_dump().items():
             setattr(event, field, value)
         _recalculate_item(session, event.care_item_id)
+        let_go(session, old)
         return EventOut.model_validate(event)
 
 
 @router.delete("/{id}", status_code=204)
-def remove_event(id: PathId, sessions: Sessions) -> None:
-    with writing(sessions) as session:
+def remove_event(
+    id: PathId, sessions: Sessions, data_dir: DataDir, paperwork: Paperwork = "keep"
+) -> None:
+    with writing_files(sessions, data_dir) as session:
         event = find(session, CareEvent, id, "record")
         session.delete(event)
         _recalculate_item(session, event.care_item_id)
+        record_deleted(session, event.document_id, keep=paperwork == "keep")

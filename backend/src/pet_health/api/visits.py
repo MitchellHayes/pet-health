@@ -6,6 +6,7 @@ from fastapi import APIRouter
 from sqlalchemy import select
 
 from pet_health.api.common import (
+    DataDir,
     Day,
     FilterId,
     Id,
@@ -21,8 +22,10 @@ from pet_health.api.common import (
     find,
     find_dog,
 )
+from pet_health.api.documents import DocumentOut, Paperwork, check_document
 from pet_health.db import reading, writing
 from pet_health.models import Visit
+from pet_health.paperwork import let_go, record_deleted, writing_files
 
 router = APIRouter(prefix="/api/visits")
 
@@ -34,6 +37,7 @@ class VisitFields(Input):
     clinic: ShortText = None
     reason: ShortText = None
     notes: Notes = None
+    document_id: Id | None = None
 
 
 class VisitChange(all_required(VisitFields)):
@@ -53,8 +57,8 @@ class VisitOut(Output):
     clinic: str | None
     reason: str | None
     notes: str | None
-    # Returned only: it isn't in VisitIn, so a request can't set it.
     document_id: int | None
+    document: DocumentOut | None
 
 
 @router.get("")
@@ -75,6 +79,7 @@ def add_visit(body: VisitIn, sessions: Sessions, today: Today) -> VisitOut:
     check_past("visited_on", body.visited_on, today)
     with writing(sessions) as session:
         find_dog(session, body.dog_id)
+        check_document(session, body.document_id, body.dog_id)
         visit = Visit(**body.model_dump())
         session.add(visit)
         session.flush()
@@ -88,17 +93,26 @@ def read_visit(id: PathId, sessions: Sessions) -> VisitOut:
 
 
 @router.put("/{id}")
-def change_visit(id: PathId, body: VisitChange, sessions: Sessions, today: Today) -> VisitOut:
+def change_visit(
+    id: PathId, body: VisitChange, sessions: Sessions, today: Today, data_dir: DataDir
+) -> VisitOut:
     check_past("visited_on", body.visited_on, today)
-    with writing(sessions) as session:
+    with writing_files(sessions, data_dir) as session:
         visit = find(session, Visit, id, "visit")
+        check_document(session, body.document_id, visit.dog_id)
+        old = visit.document_id
         for field, value in body.model_dump().items():
             setattr(visit, field, value)
         session.flush()
+        let_go(session, old)
         return VisitOut.model_validate(visit)
 
 
 @router.delete("/{id}", status_code=204)
-def remove_visit(id: PathId, sessions: Sessions) -> None:
-    with writing(sessions) as session:
-        session.delete(find(session, Visit, id, "visit"))
+def remove_visit(
+    id: PathId, sessions: Sessions, data_dir: DataDir, paperwork: Paperwork = "keep"
+) -> None:
+    with writing_files(sessions, data_dir) as session:
+        visit = find(session, Visit, id, "visit")
+        session.delete(visit)
+        record_deleted(session, visit.document_id, keep=paperwork == "keep")

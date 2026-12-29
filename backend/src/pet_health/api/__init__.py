@@ -7,6 +7,7 @@ from pet_health.api import (
     care_events,
     care_items,
     common,
+    documents,
     dogs,
     session,
     today,
@@ -21,6 +22,7 @@ def add_routes(app: FastAPI) -> None:
     app.include_router(care_items.router)
     app.include_router(care_events.router)
     app.include_router(visits.router)
+    app.include_router(documents.router)
     app.include_router(weights.router)
     app.include_router(today.router)
     app.include_router(session.router)

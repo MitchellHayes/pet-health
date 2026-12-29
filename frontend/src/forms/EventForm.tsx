@@ -175,7 +175,7 @@ export function EventForm({
         clinic: text('clinic', kind === 'shot'),
         notes: values.notes,
         ...(now
-          ? {}
+          ? { document_id: now.document_id }
           : {
               care_item_id: item!.id,
               // The server refuses if the day has others, which the person hasn't been told of.
