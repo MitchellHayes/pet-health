@@ -53,7 +53,7 @@ const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) 
       await expect(page.getByRole('heading', { name: 'Needs a due date' })).toBeVisible()
     },
   ],
-  ['Add, opened from the tab bar', () => '/add', (page) => expect(page.getByLabel('Vaccine')).toBeVisible()],
+  ['Add, opened from the tab bar', () => '/add', hasFiles],
   ['a new vaccine', ({ rabies }) => `/add?item=${rabies.id}`, openDetails],
   ['a new dose', ({ drops }) => `/add?item=${drops.id}`, openDetails],
   ['a new visit', () => '/add?type=visit', hasFiles],

@@ -171,7 +171,7 @@ test('several overdue things are counted, each with its own button', async ({ pa
   await expect(page.getByRole('link', { name: /^Log the/ })).toHaveCount(0)
 })
 
-test('the date, a ring for each dog and the way to Settings', async ({ page, request }) => {
+test('the date, a tile for each dog and the way to Settings', async ({ page, request }) => {
   const day = await today(request)
   const takumi = await addDog(request)
   const enzo = await addDog(request, { name: 'Enzo' })
@@ -192,18 +192,53 @@ test('the date, a ring for each dog and the way to Settings', async ({ page, req
     timeZone: 'UTC',
   }).format(new Date(day))
   await expect(page.getByText(written, { exact: true })).toBeVisible()
-  const ring = page.getByRole('link', { name: 'Takumi, 1 of 2 vaccines current', exact: true })
-  await expect(ring).toHaveAttribute('href', `/dogs/${takumi.id}`)
-  await expect(ring).toContainText('1 of 2 vaccines current')
+  const tile = page.getByRole('link', { name: 'Takumi, 1 of 2 current', exact: true })
+  await expect(tile).toHaveAttribute('href', `/dogs/${takumi.id}`)
+  await expect(tile).toContainText('1 of 2 current')
   const empty = page.getByRole('link', { name: 'Enzo, No vaccines yet', exact: true })
   await expect(empty).toHaveAttribute('href', `/dogs/${enzo.id}`)
   await expect(empty).toContainText('No vaccines yet')
-  await ring.click()
+  await tile.click()
   await expect(heading(page)).toHaveText('Takumi')
   await page.goBack()
 
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await expect(page).toHaveURL('/settings')
+})
+
+test('a tile has a part for each vaccine, and one bar above eight', async ({ page, request }) => {
+  const day = await today(request)
+  const takumi = await addDog(request)
+  const enzo = await addDog(request, { name: 'Enzo' })
+  const give = async (dog_id: number, name: string, due: number | null) => {
+    const item = await addItem(request, { dog_id, name })
+    const next_due_as_printed = due === null ? null : shift(day, due)
+    await addEvent(request, { care_item_id: item.id, given_on: shift(day, -30), next_due_as_printed })
+  }
+  await give(takumi.id, 'No date', null)
+  await give(takumi.id, 'Late', -2)
+  await give(takumi.id, 'Soon', 5)
+  // A date alone is no record.
+  await addItem(request, { dog_id: takumi.id, name: 'Never given', initial_next_due: shift(day, 90) })
+  for (let each = 1; each <= 8; each++) await give(enzo.id, `Vaccine ${each}`, 200)
+  await page.goto('/')
+
+  const parts = (name: string) =>
+    page
+      .getByRole('link', { name, exact: true })
+      .locator('.vaccine-bar span')
+      .evaluateAll((all) => all.map((part) => [part.className, Math.round(part.getBoundingClientRect().width)]))
+  const names = async (name: string) => (await parts(name)).map(([standing]) => standing)
+  await expect(page.getByRole('link', { name: 'Takumi, 1 of 4 current', exact: true })).toBeVisible()
+  expect(await names('Takumi, 1 of 4 current')).toEqual(['current', 'overdue', 'missing', 'missing'])
+  expect(await names('Enzo, All 8 current')).toEqual(Array(8).fill('current'))
+
+  await addItem(request, { dog_id: enzo.id, name: 'Vaccine 9' })
+  await page.reload()
+  await expect(page.getByRole('link', { name: 'Enzo, 8 of 9 current', exact: true })).toBeVisible()
+  const [[first, long], [second, short], ...others] = await parts('Enzo, 8 of 9 current')
+  expect([first, second, others]).toEqual(['current', 'missing', []])
+  expect(Number(long) / Number(short)).toBeGreaterThan(7)
 })
 
 test('one tap logs a shared med for both dogs, and Undo takes it back', async ({ page, request }) => {

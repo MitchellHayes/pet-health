@@ -330,6 +330,7 @@ a.button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  text-align: center;
   text-decoration: none;
 }
 
@@ -878,45 +879,71 @@ main:has(> .today-header) {
   stroke-linecap: round;
 }
 
-.rings {
+/* Two in a row, unless the words get too little room. */
+.dog-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
-  gap: 12px;
+  gap: 10px;
 }
 
-.card.ring-card {
-  align-items: center;
-  gap: 2px;
-  padding: 18px 12px 16px;
-  border-radius: 24px;
+.card.dog-tile {
+  align-items: stretch;
+  justify-content: space-between;
+  padding: 14px;
   color: var(--text);
-  text-align: center;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
 
-.ring-card strong {
-  margin-top: 8px;
-  font-size: 1.125rem;
+.dog-tile-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
-.ring {
-  max-width: 100%;
-  height: auto;
+.dog-tile-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
 }
 
-.ring circle[class^='ring-'] {
-  fill: none;
-  stroke-width: 10;
+.dog-tile strong {
+  line-height: 1.25;
 }
 
-.ring-track {
-  stroke: var(--divider);
+.dog-tile .muted {
+  font-size: 0.875rem;
 }
 
-.ring-arc {
-  stroke: var(--accent);
-  stroke-linecap: round;
+.vaccine-bar {
+  display: flex;
+  gap: 4px;
+}
+
+.vaccine-bar span {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--track);
+}
+
+.vaccine-bar .current {
+  background: var(--accent);
+}
+
+.vaccine-bar .overdue {
+  background: var(--overdue-accent);
+}
+
+.vaccine-bar.joined {
+  gap: 0;
+  overflow: hidden;
+  border-radius: 3px;
+}
+
+.vaccine-bar.joined span {
+  border-radius: 0;
 }
 
 .status-mark {

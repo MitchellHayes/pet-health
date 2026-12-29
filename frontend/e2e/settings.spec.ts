@@ -422,7 +422,7 @@ for (const { path, open } of FULL_FORMS) {
     )
     await expect(page.getByRole('region', { name: 'History' })).toContainText('Leptospirosis')
     await page.goto('/')
-    await expect(page.getByRole('link', { name: 'Takumi, 1 of 1 vaccine current' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Takumi, 1 of 1 current' })).toBeVisible()
   })
 
   test(`wrong dates are explained at their fields on ${path}`, async ({ page, request }) => {

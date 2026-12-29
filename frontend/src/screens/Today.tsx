@@ -6,9 +6,9 @@ import { DogFace } from '../components/DogFace'
 import { focusHeading, Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
 import { useMessage } from '../components/Message'
-import { Ring } from '../components/Ring'
 import { Ruler } from '../components/Ruler'
 import { StatusMark } from '../components/StatusMark'
+import { VaccineBar } from '../components/VaccineBar'
 import { fullDay, shortDay } from '../dates'
 import { dueDateLink } from '../forms/dueDate'
 import { continueUnfinished, findUnfinished } from '../forms/useDraft'
@@ -170,28 +170,6 @@ export function Today() {
       {error && <LoadError error={error} reload={reload} offersProof />}
       {data && (
         <>
-          <section className="rings" aria-label="Vaccines up to date">
-            {data.dogs.map((dog) => {
-              const count =
-                dog.shots_total === 0
-                  ? 'No vaccines yet'
-                  : `${dog.shots_ok} of ${dog.shots_total} ${dog.shots_total === 1 ? 'vaccine' : 'vaccines'} current`
-              return (
-                <Link
-                  key={dog.id}
-                  to={`/dogs/${dog.id}`}
-                  className="card ring-card"
-                  aria-label={`${dog.name}, ${count}`}
-                >
-                  <Ring ok={dog.shots_ok} total={dog.shots_total}>
-                    <DogFace name={dog.name} size={79.12} />
-                  </Ring>
-                  <strong>{dog.name}</strong>{' '}
-                  <span className="muted">{count}</span>
-                </Link>
-              )
-            })}
-          </section>
           {data.overdue.length > 0 && !lead && (
             <section className="entries" aria-label="Overdue">
               <ul>{rows(data.overdue)}</ul>
@@ -210,6 +188,33 @@ export function Today() {
               <ul>{rows(data.upcoming)}</ul>
             </section>
           )}
+          <section className="dog-tiles" aria-label="Vaccines up to date">
+            {data.dogs.map((dog) => {
+              const { shots_ok: ok, shots_total: total } = dog
+              const count =
+                total === 0
+                  ? 'No vaccines yet'
+                  : ok === total && total > 1
+                    ? `All ${total} current`
+                    : `${ok} of ${total} current`
+              return (
+                <Link
+                  key={dog.id}
+                  to={`/dogs/${dog.id}`}
+                  className="card dog-tile"
+                  aria-label={`${dog.name}, ${count}`}
+                >
+                  <span className="dog-tile-top">
+                    <DogFace name={dog.name} size={40} />
+                    <span className="dog-tile-words">
+                      <strong>{dog.name}</strong> <span className="muted">{count}</span>
+                    </span>
+                  </span>
+                  <VaccineBar vaccines={dog.vaccines} />
+                </Link>
+              )
+            })}
+          </section>
         </>
       )}
     </>
