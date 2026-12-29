@@ -178,7 +178,7 @@ main {
 
 .tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: center;
   padding: 8px 12px 18px;
   border-top: 1px solid var(--tab-bar-line);
@@ -206,6 +206,11 @@ main {
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
+}
+
+.tabs .round {
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .tabs a[aria-current] .home {
@@ -851,6 +856,7 @@ main:has(> .screen-title) {
 }
 
 .segments button,
+.segments a,
 .dog-picker button {
   min-height: 44px;
   border: 0;
@@ -862,6 +868,17 @@ main:has(> .screen-title) {
   cursor: pointer;
 }
 
+.segments a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.segments a[aria-current],
 .segments button[aria-pressed='true'] {
   background: var(--segment);
   color: var(--text);
@@ -1349,7 +1366,7 @@ dialog.pages-dialog {
 }
 
 /* Always in reach, however long the file is. */
-.pages-dialog > .button {
+.pages-dialog h2 + .button {
   position: sticky;
   top: 0;
   background: var(--card);
@@ -1406,4 +1423,166 @@ fieldset.line {
 
 .line .already:empty {
   margin-top: -14px;
+}
+
+/* Vaccine proof. All of it is light, with the tab bar, whatever the theme is. */
+:root:has(.proof) {
+  color-scheme: light;
+}
+
+.proof {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.proof h1 {
+  font-size: 1.875rem;
+}
+
+.button.ink {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--card);
+}
+
+.button.ink.secondary {
+  background: var(--card);
+  color: var(--text);
+}
+
+.rabies-card {
+  overflow: hidden;
+  border-radius: 28px;
+}
+
+.proof-dog {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 12px 20px;
+  background: var(--any-dog);
+}
+
+.proof-dog[data-dog='Takumi'] {
+  background: var(--takumi);
+}
+
+.proof-dog[data-dog='Enzo'] {
+  background: var(--enzo);
+}
+
+.proof-dog > div {
+  flex: 1 1 min(9rem, 100%);
+  min-width: 0;
+}
+
+.proof-dog h2 {
+  font-size: 1.625rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.proof-dog p {
+  font-size: 0.9375rem;
+}
+
+.rabies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 16px 20px 18px;
+  color: #ffffff;
+}
+
+.rabies + .rabies {
+  border-top: 1px solid #ffffff;
+}
+
+.rabies.good {
+  background: var(--accent);
+}
+
+.rabies.late {
+  background: var(--overdue-accent);
+}
+
+.rabies.gap {
+  background: var(--text);
+}
+
+.rabies > div {
+  flex: 1 1 min(9rem, 100%);
+  min-width: 0;
+}
+
+.rabies .status-mark {
+  --mark-cut: var(--text);
+  color: inherit;
+}
+
+.rabies-main {
+  display: block;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.rabies.good .rabies-main,
+.rabies.late .rabies-main {
+  font-size: 2.125rem;
+}
+
+.rabies-given {
+  margin-top: 6px;
+  font-size: 0.9375rem;
+}
+
+.no-certificate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-left: 18px;
+}
+
+.no-certificate p {
+  font-weight: 600;
+}
+
+.proof .rows .proof-event {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
+}
+
+.proof-row {
+  flex: 1 1 min(9rem, 100%);
+  min-width: 0;
+}
+
+/* In line with the text above it, and as tall as a finger needs in a row that isn't. */
+.proof-event .button {
+  margin-block: -6px;
+}
+
+.proof .status-words {
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.proof .status-words.overdue {
+  color: var(--overdue-accent);
+}
+
+.tile {
+  gap: 0;
+  color: var(--text);
+  text-decoration: none;
 }

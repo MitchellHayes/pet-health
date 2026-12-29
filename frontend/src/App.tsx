@@ -8,6 +8,7 @@ import { Dog as DogProfile, FirstDog } from './screens/Dog'
 import { EditEvent, EditVisit, EditWeight } from './screens/Edit'
 import { LogPage } from './screens/LogPage'
 import { NotFound } from './screens/Missing'
+import { DogProof, FirstProof } from './screens/Proof'
 import { EditDog, EditItem, Settings } from './screens/Settings'
 import { Setup } from './screens/Setup'
 import { Today } from './screens/Today'
@@ -23,6 +24,8 @@ export default function App() {
           <Routes>
             <Route element={<Layout />}>
               <Route path="setup" element={<Setup />} />
+              <Route path="proof" element={<FirstProof />} />
+              <Route path="proof/:dogId" element={<DogProof />} />
               <Route element={<NeedsDog />}>
                 <Route index element={<Today />} />
                 <Route path="add" element={<Add />} />

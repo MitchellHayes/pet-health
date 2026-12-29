@@ -15,6 +15,9 @@ export const pagePath = (id: number, page: number) => `/documents/${id}/pages/${
 /** Where the file itself is, as it was uploaded. */
 export const originalPath = (id: number) => `/documents/${id}/file`
 
+/** Where a dog's summary PDF is. */
+export const summaryPath = (dogId: number) => `/dogs/${dogId}/vaccine-summary.pdf`
+
 /**
  * Uploads a file for a dog. `onProgress` hears how much of it has been sent, from 0 to 1.
  * It isn't a `fetch`, which can't say that.

@@ -121,6 +121,10 @@ export function Dog() {
         {dog && isLoaded && (
           <>
             <WeightCard key={dog.id} name={dog.name} weights={weights.data!} />
+            <Link to={`/proof/${dog.id}`} className="card tile">
+              <strong>Vaccine proof</strong>
+              <span className="muted">Opens offline</span>
+            </Link>
             <Items title="Vaccines" kind="shot" items={items.data!} today={today.data!.today} />
             <Items title="Meds" kind="med" items={items.data!} today={today.data!.today} />
             <History items={items.data!} events={events.data!} visits={visits.data!} />

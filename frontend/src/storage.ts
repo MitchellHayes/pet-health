@@ -38,6 +38,9 @@ function slot(key: string) {
 /** The clinic on the last record saved, to start the next one with. */
 export const lastClinic = slot('last-clinic')
 
+/** The id of the dog whose proof was shown last. */
+export const lastProof = slot('last-proof')
+
 /** The page to go back to after signing in, as a path with its search part. */
 export const returnTo = slot('return-to')
 

@@ -1,6 +1,7 @@
-import { useFile, pagePath } from '../files'
+import { originalPath, pagePath, useFile } from '../files'
 import type { DocumentInfo } from '../types'
 import { Modal } from './Modal'
+import { ShareButton } from './ShareButton'
 
 type Shown = Pick<DocumentInfo, 'id' | 'original_name' | 'pages' | 'images'>
 
@@ -46,13 +47,28 @@ export function Thumbnail({ id }: { id: number }) {
 }
 
 /** The pages over a form, which would be lost by going to a screen of their own. */
-export function PagesDialog({ document, onClose }: { document: Shown; onClose(): void }) {
+export function PagesDialog({
+  document,
+  onClose,
+  canShare = false,
+}: {
+  document: Shown
+  onClose(): void
+  canShare?: boolean
+}) {
+  const original = useFile(canShare ? originalPath(document.id) : null)
   return (
     <Modal title={document.original_name} className="pages-dialog" onCancel={onClose}>
       <button type="button" className="button secondary" onClick={onClose}>
         Close
       </button>
       <Pages document={document} />
+      {canShare && (
+        <ShareButton
+          files={original.blob && [{ blob: original.blob, name: document.original_name }]}
+          label="Share original"
+        />
+      )}
     </Modal>
   )
 }

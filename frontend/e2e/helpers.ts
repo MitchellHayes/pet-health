@@ -161,10 +161,10 @@ export function shift(day: string, days: number): string {
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
 /** Checks the page as it stands against WCAG 2.2 AA in light, then dark. */
-export async function expectAccessible(page: Page): Promise<void> {
+export async function expectAccessible(page: Page, themes = ['light', 'dark']): Promise<void> {
   const html = page.locator('html')
   const chosen = await html.getAttribute('data-theme')
-  for (const theme of ['light', 'dark']) {
+  for (const theme of themes) {
     // Set here and not through the system theme, which a saved choice would override.
     await html.evaluate((element, value) => element.setAttribute('data-theme', value), theme)
     await expect(html).toHaveCSS('color-scheme', theme)

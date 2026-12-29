@@ -1,5 +1,5 @@
 import { daysBetween, longDay } from './dates'
-import type { CareItem, Unit } from './types'
+import type { CareItem, ProofVaccine, Unit } from './types'
 
 /** `today`, `tomorrow`, `in 4 days` or `Overdue by 1 day`. */
 export function inDays(days: number): string {
@@ -19,6 +19,31 @@ export function statusText(item: Pick<CareItem, 'status' | 'next_due'>, today: s
   if (status === 'due_soon') return `Due ${inDays(days)}`
   if (status === 'current') return `Until ${longDay(due)}`
   return `No record yet, due ${longDay(due)}`
+}
+
+type Given = Pick<ProofVaccine, 'status' | 'next_due' | 'events'>
+
+/** Where a vaccine stands, for whoever asks for proof. They need the date, not the days left. */
+export function proofText({ status, next_due: due, events }: Given, today: string): string {
+  if (events.length === 0) return 'No record'
+  if (status === 'date_needed' || due === null) return 'Date needed'
+  if (status === 'overdue') return `Expired ${longDay(due)}`
+  return due === today ? 'Due today' : `Until ${longDay(due)}`
+}
+
+/** The same for rabies, in a line and what to set in large type after it. */
+export function rabiesText(
+  { status, next_due: due, events }: Given,
+  today: string,
+): { lead: string; main?: string } {
+  if (events.length === 0) {
+    const when = status === 'overdue' ? 'Was due' : 'Due'
+    return { lead: 'No rabies vaccine yet', main: due ? `${when} ${longDay(due)}` : undefined }
+  }
+  if (status === 'date_needed' || due === null) return { lead: 'Rabies has no due date' }
+  if (status === 'overdue') return { lead: 'Rabies expired on', main: longDay(due) }
+  if (due === today) return { lead: 'Rabies is due', main: 'today' }
+  return { lead: 'Rabies is current until', main: longDay(due) }
 }
 
 /** `Every month` or `Every 3 months`. */

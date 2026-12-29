@@ -15,19 +15,26 @@ const tabs = (page: Page) => page.getByRole('navigation', { name: 'Main' }).getB
 
 test('the tab bar opens each screen and marks the current one', async ({ page }) => {
   await page.goto('/')
-  await expect(tabs(page)).toHaveCount(3)
-  const [first, second, third] = await tabs(page).all()
+  await expect(tabs(page)).toHaveCount(4)
+  const [first, second, third, fourth] = await tabs(page).all()
   await expect(first).toHaveAccessibleName('Today')
-  await expect(second).toHaveAccessibleName('Add a record')
-  await expect(third).toHaveAccessibleName('Dogs')
+  await expect(second).toHaveAccessibleName('Dogs')
+  await expect(third).toHaveAccessibleName('Add a record')
+  await expect(fourth).toHaveAccessibleName('Proof')
 
-  for (const [tab, path] of [[second, '/add'], [third, /\/dogs\/\d+$/], [first, '/']] as const) {
+  const screens = [
+    [third, '/add'],
+    [second, /\/dogs\/\d+$/],
+    [fourth, /\/proof\/\d+$/],
+    [first, '/'],
+  ] as const
+  for (const [tab, path] of screens) {
     await tab.click()
     await expect(page).toHaveURL(path)
     await expect(tab).toHaveAttribute('aria-current', 'page')
     await expect(page.locator('[aria-current]')).toHaveCount(1)
   }
-  await expect(page.getByText(/labs|proof/i)).toHaveCount(0)
+  await expect(page.getByText(/labs/i)).toHaveCount(0)
 })
 
 test('a new screen sets the title and takes focus to its heading', async ({ page }) => {
@@ -35,7 +42,7 @@ test('a new screen sets the title and takes focus to its heading', async ({ page
   await expect(page).toHaveTitle('Today · Pet health')
   await expect(page.locator('body')).toBeFocused()
 
-  await tabs(page).nth(2).click()
+  await tabs(page).nth(1).click()
 
   await expect(page).toHaveTitle('Takumi · Pet health')
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
@@ -43,7 +50,7 @@ test('a new screen sets the title and takes focus to its heading', async ({ page
 
 test('going back to the page the app was opened on focuses its heading', async ({ page }) => {
   await page.goto('/')
-  await tabs(page).nth(2).click()
+  await tabs(page).nth(1).click()
   await expect(page).toHaveTitle('Takumi · Pet health')
 
   await page.goBack()
@@ -54,7 +61,7 @@ test('going back to the page the app was opened on focuses its heading', async (
 
 test('a reload leaves focus where the browser puts it', async ({ page }) => {
   await page.goto('/')
-  await tabs(page).nth(2).click()
+  await tabs(page).nth(1).click()
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
 
   await page.reload()

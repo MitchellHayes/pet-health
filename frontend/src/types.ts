@@ -94,6 +94,28 @@ export type Today = {
   next_later: Entry | null
 }
 
+/** One vaccine in the proof, with every event from the latest day it was given. */
+export type ProofVaccine = {
+  item_id: number
+  name: string
+  is_rabies: boolean
+  next_due: string | null
+  status: Status
+  events: (Pick<CareEvent, 'id' | 'given_on' | 'next_due_as_printed' | 'document'> & {
+    /** Always null unless it is for rabies. */
+    tag_number: string | null
+  })[]
+}
+
+export type Proof = {
+  dog: Omit<Dog, 'photo_document_id'>
+  /** The time zone the dogs live in, and the day it was there when the server answered. */
+  tz: string
+  today: string
+  /** Rabies first. */
+  vaccines: ProofVaccine[]
+}
+
 /** An uploaded photo or PDF. Several records may share one. */
 export type DocumentInfo = {
   id: number
