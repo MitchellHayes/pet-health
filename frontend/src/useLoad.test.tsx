@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { UnreachableError } from './api'
 import { render } from './testing'
@@ -20,10 +20,11 @@ beforeEach(async () => {
   requests = []
   vi.stubGlobal(
     'fetch',
-    (url: string) =>
+    (url: string, init?: RequestInit) =>
       // A request that fails makes the app look whether the server is there at all.
       url === '/api/me' ||
       new Promise<Response>((resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal!.reason as Error))
         requests.push({
           url,
           answer: (value) => resolve(Response.json(value)),
@@ -90,4 +91,55 @@ it('reloads when the page becomes visible, but not when it is hidden', async () 
     document.dispatchEvent(new Event('visibilitychange'))
   })
   expect(requests).toHaveLength(2)
+})
+
+describe('a request that is never answered', () => {
+  // Again, because the first one started before the clock was replaced.
+  beforeEach(async () => {
+    await unmount()
+    requests = []
+    vi.useFakeTimers()
+    unmount = await render(<Probe path="/dogs" />)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const wait = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000))
+
+  it('is asked again, once', async () => {
+    await wait(7)
+    expect(requests).toHaveLength(1)
+    await wait(2)
+    expect(requests).toHaveLength(2)
+
+    await act(async () => requests[1].answer('second try'))
+
+    expect(loaded).toMatchObject({ data: 'second try', error: undefined })
+    await wait(60)
+    expect(requests).toHaveLength(2)
+  })
+
+  it('ends in an error when the second one is lost too', async () => {
+    await wait(9)
+    expect(loaded.error).toBeUndefined()
+    await wait(21)
+
+    expect(requests).toHaveLength(2)
+    expect(loaded.error).toBeInstanceOf(UnreachableError)
+  })
+
+  it('is not asked again by a screen that has gone', async () => {
+    await unmount()
+    await wait(60)
+    expect(requests).toHaveLength(1)
+  })
+})
+
+it('does not ask again after a failure that came at once', async () => {
+  await act(async () => requests[0].fail())
+
+  expect(requests).toHaveLength(1)
+  expect(loaded.error).toBeInstanceOf(UnreachableError)
 })

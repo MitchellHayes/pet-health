@@ -14,6 +14,26 @@ export function reloadShown(): Promise<unknown> {
   return Promise.all([...shown].map((reload) => reload()))
 }
 
+/**
+ * How long to wait for an answer, in ms: at first, and when asking again. A connection can die
+ * without a word, which a new request gets around. The second wait is longer, for weak signal.
+ */
+const WAITS = [8_000, 20_000]
+
+/** The API's answer. One that doesn't come is asked for once more, if it is still `wanted`. */
+async function load<T>(path: string, wanted: () => boolean, [wait, ...more] = WAITS): Promise<T> {
+  const limit = new AbortController()
+  const timer = setTimeout(() => limit.abort(), wait)
+  try {
+    return await apiFetch<T>(path, { signal: limit.signal })
+  } catch (error) {
+    if (!limit.signal.aborted || more.length === 0 || !wanted()) throw error
+  } finally {
+    clearTimeout(timer)
+  }
+  return load(path, wanted, more)
+}
+
 type Loaded<T> = { path: string | null; data?: T; error?: Error }
 
 /**
@@ -35,7 +55,7 @@ export function useLoad<T>(path: string | null): {
     const request = ++latest.current
     if (path === null) return undefined
     try {
-      const data = await apiFetch<T>(path)
+      const data = await load<T>(path, () => request === latest.current)
       if (request !== latest.current) return undefined
       setLoaded({ path, data })
       return data

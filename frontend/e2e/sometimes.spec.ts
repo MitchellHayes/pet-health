@@ -110,6 +110,23 @@ test('no connection', async ({ page, request }) => {
   await expectWellBuilt(page)
 })
 
+test('a screen whose first request is never answered still loads', async ({ page, request }) => {
+  await reset(request)
+  await addDog(request)
+  for (const path of ['dogs', 'today']) {
+    let isLost = false
+    await page.route(`**/api/${path}`, (route) => {
+      if (isLost) return route.continue()
+      // As when a connection dies without a word: neither an answer nor an error.
+      isLost = true
+    })
+    await page.goto('/')
+    await expect(page.getByRole('link', { name: /^Takumi, / }), path).toBeVisible({ timeout: 15_000 })
+    expect(isLost, path).toBe(true)
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+  }
+})
+
 test('the question before deleting a record', async ({ page, request }) => {
   const { event } = await seedLong(request)
   await page.goto(`/events/${event.id}`)

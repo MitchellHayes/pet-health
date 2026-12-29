@@ -78,6 +78,10 @@ def _serve(settings: Settings) -> int:
         proxy_headers=False,
         # The app has no WebSockets.
         ws="none",
+        # The default of 5 seconds closes the connection between almost any two taps. A proxy or
+        # tunnel may send the next request into one that is closing, and it is lost. This is
+        # longer than proxies keep theirs, so they are the ones to close it.
+        timeout_keep_alive=120,
     )
     return 0
 

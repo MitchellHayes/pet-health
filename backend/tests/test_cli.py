@@ -115,6 +115,7 @@ def test_serve_options(environment, served, monkeypatch):
         "access_log": False,
         "proxy_headers": False,
         "ws": "none",
+        "timeout_keep_alive": 120,
     }
     assert isinstance(app, FastAPI)
     assert app.state.settings == Settings()
