@@ -188,7 +188,7 @@ On the profile, a current vaccine's bar is its mark, so it needs no icon.
 **Proof.** The saved line comes first, then the dog, then rabies in the largest type in the app. An expired rabies date is red, and so is its line above. Nothing hides a gap.
 - The header reaches the edges of the column, and the face hangs over its lower edge.
 - `Try again` in the saved line is a small filled button beside the main one.
-- The large text is 54px for a date it counts or counted until. It is 44px for `Due Jan 18, 2027`, and for words where there is no date, such as `Rabies has no due date`, with the mark beside them. It stops growing at 17% of its width, so that a date stays on one line.
+- The large text is 54px for a date it counts or counted until. It is 44px for `Due Jan 18, 2027`, and for words where there is no date, such as `Rabies has no due date`, with the mark beside them. It stops growing at 16% of its width, so that a date stays on one line.
 - `Given` and `Tag number` are a pair for each record. Without a tag it says `None`.
 - One certificate has the main button. Two records on the same latest day can each have one, and then both are second-style buttons. Older records are not shown.
 - The other vaccines are rows on the page, with `Paperwork` beside the date it was given.

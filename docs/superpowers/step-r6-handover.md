@@ -29,6 +29,8 @@ How proof is saved, shared and worked out, and the server, were not changed.
 - The header is always there, so that the heading isn't rebuilt when the dog arrives. With no dog it
   has no color and says `Vaccine proof`.
 - `Couldn't load the summary` is above the share buttons, not between them.
+- The rabies date stops growing at 16% of its width, not 17%. At 17% `May 28` broke onto two lines on
+  some phones with larger text.
 - On a card in light, a second-style button is white, or it would not show.
 
 ## Tests that changed

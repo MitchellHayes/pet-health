@@ -1280,7 +1280,7 @@ main:has(> .form-header) {
   background: var(--background);
 }
 
-.segments :is(button, a, label) {
+.segments :is(button, label) {
   position: relative;
   display: flex;
   align-items: center;
@@ -1302,7 +1302,7 @@ main:has(> .form-header) {
 }
 
 /* The ring is what shows which one is chosen, as in the tab bar. */
-.segments :is(a[aria-current], button[aria-pressed='true'], label:has(:checked)) {
+.segments :is(button[aria-pressed='true'], label:has(:checked)) {
   background: var(--raised);
   box-shadow: inset 0 0 0 1.5px var(--muted);
   color: var(--text);
@@ -2502,6 +2502,11 @@ main:has(.proof-header[data-dog]) {
   padding-top: 0;
 }
 
+/* The notice keeps clear of the color. */
+:root:has(.proof-header) .session-notice {
+  margin-bottom: 20px;
+}
+
 /* It fills the column up to its edges, in the dog's color, or a dark shade of it. */
 .proof-header {
   --header: transparent;
@@ -2591,14 +2596,14 @@ main:has(.proof-header[data-dog]) {
 .rabies-main {
   display: block;
   min-width: 0;
-  font-size: min(2.75rem, 17cqi);
+  font-size: min(2.75rem, 16cqi);
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.04em;
 }
 
 .rabies.given:not(.gap) .rabies-main {
-  font-size: min(3.375rem, 17cqi);
+  font-size: min(3.375rem, 16cqi);
   line-height: 1.05;
   letter-spacing: -0.045em;
 }

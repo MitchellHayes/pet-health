@@ -103,6 +103,8 @@ test('a vaccine that expires while offline says so', async ({ page, context, req
   await expect(rabies(page)).toContainText('Rabies is current until')
   await page.clock.fastForward(11 * 24 * 60 * 60 * 1000)
   await expect(rabies(page)).toContainText('Rabies expired on')
+  await expect(rabies(page).locator('.status-mark.overdue')).toBeVisible()
+  await expect(rabies(page).locator('.rabies-main')).toHaveCSS('color', 'rgb(163, 32, 15)')
   await isSaved(page)
 })
 
@@ -112,7 +114,10 @@ test('an expired session still shows proof, with a way to sign in', async ({ pag
   await isSaved(page)
   await page.route('**/api/**', (route) => route.fulfill({ status: 401, json: { detail: 'No' } }))
   await page.reload()
-  await expect(page.getByRole('region', { name: 'Your session has expired' })).toBeVisible()
+  const notice = page.getByRole('region', { name: 'Your session has expired' })
+  await expect(notice).toHaveCSS('background-color', 'rgb(227, 233, 230)')
+  const [above, below] = [await notice.boundingBox(), await page.locator('.proof-header').boundingBox()]
+  expect(below!.y - above!.y - above!.height).toBeGreaterThanOrEqual(20)
   await expect(rabies(page)).toContainText('Tag numberT-Takumi')
   await isSaved(page)
   await button(page, 'Show rabies certificate').click()

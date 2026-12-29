@@ -150,23 +150,26 @@ test('one certificate has the filled button, and a missing tag number is said', 
   expect(await filled(page)).toEqual(['Show rabies certificate'])
 })
 
+/** Of phones, from the narrowest to the widest. */
+const WIDTHS = [320, 344, 360, 375, 390, 402, 412, 430, 440]
+
 test('the rabies date stays on one line, however large the text', async ({ page, request }) => {
   const day = await today(request)
   const dog = await addDog(request)
   const { id: care_item_id } = await addItem(request, { dog_id: dog.id, name: 'Rabies', is_rabies: true })
-  for (const [index, due] of ['11-28', '09-30'].map((end) => `${Number(day.slice(0, 4)) + 3}-${end}`).entries()) {
+  for (const [index, due] of ['11-28', '09-30', '05-28'].map((end) => `${Number(day.slice(0, 4)) + 3}-${end}`).entries()) {
     await addEvent(request, { care_item_id, given_on: shift(day, index - 5), next_due_as_printed: due })
     await page.goto(`/proof/${dog.id}`)
     const date = rabies(page).locator('.rabies-main')
     await expect(date).toHaveText(said(due))
-    for (const [width, text] of [[390, 100], [320, 100], [390, 200], [320, 200]]) {
+    for (const [width, text] of WIDTHS.flatMap((each) => [100, 130, 200].map((size) => [each, size]))) {
       await page.setViewportSize({ width, height: 844 })
       await page.evaluate((size) => (document.documentElement.style.fontSize = `${size}%`), text)
       const [box, size] = await date.evaluate((element) => [
         element.getBoundingClientRect().height,
         parseFloat(getComputedStyle(element).fontSize),
       ])
-      expect(box, `${due} at ${width}px and ${text}%`).toBeLessThan(size * 1.5)
+      expect.soft(box, `${due} at ${width}px and ${text}%`).toBeLessThan(size * 1.5)
       expect(size, `${due} at ${width}px and ${text}%`).toBeGreaterThan(44)
     }
   }
