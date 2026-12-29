@@ -38,6 +38,8 @@ function OfflineNote() {
 /** The icons are from the drawings. NavLink marks the current tab with `aria-current`. */
 function TabBar() {
   const pending = usePending()
+  // On a dog's page, what is added is for that dog.
+  const dog = useLocation().pathname.match(/^\/dogs\/(\d+)\/?$/)?.[1]
   return (
     <nav aria-label="Main" className="tab-bar">
       <div className="tabs">
@@ -66,7 +68,7 @@ function TabBar() {
       </div>
       {/* Never replaced, even on the same address: that is what opens a fresh form. */}
       <NavLink
-        to="/add"
+        to={dog ? `/add?dog=${dog}` : '/add'}
         replace={false}
         aria-label="Add a record"
         className="add"

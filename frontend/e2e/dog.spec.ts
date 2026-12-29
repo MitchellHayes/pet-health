@@ -84,23 +84,19 @@ test('the header says who the dog is, and switches between dogs', async ({ page,
   await expect(page).toHaveURL(`/dogs/${takumi.id}`)
   await expect(heading(page)).toHaveText('Takumi')
   await expect(heading(page)).toBeFocused()
-  await expect(page.getByText('Shiba Inu, female')).toBeVisible()
-  await expect(page.getByText('About 1.5 years old')).toBeVisible()
-  const header = page.locator('.dog-header')
-  await expect(header).toHaveCSS('background-color', 'rgb(255, 179, 107)')
+  await expect(page.getByText('Shiba Inu, female, about 1.5 years old')).toBeVisible()
 
-  const dogs = page.getByRole('navigation', { name: 'Choose a dog' }).getByRole('link')
-  await expect(dogs).toHaveText(['Takumi', 'Enzo'])
-  await expect(dogs.first()).toHaveAttribute('aria-current', 'page')
-  await dogs.last().click()
+  // The names keep their places, and the one that is shown is the heading.
+  const names = page.getByRole('navigation', { name: 'Choose a dog' })
+  await expect(names).toHaveText('TakumiEnzo')
+  await expect(names.getByRole('link')).toHaveCount(1)
+  await names.getByRole('link', { name: 'Switch to Enzo' }).click()
   await expect(page).toHaveURL(`/dogs/${enzo.id}`)
   await expect(heading(page)).toHaveText('Enzo')
-  await expect(page.getByText('Mutt, male')).toBeVisible()
-  await expect(page.getByText(/old$/)).toHaveCount(0)
-  await expect(header).toHaveCSS('background-color', 'rgb(217, 181, 162)')
-  await page.emulateMedia({ colorScheme: 'dark' })
-  await expect(header).toHaveCSS('background-color', 'rgb(0, 0, 0)')
-  await expect(heading(page)).toHaveCSS('color', 'rgb(217, 181, 162)')
+  await expect(heading(page)).toBeFocused()
+  await expect(names).toHaveText('TakumiEnzo')
+  await expect(names.getByRole('link')).toHaveAccessibleName('Switch to Takumi')
+  await expect(page.getByText('Mutt, male', { exact: true })).toBeVisible()
 
   // The redirect leaves no step of its own to go back to.
   await page.goBack()
@@ -109,8 +105,29 @@ test('the header says who the dog is, and switches between dogs', async ({ page,
   await expect(page).toHaveURL('/')
 
   await page.goto(`/dogs/${enzo.id}`)
-  await page.getByRole('link', { name: 'Add record' }).click()
+  await expect(heading(page)).toHaveText('Enzo')
+  await page.getByRole('link', { name: 'Add a record' }).click()
   await expect(button(page, 'Enzo')).toHaveAttribute('aria-pressed', 'true')
+  // From there it opens a fresh form, for the first dog as before.
+  await page.getByRole('link', { name: 'Add a record' }).click()
+  await expect(page).toHaveURL('/add')
+})
+
+test('three dogs are all in the header, also with large text', async ({ page, request }) => {
+  await addDog(request)
+  const enzo = await addDog(request, { name: 'Enzo' })
+  await addDog(request, { name: 'Momo' })
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto(`/dogs/${enzo.id}`)
+  const names = page.getByRole('navigation', { name: 'Choose a dog' })
+  await expect(names).toHaveText('TakumiEnzoMomo')
+  await expect(names.getByRole('link')).toHaveCount(2)
+  for (const size of ['100%', '200%']) {
+    await page.evaluate((size) => (document.documentElement.style.fontSize = size), size)
+    for (const link of await names.getByRole('link').all()) {
+      expect(await link.evaluate((it) => parseFloat(getComputedStyle(it).fontSize))).toBeGreaterThanOrEqual(24)
+    }
+  }
 })
 
 test('one dog has nothing to switch to', async ({ page, request }) => {

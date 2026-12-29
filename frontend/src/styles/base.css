@@ -1276,97 +1276,53 @@ details[open] summary {
 
 /* A dog's profile. The top is in the dog's color, or in the dark its name is. */
 .dog-header {
-  --dog: var(--any-dog);
-  --dog-muted: var(--muted);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  /* Out to the edges of the screen, past the padding of `main`. */
-  margin: -28px -20px 0;
-  padding: 22px 20px 58px;
-  background: light-dark(var(--dog), var(--background));
-  color: light-dark(var(--text), var(--dog));
+  container-type: inline-size;
 }
 
-.dog-header[data-dog='Takumi'] {
-  --dog: var(--takumi);
-  --dog-muted: var(--on-dog-muted);
-}
-
-.dog-header[data-dog='Enzo'] {
-  --dog: var(--enzo);
-  --dog-muted: var(--on-dog-muted);
-}
-
-.dog-header :focus-visible {
-  outline-color: var(--text);
-}
-
-.dog-header-links {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.dog-header .back {
-  margin: 0;
-}
-
-.dog-header-name {
-  display: flex;
-  flex-wrap: wrap;
+.dog-header .lead {
   align-items: center;
-  gap: 16px;
 }
 
-/* Beside the face, or below it when large text leaves no room. */
-.dog-header-name > div {
-  flex: 1 1 10rem;
-  min-width: 0;
+.dog-header .lead-words {
+  gap: 2px;
 }
 
-.dog-header h1 {
-  margin-bottom: 4px;
-  font-size: 2.375rem;
-}
-
-.dog-header p {
-  color: var(--dog-muted);
-  font-size: 0.9375rem;
-}
-
-.dog-switch {
+/* The heading is one of the names, and the others are links beside it. */
+.dog-names {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  align-items: baseline;
+  gap: 4px 16px;
 }
 
-.pill {
-  display: grid;
-  place-items: center;
+/* Never below 24px, where the color of the links gets too light to read. */
+.dog-names h1,
+.dog-names a {
   min-width: 44px;
-  min-height: 44px;
-  padding: 8px 18px;
-  border-radius: 22px;
-  background: var(--card);
-  color: var(--text);
-  font-size: 0.9375rem;
+  max-width: 100%;
+  font-size: max(1.5rem, min(2.5rem, 19cqi));
   font-weight: 600;
-  text-decoration: none;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
   overflow-wrap: anywhere;
 }
 
-.pill[aria-current] {
-  background: var(--primary);
-  color: var(--on-primary);
+.dog-names a {
+  min-height: 44px;
+  color: var(--faint);
+  text-decoration: none;
 }
 
-/* The first card overlaps the header. */
+.dog-header p {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
 .profile {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  margin-top: -60px;
+  gap: 38px;
+  margin-top: 16px;
 }
 
 .profile .card {
