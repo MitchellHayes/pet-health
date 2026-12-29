@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from pet_health.rules import Status
+from pet_health.rules import DUE_SOON_DAYS, Status
 
 NUMBER_WORDS = ("One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine")
 # What the app calls each kind.
@@ -32,6 +32,17 @@ class Due:
     latest_event_id: int | None = None
 
 
+@dataclass(frozen=True)
+class Headline:
+    """What Today opens with."""
+
+    text: str
+    # The words at the end of the text that say how late the one overdue thing is.
+    late: str | None = None
+    # The line below, if nothing needs doing yet.
+    then: str | None = None
+
+
 def group(items: Sequence[Due]) -> list[list[Due]]:
     """The entries to show, soonest first, then by name. Undated ones come last.
 
@@ -48,39 +59,75 @@ def group(items: Sequence[Due]) -> list[list[Due]]:
     return entries
 
 
-def headline(items: Sequence[Due], *, rings_full: bool) -> str:
-    """The most urgent fact about the active items, in one line.
+def headline(items: Sequence[Due], *, today: date, dogs: int) -> Headline:
+    """The most urgent fact about the active items, in one sentence.
 
-    `rings_full` is whether every dog has vaccines and all of them are current. Without that,
-    having nothing due doesn't mean that everyone is up to date.
+    It counts entries, not items: a med that several dogs share is one thing to do. `dogs` is how
+    many there are, to tell "both dogs" from two out of three.
     """
     if not items:
-        return "Nothing to track yet"
+        return Headline("Nothing to track yet")
 
-    overdue = [item for item in items if item.status == Status.OVERDUE]
+    overdue = group([item for item in items if item.status == Status.OVERDUE])
+    if len(overdue) == 1:
+        [entry] = overdue
+        days = -entry[0].days
+        late = f"{days} {'day' if days == 1 else 'days'} late"
+        return Headline(f"{_whose(entry, dogs)} {entry[0].name} is {late}", late=late)
     if overdue:
-        return f"{_counted(overdue)} {'is' if len(overdue) == 1 else 'are'} overdue"
+        return Headline(f"{_counted(overdue)} are overdue")
 
-    due_today = [item for item in items if item.days == 0]
+    due_today = group([item for item in items if item.days == 0])
+    if len(due_today) == 1:
+        [entry] = due_today
+        return Headline(f"{_whose(entry, dogs)} {entry[0].name} is due today")
     if due_today:
-        entries = group(due_today)
-        if len(entries) == 1:
-            return f"{entries[0][0].name} is due today"
-        return f"{_counted(due_today)} are due today"
+        return Headline(f"{_counted(due_today)} are due today")
 
-    undated = [item for item in items if item.status == Status.DATE_NEEDED]
+    undated = group([item for item in items if item.next_due is None])
     if undated:
-        if len(undated) == 1:
-            return f"{_counted(undated)} needs a due date"
-        return f"{_counted(undated)} need due dates"
+        needs = "needs a due date" if len(undated) == 1 else "need due dates"
+        return Headline(f"{_counted(undated)} {needs}")
 
-    soon = [item for item in items if item.status == Status.DUE_SOON]
-    if soon:
-        first = min(soon, key=_urgency)
-        when = "tomorrow" if first.days == 1 else f"in {first.days} days"
-        return f"{first.name} is due {when}"
+    # Everything left has a date to come.
+    entries = group(items)
+    first = entries[0][0]
+    due_then = [entry for entry in entries if entry[0].next_due == first.next_due]
+    if len(due_then) > 2:
+        then = f"Then {_counted(due_then).lower()} are due."
+    else:
+        named = [f"{entry[0].name} for {_whom(entry, dogs)}" for entry in due_then]
+        then = f"Then it's {' and '.join(named)}."
+    return Headline(f"Nothing due until {_day(first.next_due, today)}", then=then)
 
-    return "Everyone is up to date" if rings_full else "Nothing is due soon"
+
+def _day(day: date, today: date) -> str:
+    """`tomorrow`, `Friday`, `January 11`, or with its year if that could be mistaken."""
+    days = (day - today).days
+    if days == 1:
+        return "tomorrow"
+    # A week from now has the same name as today.
+    if days < 7:
+        return f"{day:%A}"
+    written = f"{day:%B} {day.day}"
+    return written if day.year == today.year or days <= DUE_SOON_DAYS else f"{written}, {day.year}"
+
+
+def _whom(entry: list[Due], dogs: int) -> str:
+    """`Takumi`, `both dogs`, `all 3 dogs`, or the names when it is only some of them."""
+    count = len(entry)
+    if count > 1 and count == dogs:
+        return "both dogs" if count == 2 else f"all {count} dogs"
+    *others, last = [item.dog_name for item in entry]
+    return f"{', '.join(others)} and {last}" if others else last
+
+
+def _whose(entry: list[Due], dogs: int) -> str:
+    """The same as the start of a sentence: `Takumi's` or `Both dogs'`."""
+    whom = _whom(entry, dogs)
+    if len(entry) > 1 and len(entry) == dogs:
+        return f"{whom.capitalize()}'"
+    return f"{whom}'s"
 
 
 def _urgency(item: Due) -> tuple:
@@ -99,10 +146,10 @@ def _can_join(item: Due, entry: list[Due]) -> bool:
     )
 
 
-def _counted(items: Sequence[Due]) -> str:
+def _counted(entries: Sequence[list[Due]]) -> str:
     """How many there are and of what, such as "Two meds"."""
-    kinds = {item.kind for item in items}
+    kinds = {entry[0].kind for entry in entries}
     noun = NOUNS[kinds.pop()] if len(kinds) == 1 else "thing"
-    count = len(items)
+    count = len(entries)
     number = NUMBER_WORDS[count - 1] if count <= len(NUMBER_WORDS) else str(count)
     return f"{number} {noun}{'' if count == 1 else 's'}"

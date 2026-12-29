@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date, timedelta
 
 import pytest
@@ -48,46 +49,101 @@ def test_ring(status, ever_given, counts):
     assert counts_toward_ring(status, ever_given=ever_given) is counts
 
 
+def pair(days: int | None, name: str = "Chew") -> list[Due]:
+    """A med that both dogs share."""
+    return [due(days, "med", name, dog_id=dog, item_id=dog, repeat=MONTHLY) for dog in (1, 2)]
+
+
 @pytest.mark.parametrize(
     ("items", "expected"),
     [
         ([], "Nothing to track yet"),
-        ([due(-1)], "One vaccine is overdue"),
-        ([due(-1, "med", dog_id=1), due(-1, "med", dog_id=2)], "Two meds are overdue"),
+        ([due(-6)], "Dog 1's DHPP is 6 days late"),
+        ([due(-1)], "Dog 1's DHPP is 1 day late"),
+        (pair(-2), "Both dogs' Chew is 2 days late"),
+        # A shared med is one thing to do.
+        ([*pair(-2), due(-1)], "Two things are overdue"),
+        ([*pair(-2), *pair(-1, "Drops")], "Two meds are overdue"),
         ([due(-1), due(-2), due(-3, "med")], "Three things are overdue"),
         ([due(-1)] * 9, "Nine vaccines are overdue"),
         ([due(-1)] * 10, "10 vaccines are overdue"),
-        ([due(None), due(0), due(4), due(100), due(-1)], "One vaccine is overdue"),
-        ([due(0, name="Rabies"), due(None), due(4)], "Rabies is due today"),
-        (
-            [due(0, "med", "Chew", dog_id=1, repeat=MONTHLY),
-             due(0, "med", "chew", dog_id=2, repeat=MONTHLY)],
-            "Chew is due today",
-        ),
+        ([due(None), due(0), due(4), due(100), due(-1)], "Dog 1's DHPP is 1 day late"),
+        ([due(0, name="Rabies"), due(None), due(4)], "Dog 1's Rabies is due today"),
+        (pair(0), "Both dogs' Chew is due today"),
         ([due(0), due(0, "med", "Chew")], "Two things are due today"),
         ([due(0, name="Rabies"), due(0)], "Two vaccines are due today"),
-        (
-            [due(0, "med", "Chew", dog_id=1), due(0, "med", "Chew", dog_id=2), due(0)],
-            "Three things are due today",
-        ),
+        ([*pair(0), due(0)], "Two things are due today"),
         ([due(None), due(4)], "One vaccine needs a due date"),
         ([due(None, "med")], "One med needs a due date"),
+        (pair(None), "One med needs a due date"),
         ([due(None), due(None, "med")], "Two things need due dates"),
         ([due(None), due(None)], "Two vaccines need due dates"),
-        ([due(9), due(4, name="Rabies"), due(100)], "Rabies is due in 4 days"),
-        ([due(1, name="Rabies")], "Rabies is due tomorrow"),
-        ([due(30, name="Rabies")], "Rabies is due in 30 days"),
-        ([due(31), due(200)], "Everyone is up to date"),
+        # Today is a Wednesday, and so is the day a week from now.
+        ([due(9), due(1), due(100)], "Nothing due until tomorrow"),
+        ([due(2)], "Nothing due until Friday"),
+        ([due(6)], "Nothing due until Tuesday"),
+        ([due(7)], "Nothing due until March 17"),
+        ([due(30)], "Nothing due until April 9"),
+        ([due(31)], "Nothing due until April 10"),
+        ([due(296)], "Nothing due until December 31"),
+        ([due(297)], "Nothing due until January 1, 2028"),
     ],
 )
 def test_headline(items, expected):
-    assert headline(items, rings_full=True) == expected
+    top = headline(items, today=TODAY, dogs=2)
+    assert top.text == expected
+    # Only the one overdue thing has a part to color, and it ends the sentence.
+    assert (top.late is not None) == expected.endswith(" late")
+    assert expected.endswith(top.late or "")
+    assert (top.then is not None) == expected.startswith("Nothing due until")
 
 
-def test_nothing_due_is_not_up_to_date_while_a_ring_has_a_gap():
-    assert headline([due(200)], rings_full=False) == "Nothing is due soon"
-    # Anything more urgent still comes first.
-    assert headline([due(200), due(-1)], rings_full=False) == "One vaccine is overdue"
+@pytest.mark.parametrize(
+    ("day", "days", "expected"),
+    [
+        # As the list shows it: next month can't be mistaken for another year's.
+        (date(2026, 12, 28), 14, "Nothing due until January 11"),
+        (date(2026, 12, 28), 31, "Nothing due until January 28, 2027"),
+    ],
+)
+def test_headline_into_the_next_year(day, days, expected):
+    next_due = day + timedelta(days=days)
+    status = status_of(next_due, ever_given=True, today=day)
+    item = replace(due(), next_due=next_due, days=days, status=status)
+    assert headline([item], today=day, dogs=1).text == expected
+
+
+@pytest.mark.parametrize(
+    ("items", "dogs", "expected"),
+    [
+        ([due(2, name="Rabies"), due(3)], 2, "Then it's Rabies for Dog 1."),
+        (pair(2), 2, "Then it's Chew for both dogs."),
+        (pair(2), 3, "Then it's Chew for Dog 1 and Dog 2."),
+        ([*pair(2), due(2, name="Rabies")], 2, "Then it's Chew for both dogs and Rabies for Dog 1."),
+        ([*pair(2), due(2), due(2, name="Rabies")], 2, "Then three things are due."),
+        # A date far off, for a vaccine that was never given.
+        (
+            [replace(due(200, name="Rabies"), status=Status.NOT_GIVEN)],
+            2,
+            "Then it's Rabies for Dog 1.",
+        ),
+    ],
+)
+def test_what_comes_next(items, dogs, expected):
+    assert headline(items, today=TODAY, dogs=dogs).then == expected
+
+
+@pytest.mark.parametrize(
+    ("shared_by", "dogs", "expected"),
+    [
+        (2, 3, "Dog 1 and Dog 2's Chew is 2 days late"),
+        (3, 3, "All 3 dogs' Chew is 2 days late"),
+        (3, 4, "Dog 1, Dog 2 and Dog 3's Chew is 2 days late"),
+    ],
+)
+def test_whose_it_is(shared_by, dogs, expected):
+    items = [chew(dog_id, days=-2) for dog_id in range(1, shared_by + 1)]
+    assert headline(items, today=TODAY, dogs=dogs).text == expected
 
 
 def chew(dog_id: int, **fields) -> Due:

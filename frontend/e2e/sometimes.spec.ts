@@ -67,7 +67,7 @@ test('what was marked given, with Undo', async ({ page, request }) => {
     })
   }
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Heartworm')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Nothing due until /)
   await button(page, `Mark given ${long('Heartworm')} for ${long('Takumi')} and ${long('Enzo')}`).click()
   await expect(button(page, 'Undo')).toBeVisible()
 

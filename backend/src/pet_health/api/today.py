@@ -1,6 +1,7 @@
 """The Today screen's answer. What is urgent is decided here, never on the phone."""
 
 from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter
 from sqlalchemy import select
@@ -15,6 +16,11 @@ from pet_health.today import Due, group, headline
 
 router = APIRouter(prefix="/api")
 
+# How a vaccine shows on its dog's tile, in the order they are shown in. "missing" is one with no
+# record or no due date.
+Standing = Literal["current", "overdue", "missing"]
+STANDINGS: tuple[Standing, ...] = ("current", "overdue", "missing")
+
 
 class DogOut(Output):
     id: int
@@ -22,6 +28,8 @@ class DogOut(Output):
     breed: str
     shots_ok: int
     shots_total: int
+    # One for each vaccine. As many are current as `shots_ok` says.
+    vaccines: list[Standing]
 
 
 class EntryItemOut(Output):
@@ -44,11 +52,21 @@ class EntryOut(Output):
 class TodayOut(Output):
     today: date
     headline: str
+    # The words at the end of the headline to color, if one thing is overdue.
+    headline_late: str | None
+    # The line under the headline, if nothing needs doing yet.
+    headline_next: str | None
     dogs: list[DogOut]
     overdue: list[EntryOut]
     needs_date: list[EntryOut]
     upcoming: list[EntryOut]
     next_later: EntryOut | None
+
+
+def _standing(status: Status, *, ever_given: bool) -> Standing:
+    if counts_toward_ring(status, ever_given=ever_given):
+        return "current"
+    return "overdue" if status == Status.OVERDUE else "missing"
 
 
 def _due(
@@ -102,16 +120,14 @@ def _entry(items: list[Due]) -> EntryOut:
 
 def _answer(session: Session, today: date) -> TodayOut:
     dogs = {dog.id: dog for dog in session.scalars(select(Dog).order_by(Dog.id))}
-    shots_ok = dict.fromkeys(dogs, 0)
-    shots_total = dict.fromkeys(dogs, 0)
+    vaccines: dict[int, list[Standing]] = {id: [] for id in dogs}
     items = []
     for item in session.scalars(select(CareItem).where(CareItem.active).order_by(CareItem.id)):
         latest = latest_events(session, item.id)
         ever_given = bool(latest)
         status = status_of(item.next_due, ever_given=ever_given, today=today)
         if item.kind == "shot":
-            shots_total[item.dog_id] += 1
-            shots_ok[item.dog_id] += counts_toward_ring(status, ever_given=ever_given)
+            vaccines[item.dog_id].append(_standing(status, ever_given=ever_given))
         given_today = _given_on(session, item, today)
         last = latest[-1] if latest else None
         items.append(_due(item, dogs[item.dog_id], status, today, last, given_today))
@@ -119,18 +135,21 @@ def _answer(session: Session, today: date) -> TodayOut:
     def entries(*statuses: Status) -> list[EntryOut]:
         return [_entry(each) for each in group([i for i in items if i.status in statuses])]
 
-    rings_full = all(0 < shots_total[id] == shots_ok[id] for id in dogs)
     later = entries(Status.CURRENT, Status.NOT_GIVEN)
+    top = headline(items, today=today, dogs=len(dogs))
     return TodayOut(
         today=today,
-        headline=headline(items, rings_full=rings_full),
+        headline=top.text,
+        headline_late=top.late,
+        headline_next=top.then,
         dogs=[
             DogOut(
                 id=dog.id,
                 name=dog.name,
                 breed=dog.breed,
-                shots_ok=shots_ok[dog.id],
-                shots_total=shots_total[dog.id],
+                shots_ok=vaccines[dog.id].count("current"),
+                shots_total=len(vaccines[dog.id]),
+                vaccines=sorted(vaccines[dog.id], key=STANDINGS.index),
             )
             for dog in dogs.values()
         ],

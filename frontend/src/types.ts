@@ -84,10 +84,25 @@ export type Entry = {
   }[]
 }
 
+/** How a vaccine shows on its dog's tile. `missing` is one with no record or no due date. */
+export type Standing = 'current' | 'overdue' | 'missing'
+
 export type Today = {
   today: string
   headline: string
-  dogs: { id: number; name: string; breed: string; shots_ok: number; shots_total: number }[]
+  /** The words at the end of the headline to color, if one thing is overdue. */
+  headline_late: string | null
+  /** The line under the headline, if nothing needs doing yet. */
+  headline_next: string | null
+  dogs: {
+    id: number
+    name: string
+    breed: string
+    shots_ok: number
+    shots_total: number
+    /** One for each vaccine, sorted. As many are current as `shots_ok` says. */
+    vaccines: Standing[]
+  }[]
   overdue: Entry[]
   needs_date: Entry[]
   upcoming: Entry[]

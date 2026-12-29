@@ -30,6 +30,8 @@ def test_today_empty(api):
     assert read(api) == {
         "today": "2027-03-10",
         "headline": "Nothing to track yet",
+        "headline_late": None,
+        "headline_next": None,
         "dogs": [],
         "overdue": [],
         "needs_date": [],
@@ -49,7 +51,9 @@ def test_today_lists(api, dog):
     add_item(api, dog, name="Stopped", initial_next_due=day(-9), active=False)
 
     answer = read(api)
-    assert answer["headline"] == "One vaccine is overdue"
+    assert answer["headline"] == "Rex's Late is 2 days late"
+    assert answer["headline_late"] == "2 days late"
+    assert answer["headline_next"] is None
     assert names(answer["overdue"]) == ["Late"]
     assert names(answer["needs_date"]) == ["Unknown"]
     assert names(answer["upcoming"]) == ["Soon"]
@@ -57,7 +61,8 @@ def test_today_lists(api, dog):
     assert "Stopped" not in str(answer)
     # "Later" has been given and is current; "Soon" and "Much later" never have.
     assert answer["dogs"] == [
-        {"id": dog["id"], "name": "Rex", "breed": "Mixed", "shots_ok": 1, "shots_total": 5}
+        {"id": dog["id"], "name": "Rex", "breed": "Mixed", "shots_ok": 1, "shots_total": 5,
+         "vaccines": ["current", "overdue", "missing", "missing", "missing"]}
     ]
     [late] = answer["overdue"]
     assert late == {
@@ -81,7 +86,7 @@ def test_one_entry_for_two_dogs(api, dog):
     second = add_item(api, other, "med", name="chew", **monthly)
 
     answer = read(api)
-    assert answer["headline"] == "Chew is due today"
+    assert answer["headline"] == "Both dogs' Chew is due today"
     [entry] = answer["upcoming"]
     assert entry["items"] == [
         {"id": first["id"], "dog_id": dog["id"], "dog_name": "Rex",
@@ -236,21 +241,15 @@ def test_undated_meds_of_two_dogs_share_an_entry(api, dog):
     ]
 
 
-@pytest.mark.parametrize(
-    ("other_dog", "never_given", "expected"),
-    [
-        (False, False, "Everyone is up to date"),
-        # Nothing at all is tracked for the second dog.
-        (True, False, "Nothing is due soon"),
-        # The vaccine has a due date far off, but no record.
-        (False, True, "Nothing is due soon"),
-    ],
-)
-def test_up_to_date_needs_every_vaccine_on_record(api, dog, other_dog, never_given, expected):
+@pytest.mark.parametrize("never_given", [False, True])
+def test_a_missing_record_shows_though_nothing_is_due(api, dog, never_given):
+    add_dog(api, "Mo")
     new = {"dog_id": dog["id"], "kind": "shot", "name": "Rabies", "initial_next_due": "2028-03-01"}
     given = {} if never_given else {"last_given_on": "2027-03-01"}
     assert api.post("/api/care-items", json=new | given).status_code == 201
-    if other_dog:
-        body = {"name": "Mo", "sex": "male", "breed": "Mixed"}
-        assert api.post("/api/dogs", json=body).status_code == 201
-    assert api.get("/api/today").json()["headline"] == expected
+    answer = read(api)
+    assert answer["headline"] == "Nothing due until March 1, 2028"
+    assert answer["headline_next"] == "Then it's Rabies for Rex."
+    # The date alone doesn't make it current, and nothing at all is tracked for the second dog.
+    expected = [["missing" if never_given else "current"], []]
+    assert [each["vaccines"] for each in answer["dogs"]] == expected

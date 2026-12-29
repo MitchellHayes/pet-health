@@ -83,7 +83,7 @@ test('an overdue shot leads the screen, with a way to log it', async ({ page, re
 
   await page.goto('/')
 
-  await expect(heading(page)).toHaveText('One vaccine is overdue')
+  await expect(heading(page)).toHaveText("Takumi's Bordetella is 6 days late")
   await expect(page.getByRole('region', { name: 'Overdue' }).getByRole('strong')).toHaveText(
     'Bordetella for Takumi',
   )

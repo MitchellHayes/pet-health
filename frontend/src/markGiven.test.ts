@@ -43,6 +43,8 @@ function answer(change: Partial<Today> = {}): Today {
   return {
     today: '2030-03-01',
     headline: '',
+    headline_late: null,
+    headline_next: null,
     dogs: [],
     overdue: [],
     needs_date: [],
