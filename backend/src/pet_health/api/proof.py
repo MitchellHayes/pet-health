@@ -1,8 +1,10 @@
 """The vaccine proof: what a front desk asks for, and nothing else."""
 
 from datetime import date
+from typing import Annotated
+from urllib.parse import quote
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -12,6 +14,7 @@ from pet_health.care import latest_events
 from pet_health.db import reading
 from pet_health.models import CareItem, Dog
 from pet_health.rules import Status, status_of
+from pet_health.summary import summary_pdf
 
 router = APIRouter(prefix="/api/dogs/{id}")
 
@@ -69,25 +72,37 @@ def _vaccine(session: Session, item: CareItem, today: date) -> VaccineOut:
     )
 
 
-def proof_of(session: Session, dog_id: int, tz: str, today: date) -> ProofOut:
+def _proof(id: PathId, request: Request, sessions: Sessions, today: Today) -> ProofOut:
     """Every active vaccine, also one that is expired or was never given. Rabies is first."""
-    dog = find(session, Dog, dog_id, "dog")
-    query = select(CareItem).where(
-        CareItem.dog_id == dog_id, CareItem.kind == "shot", CareItem.active
-    )
-    items = sorted(
-        session.scalars(query),
-        key=lambda item: (not item.is_rabies, item.name.casefold(), item.id),
-    )
-    return ProofOut(
-        dog=ProofDogOut.model_validate(dog),
-        tz=tz,
-        today=today,
-        vaccines=[_vaccine(session, item, today) for item in items],
-    )
+    with reading(sessions) as session:
+        dog = find(session, Dog, id, "dog")
+        query = select(CareItem).where(
+            CareItem.dog_id == id, CareItem.kind == "shot", CareItem.active
+        )
+        items = sorted(
+            session.scalars(query),
+            key=lambda item: (not item.is_rabies, item.name.casefold(), item.id),
+        )
+        return ProofOut(
+            dog=ProofDogOut.model_validate(dog),
+            tz=request.app.state.settings.tz,
+            today=today,
+            vaccines=[_vaccine(session, item, today) for item in items],
+        )
+
+
+Proof = Annotated[ProofOut, Depends(_proof)]
 
 
 @router.get("/vaccine-proof")
-def read_proof(id: PathId, request: Request, sessions: Sessions, today: Today) -> ProofOut:
-    with reading(sessions) as session:
-        return proof_of(session, id, request.app.state.settings.tz, today)
+def read_proof(proof: Proof) -> ProofOut:
+    return proof
+
+
+@router.get("/vaccine-summary.pdf", response_class=Response)
+def read_summary(proof: Proof, request: Request) -> Response:
+    """The same facts as a PDF."""
+    pdf = summary_pdf(proof, request.app.state.now())
+    name = quote(f"{proof.dog.name} vaccine summary {proof.today}.pdf", safe="")
+    headers = {"Content-Disposition": f"attachment; filename*=UTF-8''{name}"}
+    return Response(pdf, media_type="application/pdf", headers=headers)

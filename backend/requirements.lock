@@ -6,6 +6,8 @@ cffi==2.1.1
 click==8.5.1
 cryptography==51.0.1
 fastapi==0.170.0
+fonttools==4.69.1
+fpdf2==2.9.0
 h11==0.16.0
 httpcore2==2.18.3
 httpx2==2.18.3
