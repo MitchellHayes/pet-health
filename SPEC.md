@@ -9,7 +9,7 @@ The Labs files in `mockups/` are older. They show what a labs screen must contai
 
 ## Scope
 
-**Build now:** dogs, vaccines, meds, vet visits, weights, PDF and photo uploads, offline vaccine proof, calendar feed, read-only API token, backups.
+**Build now:** dogs, vaccines, meds, vet visits, weights, PDF and photo uploads, offline vaccine proof, read-only API token.
 
 **Later, do not build:** labs and lab charts (phase 2), the Home Assistant integration (phase 3), PDF autofill (phase 4). Hide the Labs tab, the Lab form and every link to labs until phase 2.
 
@@ -22,7 +22,7 @@ The Labs files in `mockups/` are older. They show what a labs screen must contai
 - Tests: pytest, Vitest, Playwright
 - Runs natively in an unprivileged Debian LXC on Proxmox, as a systemd service. No Docker.
 - FastAPI serves the built frontend. Build it on the devbox: the LXC never needs Node.
-- All state lives in `DATA_DIR` (`/var/lib/pet-health` in production): `app.db`, `uploads/`, `backups/`
+- All state lives in `DATA_DIR` (`/var/lib/pet-health` in production): `app.db` and `uploads/`
 - Self-host the Figtree font. No third-party requests at runtime except Cloudflare's signing keys.
 
 ## Access
@@ -35,11 +35,10 @@ The app still checks every request itself, so reaching the server directly gets 
 | --- | --- | --- |
 | Browser | Valid Cloudflare Access JWT in `Cf-Access-Jwt-Assertion` | Everything |
 | Home Assistant, over LAN | `Authorization: Bearer <HA_TOKEN>` | `GET /api/summary` only |
-| Calendar apps | Secret in the feed URL | `GET /calendar/<secret>.ics` only |
 
 - Verify the JWT signature, issuer, audience and expiry against `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`. Cache the keys and refetch on an unknown key ID.
 - Never trust the plain email header. Take the email from the verified JWT and store it as `created_by`.
-- Compare secrets in constant time. Return 404 for a bad feed secret.
+- Compare secrets in constant time.
 - `GET /healthz` is open and returns only `ok`.
 - `AUTH_MODE=dev` skips the check for local work. Refuse to start in that mode unless bound to localhost.
 - Reject cross-site writes by checking `Origin`.
@@ -91,23 +90,15 @@ All under `/api`, JSON, with an OpenAPI schema.
 - `GET /today`: the headline and its parts, each dog's vaccines by status, overdue items, items with no date, upcoming items
 - `GET /dogs/{id}/vaccine-proof`: dog details, plus the latest event for every active vaccine (every event from the latest date, if there are several) with given date, next due, status and document ID. Rabies comes first and includes its tag number.
 - `GET /dogs/{id}/vaccine-summary.pdf`: the same facts as a one-page PDF to share
-- `GET /summary`: per dog, the next due item, days left, overdue flag and latest weight. No clinic, notes, tag numbers or documents.
-- `POST /calendar/rotate`: makes a new feed URL and kills the old one
+- `GET /summary`: per dog, every tracked item with a due date (earliest first, each with days left and an overdue flag), the tracked items with no date, and the latest weight. No clinic, notes, tag numbers or documents.
 
-Send `Cache-Control: private, no-store` on every API, document and calendar response.
+Send `Cache-Control: private, no-store` on every API and document response.
 
 ### Uploads
 
 - Accept PDF, JPEG, PNG and HEIC, up to 25 MB. Check the file's contents, not its extension.
 - Store under a random name. Send `X-Content-Type-Options: nosniff`.
 - Keep the original file untouched. Make a JPEG copy of HEIC files for display.
-
-### Calendar feed
-
-- One all-day event on each due date, titled like "Enzo: Rabies due"
-- Stable UIDs, so a changed date moves the event instead of adding a second one
-- Include only the dog's name, item name and date
-- Drop an event once the item is logged and has a new date
 
 ## Screens
 
@@ -121,7 +112,7 @@ The drawings are in `mockups/redesign/`.
 | Add a record | `NewAdd`, `NewAddPaper` | Tabs for vaccine, med, visit and weight. Remembers the last clinic. |
 | Edit or delete a record | `NewEdit`, `NewDelete` | Asks before deleting, and what to do with its paperwork. |
 | Paperwork | `NewFile`, `NewLogPage` | The viewer, and logging several vaccines from one page. |
-| Settings | `NewSettings` | Edit dogs and care items, theme, calendar URL, backup status. |
+| Settings | `NewSettings` | Edit dogs and care items, theme. |
 
 - Tab bar for phase 1: Today, Dogs, Add, Proof. Settings opens from Today.
 - "Mark given" on Today logs a med in one tap, then offers Undo. For two dogs, it logs one event each. On a dog's page it logs only that dog.
@@ -161,12 +152,12 @@ The theme follows the phone, with a manual override in Settings.
 
 ## Backups
 
-- Every night, copy the database with SQLite's backup API and archive it with `uploads/` into `DATA_DIR/backups`.
+The app makes no backups of its own. Proxmox backs up the whole LXC.
+
+- Run the job every night in snapshot mode, so the database and `uploads/` are from the same moment. The LXC's storage must support snapshots, such as ZFS or LVM-thin.
+- Save the backups to storage that is not the Proxmox host's own disk, and send a message when a job fails.
 - Keep 14 daily and 12 monthly backups.
-- Settings shows the last good backup, and warns if it is over 48 hours old.
-- Include a restore script and a test that restores a backup and opens a document.
-- Copy finished backups to the NAS. The live database never sits on a network share, because SQLite over NFS or SMB can lock up or corrupt.
-- Proxmox also backs up the whole LXC, to storage that is not the Proxmox host's own disk.
+- The live database never sits on a network share, because SQLite over NFS or SMB can lock up or corrupt.
 
 ## Settings (environment)
 
@@ -192,19 +183,18 @@ Commit a `.env.example`, never a real `.env`.
 
 1. Build and test a versioned release on the devbox
 2. Copy it to the LXC and install into a new release folder
-3. Stop the service and take a backup
+3. Stop the service and take a Proxmox snapshot of the LXC
 4. Run migrations, switch the `current` link and start the service
-5. Check `/healthz`. If it fails, restore the backup, switch the link back and report the error.
+5. Check `/healthz`. If it fails, roll back to the snapshot and report the error.
 
 Keep the last three releases. Running the role twice with no changes must change nothing.
 
 ## Deployment notes for the README
 
 1. Create a Cloudflare Access app for the hostname. Allow the two emails and set the session to one month.
-2. Add a second Access app for the `/calendar/*` path with a Bypass policy.
-3. Turn off Cloudflare caching for this hostname.
-4. Have the reverse proxy accept public traffic for this host only from Cloudflare.
-5. Point Home Assistant at the LAN address with `HA_TOKEN`.
+2. Turn off Cloudflare caching for this hostname.
+3. Have the reverse proxy accept public traffic for this host only from Cloudflare.
+4. Point Home Assistant at the LAN address with `HA_TOKEN`.
 
 ## Build order
 
@@ -214,8 +204,8 @@ Stop for review after each step.
 2. Dogs, care items, events, visits, weights and the date rules
 3. Today, dog profile and Add screens in both themes
 4. Uploads, vaccine proof and offline
-5. Calendar feed, summary endpoint and backups
-6. Ansible role, systemd service, first deploy and README. **On hold:** do not start until asked.
+5. Summary endpoint
+6. Ansible role, systemd service, Proxmox backups, first deploy and README. **On hold:** do not start until asked.
 
 ## Done when
 
@@ -224,11 +214,11 @@ Stop for review after each step.
 - [ ] A vaccine that expires while the phone is offline shows as expired
 - [ ] Requests with no JWT, a forged JWT, an expired JWT or the wrong audience are all refused
 - [ ] The Home Assistant token cannot read records or write anything
-- [ ] The feed works in Apple Calendar and Home Assistant, and rotating it kills the old URL
+- [ ] Home Assistant reads the summary over the LAN
 - [ ] An expired Access session shows "Sign in again" and keeps the form
 - [ ] A vaccine with no printed due date shows "date needed", not a guess
 - [ ] Tests cover today, yesterday, 30 days out, month ends, leap years and the hours around midnight
-- [ ] A backup restores onto a fresh LXC
+- [ ] A Proxmox backup restores to a new LXC, and a document opens there
 - [ ] The app comes back by itself after the LXC reboots
 - [ ] A deliberately broken release rolls back with no data lost
 - [ ] Automated accessibility checks pass on every screen, plus one manual VoiceOver pass

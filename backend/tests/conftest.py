@@ -144,17 +144,13 @@ def app(settings, fake_keys, now):
 def _add_probe_routes(app: FastAPI) -> None:
     """Stands in for endpoints that don't exist yet."""
 
-    # The reads ask to be cached, which the app must overrule.
-    @app.get("/api/summary")
-    def read_summary(response: Response) -> None:
-        response.headers["Cache-Control"] = "public, max-age=60"
-
     @app.post("/api/summary")
     def write_summary() -> None: ...
 
     @app.post("/api/probe")
     def probe() -> None: ...
 
+    # Asks to be cached, which the app must overrule.
     @app.get("/calendar/{name}")
     def feed(name: str, response: Response) -> None:
         response.headers["Cache-Control"] = "public, max-age=60"

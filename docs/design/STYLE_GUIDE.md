@@ -193,7 +193,7 @@ On the profile, a current vaccine's bar is its mark, so it needs no icon.
 - One certificate has the main button. Two records on the same latest day can each have one, and then both are second-style buttons. Older records are not shown.
 - The other vaccines are rows on the page, with `Paperwork` beside the date it was given.
 
-**Settings.** For each dog a 44px face, the name in 20px and `Edit`, above one card. Then `Add a dog`, `Not tracked` if there is anything in it, and the theme. Calendar and Backups are drawn for step 5.
+**Settings.** For each dog a 44px face, the name in 20px and `Edit`, above one card. Then `Add a dog`, `Not tracked` if there is anything in it, and the theme. The Calendar and Backups drawn there are left out: Home Assistant sends the reminders, and Proxmox makes the backups.
 - A row of the card is 52px and all of it is the link: the name, then `Vaccine`, `Every month` or `Med`, and a chevron. `Add a vaccine or med` is the last row.
 - That row and `Add a dog` open their form in place. A dog's form comes under its card, never in it. Both can be open, because closing one would lose what was typed. This is the only screen that can have two filled buttons.
 - The parts of the theme are as wide as their words need, so that `Same as phone` stays on one line.

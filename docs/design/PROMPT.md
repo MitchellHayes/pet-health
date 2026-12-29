@@ -40,8 +40,8 @@ Steps 1 to 4 and the redesign (R1 to R7) are done. The numbers are those in `SPE
 
 | Stage | Build | Design notes |
 | --- | --- | --- |
-| **Step 5** | Calendar feed, summary endpoint and backups | Add Calendar and Backups to Settings, as in `NewSettings`. Making a new link asks first, because it stops the old one. A backup over 48 hours old shows the red mark and says when the last good one was. |
-| **Step 6** | Ansible role, service and first deploy | **On hold until I ask for it.** No screens. |
+| **Step 5** | Summary endpoint for Home Assistant | No screens. Leave out the Calendar and Backups that `NewSettings` draws: Home Assistant sends the reminders, and Proxmox makes the backups. |
+| **Step 6** | Ansible role, service, Proxmox backups and first deploy | **On hold until I ask for it.** No screens. |
 | **Phase 2** | Labs and lab charts | `Labs` and `LabTrend` in `mockups/` show the content. Draw them again in the new style, and show me before building. |
-| **Phase 3** | Home Assistant integration | Outside this app. Fi data never comes in here. |
+| **Phase 3** | Home Assistant integration | Outside this app. Reminders come from `GET /api/summary`. Fi data never comes in here. |
 | **Phase 4** | Filling in forms from a PDF | Builds on `NewLogPage`. Each value it found is marked as unchecked until someone confirms it. Nothing saves by itself, and a missing due date stays empty. |

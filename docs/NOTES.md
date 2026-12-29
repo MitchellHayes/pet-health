@@ -5,21 +5,19 @@ What the code, `SPEC.md` and `docs/design/STYLE_GUIDE.md` don't say. Keep it sho
 ## Where things stand
 
 - Steps 1 to 4 and the redesign (R1 to R7) are built. The owner checked them on an iPhone by 2026-12-29.
-- **Next:** step 5, then step 6, which is on hold until asked for. The stages are in [design/PROMPT.md](design/PROMPT.md).
+- Step 5 is built: `GET /api/summary`, with no screens.
+- **Next:** step 6, which is on hold until asked for. The stages are in [design/PROMPT.md](design/PROMPT.md).
 - Every browser test runs in Chromium, none in Safari. New screens need a check by hand on an iPhone.
-
-## For step 5
-
-- **Backups must include `uploads/`,** not only the database. Each document is a folder in there with the original and a picture of up to 10 pages.
-- Copying one after the other isn't safe in either order: a file added or deleted in between leaves a row without its file. Hold the database's write lock, or check the copy afterwards.
 
 ## For step 6 and the real server
 
+- Proxmox backs up the whole LXC, and the app makes no backups. The owner chose this on 2026-12-29. Until step 6, nothing here backs up the development data.
 - A release must set `FRONTEND_DIR`. `DATA_DIR` must be 0700, because `app.db` is created 0644.
 - A Content-Security-Policy must allow the inline theme script in `index.html`, `blob:` images and the service worker.
 - `sw.js`, the manifest and the icons sit behind Cloudflare Access. Whether an iPhone gets the icon and manifest there can only be seen on the real address. If not, let those files through.
 - The server needs about 600 MB for one very large photo. One file is processed at a time.
 - Records added in dev mode say "Added by dev". Correct that if they move to the real server.
+- There is no calendar feed. The owner chose reminders from Home Assistant on 2026-12-29. The `calendar_feed` table and the check on `/calendar/` are left from step 1. With no secret in the table, every such address answers 404.
 
 ## Rules that are easy to break
 
