@@ -1,7 +1,6 @@
 import { NavLink, Outlet, useLocation } from 'react-router'
 
 import { openedFrom } from '../forms/openedFrom'
-import { usePending } from '../forms/pending'
 import { useForgetDrafts } from '../forms/useDraft'
 import { useOnline } from '../online'
 import { MessageRegion } from './Message'
@@ -48,7 +47,6 @@ function OfflineNote() {
 
 /** The icons are from the drawings. NavLink marks the current tab with `aria-current`. */
 function TabBar() {
-  const pending = usePending()
   // On a dog's page, what is added is for that dog.
   const dog = useLocation().pathname.match(/^\/dogs\/(\d+)\/?$/)?.[1]
   return (
@@ -84,10 +82,6 @@ function TabBar() {
         replace={false}
         aria-label="Add a record"
         className="add"
-        aria-disabled={pending || undefined}
-        onClick={(event) => {
-          if (pending) event.preventDefault()
-        }}
       >
         <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 4 V20 M4 12 H20" />

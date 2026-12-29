@@ -174,7 +174,14 @@ On the profile, a current vaccine's bar is its mark, so it needs no icon.
 - *Failed:* what went wrong in red, `Try again` in the second style, and `Choose another file`.
 - *Attached:* a small page, the name, `View`, and an x that takes it off without asking. Nothing changes until the form is saved.
 
-**Log vaccines from one page.** The paperwork stays pinned at the top while the rows scroll, at most a third of the screen high, and it scrolls by itself. On a very short screen or with large text it isn't pinned.
+**A file.** A back button, its name in 24px and `Takumi, 2 pages` under it. No tab bar. Pages lie one under the other, 16px round with a thin edge. `Log vaccines from this page` is the main button. In the larger view a page fills the width of the sheet, and a pinch zooms in.
+
+**Log vaccines from one page.** The paperwork stays pinned at the top while the rows scroll, a third of the screen high, and it scrolls by itself.
+- It isn't pinned when the screen is less than 40rem high, which is 640px, or 1280px at 200% text. It then scrolls away with the rest.
+- The icon to make the page larger is dark in both themes, because the page is always white.
+- Each vaccine is a card headed by its name, which is the list to pick it from, with an x beside it if there are several. Its fields are on `--raised`, 14px round, with a 13px label on top and no arrow. The two dates are side by side where both fit.
+- An error has the full width of the card.
+- Messages stay at the bottom here, because the page is at the top.
 
 **Proof.** The saved line comes first, then the dog, then rabies in the largest type in the app. An expired rabies date is red, and so is its line above. Nothing hides a gap.
 

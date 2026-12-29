@@ -336,11 +336,6 @@ html:has(.dock.no-tabs) .dock * {
   color: var(--on-primary);
 }
 
-.add[aria-disabled='true'] {
-  opacity: 0.6;
-  cursor: default;
-}
-
 .add svg {
   stroke-width: 2.6;
 }
@@ -1245,26 +1240,9 @@ main:has(> .today-header) {
 }
 
 /* Forms */
-main:has(> :is(.screen-title, .form-header)) {
+main:has(> .form-header) {
   gap: 20px;
   padding-block: 22px 28px;
-}
-
-.screen-title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.screen-title h1 {
-  font-size: 1.5rem;
-  line-height: 1.15;
-  letter-spacing: -0.025em;
-}
-
-.screen-title .back {
-  align-self: center;
-  margin: 0;
 }
 
 .form-header {

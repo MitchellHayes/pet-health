@@ -340,6 +340,8 @@ test('two certificates and a missing one', async ({ page, request }) => {
   await page.goto(`/proof/${dog.id}`)
   await expect(page.getByRole('button', { name: /^Show rabies certificate for/ })).toHaveCount(2)
   await expect(page.getByText(/^No certificate attached for tag/)).toBeVisible()
+  // Once a new copy is saved the files are read again, and for that moment there is nothing to share.
+  await expect(page.getByText(/^Saved offline/)).toBeVisible()
   await expect(button(page, 'Save a copy to Files')).toBeEnabled()
   await expectWellBuilt(page)
 

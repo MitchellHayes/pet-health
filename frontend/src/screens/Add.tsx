@@ -11,7 +11,6 @@ import { useMessage } from '../components/Message'
 import { EventForm } from '../forms/EventForm'
 import { ItemForm } from '../forms/ItemForm'
 import { closeTo } from '../forms/openedFrom'
-import { useSetPending } from '../forms/pending'
 import { useOpening } from '../forms/useDraft'
 import { VisitForm } from '../forms/VisitForm'
 import { WeightForm } from '../forms/WeightForm'
@@ -116,7 +115,6 @@ function Record({
   const [savingRecord, setSavingRecord] = useState(false)
   const [savingItem, setSavingItem] = useState(false)
   const saving = savingRecord || savingItem
-  useSetPending(saving)
   const list = useRef<HTMLSelectElement>(null)
   const focusList = useRef(false)
 

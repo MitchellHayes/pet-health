@@ -11,7 +11,6 @@ import { useMessage } from '../components/Message'
 import { Pages, PagesDialog } from '../components/Pages'
 import { StatusMark } from '../components/StatusMark'
 import { ItemForm } from '../forms/ItemForm'
-import { useSetPending } from '../forms/pending'
 import { useDraft } from '../forms/useDraft'
 import { FormProblem, useSubmit } from '../forms/useSubmit'
 import { useSession } from '../session'
@@ -113,7 +112,6 @@ function LogForm({
   const [added, setAdded] = useState<CareItem[]>([])
   const [savingItem, setSavingItem] = useState(false)
   const saving = submit.saving || savingItem
-  useSetPending(saving)
   const more = useRef<HTMLButtonElement>(null)
 
   const vaccines = [...items, ...added.filter(({ id }) => !items.some((item) => item.id === id))].filter(

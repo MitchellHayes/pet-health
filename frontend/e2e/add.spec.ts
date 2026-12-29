@@ -1012,7 +1012,6 @@ test('there is no + during a save, and the saved date stays behind', async ({ pa
   server.release()
   await expect(message(page)).toHaveText('Weight saved for Takumi')
 
-  await expect(plus(page)).not.toHaveAttribute('aria-disabled')
   await plus(page).click()
   await expect(field(page, 'Given')).toHaveValue(day)
 })
