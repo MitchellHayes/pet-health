@@ -297,7 +297,7 @@ test('an item with records is stopped, not deleted', async ({ page, request }) =
   await expect(button(page, 'Delete')).toHaveCount(0)
   await expectAccessible(page)
   await page.getByRole('link', { name: 'latest record' }).click()
-  await expect(page.getByLabel('Date given')).toHaveValue(day)
+  await expect(page.getByLabel('Given')).toHaveValue(day)
   await page.goBack()
 
   await button(page, 'Stop tracking').click()

@@ -145,9 +145,9 @@ test('errors in a shot and in the new vaccine inside it', async ({ page, request
   await page.goto('/add?type=shot&item=new')
   await button(page, 'Add vaccine').click()
   await expect(field(page, 'Name')).toHaveAttribute('aria-invalid', 'true')
-  await field(page, 'Date given').fill('')
+  await field(page, 'Given').fill('')
   await button(page, 'Save vaccine').click()
-  await expect(field(page, 'Date given')).toHaveAttribute('aria-invalid', 'true')
+  await expect(field(page, 'Given')).toHaveAttribute('aria-invalid', 'true')
 
   await expectWellBuilt(page)
 })

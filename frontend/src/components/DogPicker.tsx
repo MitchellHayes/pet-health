@@ -1,6 +1,6 @@
 import { DogFace } from './DogFace'
 
-/** Which dog something is for. */
+/** Which dog something is for. With only one there is nothing to choose. */
 export function DogPicker({
   dogs,
   value,
@@ -12,6 +12,7 @@ export function DogPicker({
   disabled?: boolean
   onChange(id: number): void
 }) {
+  if (dogs.length < 2) return null
   return (
     <div role="group" aria-label="Dog" className="dog-picker">
       {dogs.map((dog) => (
@@ -22,7 +23,9 @@ export function DogPicker({
           disabled={disabled}
           onClick={() => onChange(dog.id)}
         >
-          <DogFace name={dog.name} size={40} />
+          <span className="disc" data-dog={dog.name}>
+            <DogFace name={dog.name} size={80} />
+          </span>
           {dog.name}
         </button>
       ))}

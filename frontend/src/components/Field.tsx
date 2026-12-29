@@ -41,7 +41,7 @@ export function Field({
   const control = cloneElement(children, {
     id,
     name,
-    ...(isTyped && { placeholder: 'Add' }),
+    ...((isTyped || children.type === 'textarea') && { placeholder: 'Add' }),
     'aria-describedby': described || undefined,
     'aria-invalid': error ? true : undefined,
   })

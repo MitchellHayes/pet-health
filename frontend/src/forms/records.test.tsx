@@ -119,13 +119,13 @@ const save = () =>
 test('changing a dose replaces the whole record, and keeps what the form does not show', async () => {
   const onSaved = vi.fn()
   await show(<EventForm item={item} event={event} today="2027-02-01" onSaved={onSaved} />)
-  expect(control('Date given').value).toBe('2027-01-31')
+  expect(control('Given').value).toBe('2027-01-31')
   expect(control('Next due').value).toBe('2027-03-03')
   expect(document.querySelector('details')!.open).toBe(true)
   // Neither a suggestion nor the day's records are asked for.
   expect(requests).toEqual([])
 
-  await type('Date given', '2027-01-30')
+  await type('Given', '2027-01-30')
   await type('Notes', '')
   expect(control('Next due').value).toBe('2027-03-03')
   await save()

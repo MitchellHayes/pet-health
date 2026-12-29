@@ -462,6 +462,7 @@ a.button {
 }
 
 .value > input::placeholder,
+.field textarea::placeholder,
 .pick:has(option[value='']:checked) {
   color: var(--accent);
   opacity: 1;
@@ -1260,30 +1261,55 @@ main:has(> :is(.screen-title, .form-header)) {
 }
 
 .dog-picker {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
-  gap: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 16px;
 }
 
 .dog-picker button {
-  font-weight: 600;
-  cursor: pointer;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-width: 0;
-  min-height: 64px;
-  border: 2.5px solid var(--choice-outline);
-  border-radius: 20px;
-  background: var(--card);
-  color: var(--text);
-  font-size: 1rem;
+  gap: 8px;
+  width: min(7.75rem, 100%);
+  padding: 4px 0;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.25;
   overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
 .dog-picker button[aria-pressed='true'] {
-  border-color: var(--accent);
+  color: var(--text);
+}
+
+.disc {
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  border-radius: 52px;
+  --disc: var(--raised);
+}
+
+.disc[data-dog='Takumi'] {
+  --disc: var(--takumi-disc);
+}
+
+.disc[data-dog='Enzo'] {
+  --disc: var(--enzo-disc);
+}
+
+/* The ring is what shows which one is chosen, as on the segments. */
+[aria-pressed='true'] > .disc {
+  background: var(--disc);
+  box-shadow: inset 0 0 0 1.5px var(--muted);
 }
 
 .under-rows {
@@ -1323,6 +1349,37 @@ summary {
 
 details[open] summary {
   margin-bottom: 6px;
+}
+
+.record summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: auto;
+  padding: 10px 16px;
+  border-radius: 22px;
+  color: var(--text);
+  font-size: 1rem;
+  list-style: none;
+}
+
+/* Safari draws its arrow this way. */
+.record summary::-webkit-details-marker {
+  display: none;
+}
+
+.record summary svg {
+  flex: none;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.record [open] > summary svg {
+  rotate: 180deg;
 }
 
 /* Saving is at the bottom of the screen, within reach of a thumb. */

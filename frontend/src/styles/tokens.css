@@ -23,8 +23,6 @@
   --backdrop: light-dark(rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.72));
   /* What is cut out of a filled mark. */
   --mark-cut: light-dark(#ffffff, #000000);
-  /* Around a choice that isn't chosen. */
-  --choice-outline: light-dark(#ffffff, #2b3835);
   --input-border: #7c8a86;
   --attach: light-dark(#e2f1ee, #0b2623);
   --attach-line: light-dark(#5e7a75, #7fa39c);
@@ -35,6 +33,9 @@
   /* The same dogs, for a line or a dot. */
   --takumi-line: light-dark(#c2660f, #ffb36b);
   --enzo-line: light-dark(#9a6a52, #d9b5a2);
+  /* Behind the one that is picked. */
+  --takumi-disc: light-dark(#ffd9b0, #4a3115);
+  --enzo-disc: light-dark(#ebd5ca, #3e2d26);
   /* For a dog with no color of its own. */
   --any-dog: light-dark(#d5ebe7, #e4ebe9);
   /* Enzo's drawing. It is lighter in the dark, to stand out from black. */

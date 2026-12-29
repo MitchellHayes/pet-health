@@ -91,14 +91,12 @@ export function VisitForm({
             onChange={(e) => change({ reason: e.target.value })}
           />
         </Field>
-      </Rows>
-      <AlreadyLogged day={day} count={form.sameDay.length} />
-      <Attach dogId={dogId} value={values} onChange={change} onBusy={setUploading} />
-      <Rows>
         <Field label="Notes" name="notes" error={errors.notes}>
           <textarea rows={3} value={values.notes} onChange={(e) => change({ notes: e.target.value })} />
         </Field>
       </Rows>
+      <AlreadyLogged day={day} count={form.sameDay.length} />
+      <Attach dogId={dogId} value={values} onChange={change} onBusy={setUploading} />
       <button type="submit" className="button" disabled={submit.blocked || uploading}>
         {visit ? 'Save' : 'Save visit'}
       </button>

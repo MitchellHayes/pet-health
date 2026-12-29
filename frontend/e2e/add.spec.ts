@@ -83,7 +83,7 @@ test('a shot from Today to saved, in at most 6 taps', async ({ page, request }) 
   // One tap opens the phone's list and one picks from it.
   taps += 2
   await field(page, 'Vaccine').selectOption('Bordetella')
-  await expect(field(page, 'Date given')).toHaveValue(day)
+  await expect(field(page, 'Given')).toHaveValue(day)
   await tap(field(page, 'Next due'))
   await field(page, 'Next due').fill(shift(day, 365))
   await tap(button(page, 'Save vaccine'))
@@ -102,7 +102,7 @@ test('every detail of a rabies shot is saved', async ({ page, request }) => {
   await expect(field(page, 'Tag number')).toHaveCount(0)
 
   await field(page, 'Vaccine').selectOption('Rabies')
-  await field(page, 'Date given').fill(shift(day, -3))
+  await field(page, 'Given').fill(shift(day, -3))
   await field(page, 'Tag number').fill('T-1')
   await field(page, 'Clinic').fill('Elm Street')
   await expect(field(page, 'Lot number')).toBeHidden()
@@ -173,12 +173,12 @@ test('a monthly med is suggested a date, until it is edited', async ({ page, req
   await expect(due).toHaveValue(/^\d{4}-/)
   await expect(due).toHaveAccessibleDescription('Suggested: every month. Change it if you need to.')
 
-  await field(page, 'Date given').fill(`${year}-01-31`)
+  await field(page, 'Given').fill(`${year}-01-31`)
   await expect(due).toHaveValue(lastOfFebruary)
 
   await due.fill(shift(lastOfFebruary, 3))
   await expect(due).toHaveAccessibleDescription('')
-  await field(page, 'Date given').fill(`${year}-01-30`)
+  await field(page, 'Given').fill(`${year}-01-30`)
   await button(page, 'Save dose').click()
 
   await expect(message(page)).toHaveText('Chew saved for Takumi')
@@ -340,11 +340,11 @@ test('focus goes to the error that was just found, past one left in the new vacc
   await expect(field(page, 'Name')).toBeFocused()
 
   await field(page, 'Vaccine').selectOption('')
-  await field(page, 'Date given').fill('')
+  await field(page, 'Given').fill('')
   await field(page, 'Vaccine').selectOption(ADD_NEW)
   await button(page, 'Add vaccine').click()
   await expect(field(page, 'Name')).toBeFocused()
-  await field(page, 'Date given').fill(await today(request))
+  await field(page, 'Given').fill(await today(request))
   // Typed partway, so that the date is what the outer form complains about too.
   await field(page, 'Next due').pressSequentially('12')
   await button(page, 'Save vaccine').click()
@@ -363,9 +363,9 @@ test('a second record on one day is allowed, and says who logged the first', asy
     `Already logged for ${shortDay(day)} by ${name}. Saving adds a second record.`,
   )
   await expect(notice).toBeVisible()
-  await field(page, 'Date given').fill(shift(day, -1))
+  await field(page, 'Given').fill(shift(day, -1))
   await expect(notice).toHaveCount(0)
-  await field(page, 'Date given').fill(day)
+  await field(page, 'Given').fill(day)
   await expect(notice).toBeVisible()
   await button(page, 'Save vaccine').click()
 
@@ -418,15 +418,15 @@ test('the clinic is remembered for the next record', async ({ page, request }) =
 test('switching dog clears the item, and switching tab keeps the dog and date', async ({ page, request }) => {
   const { day, shot, enzoShot } = await seed(request)
   await open(page, shot)
-  await field(page, 'Date given').fill(shift(day, -5))
+  await field(page, 'Given').fill(shift(day, -5))
   await field(page, 'Clinic').fill('Elm Street')
 
   await button(page, 'Enzo').click()
   await expect(chosen(page, 'Vaccine')).toHaveText('Choose one')
   await expect(field(page, 'Vaccine').locator('option')).toHaveText(['Choose one', enzoShot.name, ADD_NEW])
-  await expect(field(page, 'Date given')).toHaveValue(shift(day, -5))
+  await expect(field(page, 'Given')).toHaveValue(shift(day, -5))
 
-  for (const [tab, label] of [['Visit', 'Date'], ['Weight', 'Date'], ['Med', 'Date given']]) {
+  for (const [tab, label] of [['Visit', 'Date'], ['Weight', 'Date'], ['Med', 'Given']]) {
     await button(page, tab).click()
     await expect(button(page, 'Enzo')).toHaveAttribute('aria-pressed', 'true')
     await expect(field(page, label)).toHaveValue(shift(day, -5))
@@ -440,7 +440,7 @@ test('an expired session keeps the form, and saves it once', async ({ page, requ
   const { day, rabies, takumi } = await seed(request)
   await page.route('**/api/care-events', (route) => route.fulfill({ status: 401, json: { detail: 'No' } }))
   await open(page, rabies)
-  await field(page, 'Date given').fill(shift(day, -2))
+  await field(page, 'Given').fill(shift(day, -2))
   await field(page, 'Tag number').fill('T-1')
   await page.getByText('More details').click()
   await field(page, 'Notes').fill('Left leg')
@@ -454,7 +454,7 @@ test('an expired session keeps the form, and saves it once', async ({ page, requ
   await expect(message(page)).toHaveText('We kept what you typed')
   await expect(page).toHaveURL(`/add?type=shot&dog=${takumi.id}&item=${rabies.id}`)
   await expect(chosen(page, 'Vaccine')).toHaveText('Rabies')
-  await expect(field(page, 'Date given')).toHaveValue(shift(day, -2))
+  await expect(field(page, 'Given')).toHaveValue(shift(day, -2))
   await expect(field(page, 'Tag number')).toHaveValue('T-1')
   await expect(field(page, 'Notes')).toBeVisible()
   await expect(field(page, 'Notes')).toHaveValue('Left leg')
@@ -465,7 +465,7 @@ test('an expired session keeps the form, and saves it once', async ({ page, requ
   ])
 
   await page.getByRole('link', { name: 'Add a record' }).click()
-  await expect(field(page, 'Date given')).toHaveValue(day)
+  await expect(field(page, 'Given')).toHaveValue(day)
   await expect(field(page, 'Notes')).toHaveValue('')
   await page.goto('/')
   await expect(page).toHaveURL('/')
@@ -485,7 +485,7 @@ test('the date saving was tried with stays, even when signing in takes past midn
   await button(page, 'Sign in again').click()
 
   await expect(message(page)).toHaveText('We kept what you typed')
-  await expect(field(page, 'Date given')).toHaveValue(day)
+  await expect(field(page, 'Given')).toHaveValue(day)
 })
 
 test('signing in twice in a row still keeps the form', async ({ page, request }) => {
@@ -921,7 +921,7 @@ test('an address naming what is gone still opens a form to use', async ({ page, 
   ]) {
     await page.goto(`/add?${search}`)
     await expect(chosen(page, 'Vaccine'), search).toHaveText('Choose one')
-    await expect(field(page, 'Date given')).toHaveValue(day)
+    await expect(field(page, 'Given')).toHaveValue(day)
     await expect(page.locator('[role=group][aria-label=Dog] [aria-pressed=true]')).toHaveCount(1)
   }
   await field(page, 'Vaccine').selectOption('DHPP')
@@ -1013,7 +1013,7 @@ test('there is no + during a save, and the saved date stays behind', async ({ pa
 
   await expect(plus(page)).not.toHaveAttribute('aria-disabled')
   await plus(page).click()
-  await expect(field(page, 'Date given')).toHaveValue(day)
+  await expect(field(page, 'Given')).toHaveValue(day)
 })
 
 test('a form that is closed opens fresh', async ({ page, request }) => {
@@ -1021,11 +1021,11 @@ test('a form that is closed opens fresh', async ({ page, request }) => {
   for (const address of ['/add', `/add?type=shot&dog=${enzo.id}`]) {
     await page.goto(address)
     await field(page, 'Clinic').fill('Elm Street')
-    await field(page, 'Date given').fill(shift(day, -40))
+    await field(page, 'Given').fill(shift(day, -40))
     await close(page).click()
     await plus(page).click()
     await expect(field(page, 'Clinic')).toHaveValue('')
-    await expect(field(page, 'Date given')).toHaveValue(day)
+    await expect(field(page, 'Given')).toHaveValue(day)
     await expect(button(page, 'Takumi')).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
     await button(page, 'Weight').click()
@@ -1040,7 +1040,7 @@ test('going back during a save leaves nothing of it in the form gone back to', a
   await close(page).click()
   await plus(page).click()
   await field(page, 'Vaccine').selectOption('Bordetella')
-  await field(page, 'Date given').fill(shift(day, -40))
+  await field(page, 'Given').fill(shift(day, -40))
   const release = await holdPosts(page, 'care-events')
   const sent = nextPost(page)
   await button(page, 'Save vaccine').click()
@@ -1054,7 +1054,7 @@ test('going back during a save leaves nothing of it in the form gone back to', a
   await expect(message(page)).toHaveText('Bordetella saved for Takumi')
   await expect(field(page, 'Date')).toHaveValue(day)
   await button(page, 'Vaccine').click()
-  await expect(field(page, 'Date given')).toHaveValue(day)
+  await expect(field(page, 'Given')).toHaveValue(day)
   await button(page, 'Weight').click()
   await expect(field(page, 'Weight (lb)')).toHaveValue('20')
   await button(page, 'Save weight').click()
@@ -1246,7 +1246,7 @@ test('a vaccine that is there already is not added again', async ({ page, reques
 test('the + starts on the right day in an app left open past midnight', async ({ page, request }) => {
   const { day, takumi } = await seed(request)
   await page.goto('/add')
-  await expect(field(page, 'Date given')).toHaveValue(day)
+  await expect(field(page, 'Given')).toHaveValue(day)
   await page.route('**/api/today', async (route) => {
     const response = await route.fetch()
     await route.fulfill({ response, json: { ...(await response.json()), today: shift(day, 1) } })
@@ -1256,7 +1256,7 @@ test('the + starts on the right day in an app left open past midnight', async ({
   await close(page).click()
   await plus(page).click()
 
-  await expect(field(page, 'Date given')).toHaveValue(shift(day, 1))
+  await expect(field(page, 'Given')).toHaveValue(shift(day, 1))
   await expect(field(page, 'Vaccine').locator('option').filter({ hasText: 'Lyme' })).toHaveCount(1)
 })
 
@@ -1264,14 +1264,14 @@ test('reloading keeps a half-filled form, also after picking another vaccine', a
   const { day, rabies } = await seed(request)
   await page.goto('/add')
   await field(page, 'Clinic').fill('Elm Street')
-  await field(page, 'Date given').fill(shift(day, -3))
+  await field(page, 'Given').fill(shift(day, -3))
   await field(page, 'Vaccine').selectOption('Rabies')
   await page.reload()
 
   await expect(message(page)).toHaveText('We kept what you typed')
   await expect(chosen(page, 'Vaccine')).toHaveText('Rabies')
   await expect(field(page, 'Clinic')).toHaveValue('Elm Street')
-  await expect(field(page, 'Date given')).toHaveValue(shift(day, -3))
+  await expect(field(page, 'Given')).toHaveValue(shift(day, -3))
   await button(page, 'Save vaccine').click()
   await expect(message(page)).toHaveText('Rabies saved for Takumi')
   expect(await events(request)).toMatchObject([
@@ -1363,14 +1363,14 @@ test('dropdowns and dates are as tall as other fields, and stay in their columns
   await seed(request)
   await page.goto('/add')
   const clinic = (await field(page, 'Clinic').boundingBox())!
-  for (const label of ['Vaccine', 'Date given', 'Next due']) {
+  for (const label of ['Vaccine', 'Given', 'Next due']) {
     const control = field(page, label)
     // Safari on iPhone sizes them its own way unless this is off. No other browser shows that.
     await expect(control).toHaveCSS('appearance', 'none')
     expect((await control.boundingBox())!.height).toBe(clinic.height)
   }
   // One row each, with the values lined up on the right.
-  const given = (await field(page, 'Date given').boundingBox())!
+  const given = (await field(page, 'Given').boundingBox())!
   const due = (await field(page, 'Next due').boundingBox())!
   expect(due.y).toBeGreaterThanOrEqual(given.y + given.height)
   for (const { x, width } of [given, due]) expect(x + width).toBeCloseTo(clinic.x + clinic.width, 0)
@@ -1386,7 +1386,7 @@ test('a date is shown in words, and as it is typed', async ({ page, request }) =
       const isShown = visibility === 'visible' && getComputedStyle(input).opacity === '0'
       return isShown ? content.split('"')[1] : null
     })
-  await expect.poll(() => words('Date given')).toMatch(/^Today, [A-Z][a-z]{2} \d+$/)
+  await expect.poll(() => words('Given')).toMatch(/^Today, [A-Z][a-z]{2} \d+$/)
   expect(await words('Next due')).toBe('Add date')
   await expect(field(page, 'Next due')).toHaveAccessibleName('Next due')
 
@@ -1408,7 +1408,7 @@ test('a date is shown in words, and as it is typed', async ({ page, request }) =
   await field(page, 'Next due').fill('')
   await field(page, 'Clinic').focus()
   expect(await words('Next due')).toBe('Add date')
-  await expect(field(page, 'Date given')).toHaveValue(day)
+  await expect(field(page, 'Given')).toHaveValue(day)
 })
 
 test('a date in words has room at every size', async ({ page, request }) => {
@@ -1480,4 +1480,38 @@ test('a message on a form covers neither the way out nor the save button', async
   await expect(message(page)).toBeInViewport()
   await close(page).click({ trial: true })
   await expect(message(page)).toBeInViewport()
+})
+
+test('the dog is chosen by its face, and with one dog there is no choice', async ({ page, request }) => {
+  const takumi = await addDog(request)
+  await page.goto('/add')
+  await expect(field(page, 'Given')).toBeVisible()
+  const choice = page.getByRole('group', { name: 'Dog', exact: true })
+  await expect(choice).toHaveCount(0)
+
+  await addDog(request, { name: 'Enzo' })
+  await addDog(request, { name: 'Momo' })
+  await page.goto(`/add?dog=${takumi.id}`)
+  await expect(choice.getByRole('button')).toHaveCount(3)
+  for (const name of ['Enzo', 'Momo', 'Takumi']) {
+    await button(page, name).click()
+    await expect(choice.getByRole('button', { pressed: true })).toHaveCount(1)
+    await expect(choice.getByRole('button', { pressed: true })).toHaveAccessibleName(name)
+    // Not by color alone: only the chosen one has a ring around it.
+    const ringed = await choice.locator('.disc').evaluateAll((discs) =>
+      discs.filter((each) => getComputedStyle(each).boxShadow !== 'none').map((each) => each.getAttribute('data-dog')),
+    )
+    expect(ringed).toEqual([name])
+  }
+})
+
+test('a visit asks for its notes before its paperwork', async ({ page, request }) => {
+  await seed(request)
+  await page.goto('/add?type=visit')
+  const notes = (await field(page, 'Notes').boundingBox())!
+  const reason = (await field(page, 'Reason').boundingBox())!
+  const paperwork = (await page.getByRole('group', { name: 'Paperwork' }).boundingBox())!
+  expect(notes.y).toBeGreaterThan(reason.y)
+  expect(notes.y).toBeLessThan(paperwork.y)
+  await expect(page.getByText('More details')).toHaveCount(0)
 })

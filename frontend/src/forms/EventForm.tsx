@@ -221,7 +221,7 @@ export function EventForm({
       <FormProblem submit={submit} fields={onScreen} />
       <Rows>
         {picker?.(errors.care_item_id)}
-        <Field label="Date given" name="given_on" error={errors.given_on} today={today}>
+        <Field label="Given" name="given_on" error={errors.given_on} today={today}>
           <input type="date" value={day} onChange={(e) => form.setDay(e.target.value)} />
         </Field>
         <Field
@@ -269,7 +269,12 @@ export function EventForm({
         </Attach>
       )}
       <details open={showDetails} onToggle={(e) => setOpen(e.currentTarget.open)}>
-        <summary>More details</summary>
+        <summary>
+          More details
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3 6 L8 11 L13 6" />
+          </svg>
+        </summary>
         <Rows>
           <Field label="Product" name="product" error={errors.product}>
             {input('product')}

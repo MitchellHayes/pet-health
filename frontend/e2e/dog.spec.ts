@@ -395,7 +395,7 @@ test('coming back to the app keeps what was typed, and takes over what the other
   await comeBack(page, `/care-events/${late.id}`)
 
   await expect(field(page, 'Tag number')).toHaveValue('T-9')
-  await expect(field(page, 'Date given')).toHaveValue(shift(day, -1))
+  await expect(field(page, 'Given')).toHaveValue(shift(day, -1))
   await expect(field(page, 'Clinic')).toHaveValue('Oak Street')
   await button(page, 'Save').click()
   await expect(message(page)).toHaveText('Rabies saved for Takumi')
@@ -551,7 +551,7 @@ test('leaving during a delete still says how it went', async ({ page, request })
     const released = new Promise<void>((resolve) => (release = resolve))
     const path = `**/api/care-events/${event.id}`
     await page.goto(`/events/${event.id}`)
-    await expect(field(page, 'Date given')).toBeVisible()
+    await expect(field(page, 'Given')).toBeVisible()
     await page.route(path, async (route) => {
       await released
       await (how === 'fail' ? route.abort() : route.continue())
@@ -882,8 +882,8 @@ test('typing something and taking it back leaves the field to the other person',
   await page.goto(`/events/${late.id}`)
   await field(page, 'Clinic').fill('Oak Street')
   await field(page, 'Clinic').fill('Elm Street')
-  await field(page, 'Date given').fill(shift(day, -1))
-  await field(page, 'Date given').fill(day)
+  await field(page, 'Given').fill(shift(day, -1))
+  await field(page, 'Given').fill(day)
   await field(page, 'Tag number').fill('T-9')
   await replace(request, `/care-events/${late.id}`, {
     ...eventBody(late),
@@ -960,7 +960,7 @@ test('a refusal because of the other person\'s change shows that change', async 
   await replace(request, `/care-events/${late.id}`, { ...eventBody(late), given_on: day })
   await button(page, 'Save').click()
   await expect(page.getByText('Must be after the date it was given')).toBeVisible()
-  await expect(field(page, 'Date given')).toHaveValue(day)
+  await expect(field(page, 'Given')).toHaveValue(day)
   await expect(field(page, 'Next due')).toHaveValue(shift(day, -5))
 })
 
