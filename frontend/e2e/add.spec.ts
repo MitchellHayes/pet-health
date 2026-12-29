@@ -641,6 +641,8 @@ test('leaving during a save still says how it went', async ({ page, request }) =
   await sent
   await close(page).click()
   await expect(page).toHaveURL('/')
+  // Until the form has gone, an answer is still the form's to show.
+  await expect(close(page)).toHaveCount(0)
   release(true)
   await expect(message(page)).toHaveText("Bordetella for Takumi wasn't saved")
 
@@ -755,6 +757,8 @@ test('leaving after a lost answer never says it was not saved', async ({ page, r
   await asked
   await close(page).click()
   await expect(page).toHaveURL('/')
+  // Until the form has gone, an answer is still the form's to show.
+  await expect(close(page)).toHaveCount(0)
   release()
   await expect(message(page)).toHaveText("Couldn't confirm Bordetella for Takumi was saved")
   expect(await events(request)).toHaveLength(1)
@@ -1091,6 +1095,8 @@ for (const route of ['another tab', 'signing in again']) {
     await expect(button(page, 'Save vaccine')).toBeDisabled()
     await close(page).click()
     await expect(page).toHaveURL('/')
+    // Until the form has gone, an answer is still the form's to show.
+    await expect(close(page)).toHaveCount(0)
     server.release()
     await expect(message(page)).toHaveText("Couldn't confirm Bordetella for Takumi was saved")
     expect(await events(request)).toHaveLength(1)
@@ -1118,6 +1124,8 @@ test('a refused shot after a lost one of another vaccine is simply not saved', a
   await sent
   await close(page).click()
   await expect(page).toHaveURL('/')
+  // Until the form has gone, an answer is still the form's to show.
+  await expect(close(page)).toHaveCount(0)
   release()
   await expect(message(page)).toHaveText("Rabies for Takumi wasn't saved")
 })
