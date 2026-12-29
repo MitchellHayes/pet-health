@@ -72,7 +72,7 @@ async function holdPosts(page: Page) {
   return release
 }
 
-test('an overdue shot leads the screen, with a way to log it', async ({ page, request }) => {
+test('one overdue vaccine is the headline, with the main button to log it', async ({ page, request }) => {
   const day = await today(request)
   const dog = await addDog(request)
   const item = await addItem(request, {
@@ -84,13 +84,91 @@ test('an overdue shot leads the screen, with a way to log it', async ({ page, re
   await page.goto('/')
 
   await expect(heading(page)).toHaveText("Takumi's Bordetella is 6 days late")
-  await expect(page.getByRole('region', { name: 'Overdue' }).getByRole('strong')).toHaveText(
-    'Bordetella for Takumi',
-  )
-  await expect(page.getByText('Overdue by 6 days')).toBeVisible()
+  // Color is not the only sign.
+  await expect(page.getByText('Overdue', { exact: true })).toBeVisible()
+  // The headline has said it, so it is not in a list as well.
+  await expect(page.getByRole('region', { name: 'Overdue' })).toHaveCount(0)
   await expect(markButton(page)).toHaveCount(0)
-  await logLinks(page).click()
+  await page.getByRole('link', { name: 'Log the vaccine Bordetella for Takumi' }).click()
   await expect(page).toHaveURL(`/add?type=shot&dog=${dog.id}&item=${item.id}`)
+})
+
+test('an overdue med that does not repeat is logged on the Add screen', async ({ page, request }) => {
+  const { takumi, enzo, first, second } = await seedPair(request, {
+    initial_next_due: shift(await today(request), -2),
+  })
+  await page.goto('/')
+
+  await expect(heading(page)).toHaveText("Both dogs' Chew is 2 days late")
+  const links = page.getByRole('link', { name: /^Log the med/ })
+  await expect(links).toHaveText(['Log the med for Takumi Chew', 'Log the med for Enzo Chew'])
+  await expect(links.first()).toHaveAttribute('href', `/add?type=med&dog=${takumi.id}&item=${first.id}`)
+  await expect(links.last()).toHaveAttribute('href', `/add?type=med&dog=${enzo.id}&item=${second.id}`)
+})
+
+test('the main button logs an overdue med once, though it was tapped twice', async ({ page, request }) => {
+  const { day } = await seedPair(request, {
+    repeat_every: 1,
+    repeat_unit: 'month',
+    initial_next_due: shift(await today(request), -1),
+  })
+  // It moves up into the main button's place.
+  await addItem(request, {
+    dog_id: (await items(request))[0].dog_id,
+    kind: 'med',
+    name: 'Drops',
+    initial_next_due: shift(day, 3),
+    repeat_every: 1,
+    repeat_unit: 'day',
+  })
+  await page.goto('/')
+  await expect(heading(page)).toHaveText("Both dogs' Chew is 1 day late")
+
+  await page.getByRole('button', { name: 'Mark given Chew for both dogs' }).dblclick()
+
+  await expect(message(page)).toContainText('Chew logged for both dogs.')
+  await expect(heading(page)).toHaveText(/^Nothing due until /)
+  await expect(heading(page)).toBeFocused()
+  expect(await events(request)).toHaveLength(2)
+  await undo(page).click()
+  await expect(message(page)).toHaveText('Undone: Chew for both dogs.')
+  await expect(heading(page)).toHaveText("Both dogs' Chew is 1 day late")
+  expect(await events(request)).toEqual([])
+})
+
+test('the main button does nothing while the phone is offline', async ({ page, context, request }) => {
+  await seedPair(request, {
+    repeat_every: 1,
+    repeat_unit: 'month',
+    initial_next_due: shift(await today(request), -1),
+  })
+  await page.goto('/')
+  await expect(markButton(page)).toHaveAttribute('aria-disabled', 'false')
+  // The proof is being saved meanwhile. An answer still on its way would say there is a connection.
+  await page.waitForLoadState('networkidle')
+  await context.setOffline(true)
+  await expect(markButton(page)).toHaveAttribute('aria-disabled', 'true')
+  await markButton(page).dispatchEvent('click')
+  await context.setOffline(false)
+  await expect(markButton(page)).toHaveAttribute('aria-disabled', 'false')
+  expect(await events(request)).toEqual([])
+})
+
+test('several overdue things are counted, each with its own button', async ({ page, request }) => {
+  const { day, takumi } = await seedPair(request, {
+    repeat_every: 1,
+    repeat_unit: 'month',
+    initial_next_due: shift(await today(request), -1),
+  })
+  await addItem(request, { dog_id: takumi.id, name: 'Rabies', initial_next_due: shift(day, -6) })
+  await page.goto('/')
+
+  await expect(heading(page)).toHaveText('Two things are overdue')
+  await expect(rows(page, 'Overdue')).toHaveCount(2)
+  await expect(rows(page, 'Overdue').first()).toContainText('Overdue by 6 days')
+  await expect(rows(page, 'Overdue').first().getByRole('link', { name: /^Log it/ })).toBeVisible()
+  await expect(rows(page, 'Overdue').last().getByRole('button', { name: /^Mark given/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Log the/ })).toHaveCount(0)
 })
 
 test('the date, a ring for each dog and the way to Settings', async ({ page, request }) => {

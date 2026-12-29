@@ -13,10 +13,8 @@
   --primary: light-dark(#14201e, #f0f4f2);
   --on-primary: light-dark(#ffffff, #0b1311);
   --divider: light-dark(#dde4e1, #1f2826);
-  --overdue-card: light-dark(#ffe3dd, #2a0e0a);
   --overdue-accent: light-dark(#a3200f, #ff8a75);
   --on-overdue-accent: light-dark(#ffffff, #2b0a05);
-  --overdue-text: light-dark(#8a1a0b, #ffb4a5);
   /* Over the page, behind a dialog. */
   --backdrop: light-dark(rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.72));
   /* What is cut out of a filled mark. */

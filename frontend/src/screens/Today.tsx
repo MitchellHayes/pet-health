@@ -126,6 +126,8 @@ export function Today() {
     }
   }
 
+  // What the headline is about, if that is one overdue thing. It then needs no row of its own.
+  const lead = data?.overdue.length === 1 ? data.overdue[0] : undefined
   const clear = data && [data.overdue, data.needs_date, data.upcoming].every((list) => list.length === 0)
   const rows = (entries: Entry[]) =>
     entries.map((entry) => (
@@ -142,16 +144,27 @@ export function Today() {
   return (
     <>
       <header className="today-header">
-        <div>
+        <div className="today-bar">
           <p className="today-date">{data && fullDay(data.today)}</p>
           <Link to="/settings" className="gear" aria-label="Settings">
             <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M10.3 2.5 H13.7 L14.3 5.3 L16.2 6.4 L18.9 5.5 L20.6 8.5 L18.5 10.4 V13.6 L20.6 15.5 L18.9 18.5 L16.2 17.6 L14.3 18.7 L13.7 21.5 H10.3 L9.7 18.7 L7.8 17.6 L5.1 18.5 L3.4 15.5 L5.5 13.6 V10.4 L3.4 8.5 L5.1 5.5 L7.8 6.4 L9.7 5.3Z" />
+              <path d="M3 8 H11 M17 8 H21 M3 16 H7 M13 16 H21" />
+              <circle cx="14" cy="8" r="2.8" />
+              <circle cx="10" cy="16" r="2.8" />
             </svg>
           </Link>
         </div>
-        <Heading title="Today">{data?.headline}</Heading>
+        <Lead data={data} />
+        {lead && (
+          <LeadActions
+            key={entryKey(lead)}
+            entry={lead}
+            dogs={data!.dogs.length}
+            busy={busy}
+            online={online}
+            onGive={give}
+          />
+        )}
       </header>
       <Unfinished />
       {error && <LoadError error={error} reload={reload} offersProof />}
@@ -179,9 +192,9 @@ export function Today() {
               )
             })}
           </section>
-          {data.overdue.length > 0 && (
+          {data.overdue.length > 0 && !lead && (
             <section className="entries" aria-label="Overdue">
-              <ul>{rows(data.overdue)}</ul>
+              <ul className="card">{rows(data.overdue)}</ul>
             </section>
           )}
           {data.needs_date.length > 0 && (
@@ -203,61 +216,129 @@ export function Today() {
   )
 }
 
+/** The headline, with what belongs to it above, below and beside it. */
+function Lead({ data }: { data?: Answer }) {
+  const dogs = data?.dogs ?? []
+  const overdue = data?.overdue ?? []
+  const { headline, headline_late: late, headline_next: next } = data ?? {}
+  const [first, ...others] = overdue.length === 1 ? overdue[0].items : []
+  return (
+    <div className="lead">
+      <div className="lead-words">
+        {next && dogs.length < 3 && (
+          <div className="lead-faces">
+            {dogs.map((dog) => (
+              <DogFace key={dog.id} name={dog.name} size={96} />
+            ))}
+          </div>
+        )}
+        {overdue.length > 0 && (
+          <p className="lead-overdue">
+            <StatusMark status="overdue" size={18} />
+            Overdue
+          </p>
+        )}
+        <Heading title="Today">
+          {headline && late ? (
+            <>
+              {headline.slice(0, -late.length)}
+              <span className="late">{late}</span>
+            </>
+          ) : (
+            headline
+          )}
+        </Heading>
+        {next && <p className="lead-next">{next}</p>}
+      </div>
+      {first && others.length === 0 && <DogFace name={first.dog_name} size={92} />}
+    </div>
+  )
+}
+
+/** The one main button, for the one thing that is overdue. */
+function LeadActions({ entry, dogs, busy, online, onGive }: RowProps) {
+  const { items, kind, name } = entry
+  if (canMark(entry)) {
+    return <MarkButton {...{ entry, dogs, busy, online, onGive }} className="button" />
+  }
+  const what = kind === 'shot' ? 'Log the vaccine' : 'Log the med'
+  const several = items.length > 1
+  // A link can only name one item, so each dog gets its own, and none of them is the main one.
+  return items.map((item) => (
+    <Link key={item.id} to={logLink(entry, item)} className={several ? 'button secondary' : 'button'}>
+      {several ? `${what} for ${item.dog_name}` : what}
+      <span className="visually-hidden"> {several ? name : `${name} for ${item.dog_name}`}</span>
+    </Link>
+  ))
+}
+
 /** A form that was left half filled when the app was closed, which phones do by themselves. */
 function Unfinished() {
   const [found, setFound] = useState(findUnfinished)
   const navigate = useNavigate()
   if (!found) return null
   return (
-    <section className="card" aria-labelledby="unfinished">
+    <section className="unfinished" aria-labelledby="unfinished">
       <h2 id="unfinished">You have an unfinished record</h2>
-      <div className="unfinished-actions">
-        <button
-          type="button"
-          className="button secondary"
-          onClick={() => {
-            continueUnfinished(found)
-            navigate(found.address)
-          }}
-        >
-          Continue
-        </button>
-        <button
-          type="button"
-          className="button quiet"
-          onClick={() => {
-            unfinished.clear()
-            setFound(null)
-            focusHeading()
-          }}
-        >
-          Discard
-        </button>
-      </div>
+      <button
+        type="button"
+        className="button secondary"
+        onClick={() => {
+          continueUnfinished(found)
+          navigate(found.address)
+        }}
+      >
+        Continue
+      </button>
+      <button
+        type="button"
+        className="discard"
+        aria-label="Discard"
+        onClick={() => {
+          unfinished.clear()
+          setFound(null)
+          focusHeading()
+        }}
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 6 L18 18 M18 6 L6 18" />
+        </svg>
+      </button>
     </section>
   )
 }
 
-/** One thing to do: a red card if it is overdue, otherwise a row in its list. */
-function EntryRow({
-  entry,
-  dogs,
-  busy,
-  online,
-  onGive,
-}: {
+type RowProps = {
   entry: Entry
   dogs: number
   busy: string | null
   online: boolean
   onGive(entry: Entry, event: MouseEvent<HTMLButtonElement>): void
-}) {
+}
+
+function MarkButton({ entry, dogs, busy, online, onGive, className }: RowProps & { className: string }) {
+  return (
+    // `aria-disabled`, because a disabled button would lose focus.
+    <button
+      type="button"
+      className={className}
+      aria-disabled={busy !== null || !online}
+      onClick={(event) => onGive(entry, event)}
+    >
+      {busy === entryKey(entry) ? 'Saving…' : 'Mark given'}
+      <span className="visually-hidden">
+        {' '}
+        {entry.name} for {whom(entry, dogs)}
+      </span>
+    </button>
+  )
+}
+
+/** One thing to do, as a row in its list. */
+function EntryRow({ entry, dogs, busy, online, onGive }: RowProps) {
   const { days, due, kind, name } = entry
   const overdue = days !== null && days < 0
-  // All of an entry's items agree. A second dose today has to be logged on purpose.
-  const given = entry.items.some((item) => item.given_today)
-  // Only a med that repeats has a next date to suggest.
-  const repeats = entry.items.every((item) => item.suggested_next_due !== null)
+  const given = isGiven(entry)
   const forWhom = whom(entry, dogs)
   const needsDate = due === null
   // Logging it again is not what a missing date asks for, so there it is the quieter choice.
@@ -265,12 +346,12 @@ function EntryRow({
   const several = entry.items.length > 1
   // With no next date and no repeat, it may just be over. Until it is stopped it stays here.
   const finished =
-    needsDate && kind === 'med' && !repeats
+    needsDate && kind === 'med' && !repeats(entry)
       ? entry.items.filter((item) => item.latest_event_id !== null)
       : []
 
   return (
-    <li className={overdue ? 'entry overdue-card' : 'entry'}>
+    <li className="entry">
       {overdue ? (
         <StatusMark status="overdue" />
       ) : (
@@ -331,26 +412,14 @@ function EntryRow({
               </span>
             </Link>
           ))}
-        {repeats && !given ? (
-          // `aria-disabled`, because a disabled button would lose focus.
-          <button
-            type="button"
-            className={needsDate ? 'button secondary' : look}
-            aria-disabled={busy !== null || !online}
-            onClick={(event) => onGive(entry, event)}
-          >
-            {busy === entryKey(entry) ? 'Saving…' : 'Mark given'}
-            <span className="visually-hidden">
-              {' '}
-              {name} for {forWhom}
-            </span>
-          </button>
+        {canMark(entry) ? (
+          <MarkButton {...{ entry, dogs, busy, online, onGive }} className="button secondary" />
         ) : (
           // A link can only name one item, so each dog gets its own.
           entry.items.map((item) => (
             <Link
               key={item.id}
-              to={`/add?type=${kind}&dog=${item.dog_id}&item=${item.id}`}
+              to={logLink(entry, item)}
               className={look}
             >
               {several ? `Log it for ${item.dog_name}` : 'Log it'}
@@ -386,6 +455,26 @@ function AllClear({ next, dogs }: { next: Entry | null; dogs: number }) {
       )}
     </div>
   )
+}
+
+/** All of an entry's items agree. */
+function isGiven(entry: Entry): boolean {
+  return entry.items.some((item) => item.given_today)
+}
+
+/** Only a med that repeats has a next date to suggest. */
+function repeats(entry: Entry): boolean {
+  return entry.items.every((item) => item.suggested_next_due !== null)
+}
+
+/** Whether one tap can log it. A second dose today has to be logged on purpose. */
+function canMark(entry: Entry): boolean {
+  return repeats(entry) && !isGiven(entry)
+}
+
+/** Where to log it, with the dog and the item chosen. */
+function logLink(entry: Entry, item: Entry['items'][number]): string {
+  return `/add?type=${entry.kind}&dog=${item.dog_id}&item=${item.id}`
 }
 
 /** Changes when the entry's dogs or date do. */

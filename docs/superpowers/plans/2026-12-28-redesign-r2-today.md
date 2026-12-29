@@ -29,7 +29,6 @@
 | `Then it's heartworm day for both dogs.` | Names are typed by the user, so this doesn't work for every name | `Then it's Heartworm chew for both dogs.` Two things are both named. Three or more are counted: `Then three things are due.` |
 | One late med that both dogs share | It counts as `Two meds are overdue`, though it is one row with one button | It is one thing: `Both dogs' Heartworm chew is 2 days late`, with one `Mark given`. All headlines count rows, not dogs. |
 | The main button for a late med that doesn't repeat | Not in the guide | `Log the med` |
-| Something late that was also given today | Not drawn. It happens when the new date is in the past too. | No main button. It is a row under the headline with `Given today`, `Undo or change` and its `Log it` or `Log it for…` links, as now. |
 | Due today | Not drawn | Headline `Takumi's Rabies is due today`, not red, or `Two things are due today`. The rows are in the list, and a vaccine due today has a `Log it` button. |
 | Nothing due within 30 days | A card with a check: `Nothing due in the next 30 days` | The headline says it: `Nothing due until March 3`, then `Then it's Rabies for Takumi.` No ruler, list or card. |
 | Nothing tracked at all | `Nothing to track yet` and the all-clear card | The headline alone, then the dogs |
