@@ -15,7 +15,7 @@ import { WeightForm } from '../forms/WeightForm'
 import type { CareEvent, CareItem, DocumentInfo, Today, Visit, Weight } from '../types'
 import { useLoad } from '../useLoad'
 import { who } from '../words'
-import { SeeDogs } from './Missing'
+import { SeePets } from './Missing'
 
 export function EditEvent() {
   const { id } = useParams()
@@ -27,7 +27,7 @@ export function EditEvent() {
       record={event}
       other={item}
       name={item.data?.name ?? ''}
-      dogId={item.data?.dog_id}
+      petId={item.data?.pet_id}
       paperwork={event.data?.document}
       about={(data) => `given ${longDay(data.given_on)}, added by ${who(data.created_by)}`}
       note={event.data && `Added by ${who(event.data.created_by)}`}
@@ -46,11 +46,11 @@ export function EditVisit() {
       path="/visits"
       record={visit}
       name="Visit"
-      dogId={visit.data?.dog_id}
+      petId={visit.data?.pet_id}
       paperwork={visit.data?.document}
       about={(data) => longDay(data.visited_on)}
     >
-      {(data, form) => <VisitForm dogId={data.dog_id} visit={data} {...form} />}
+      {(data, form) => <VisitForm petId={data.pet_id} visit={data} {...form} />}
     </EditScreen>
   )
 }
@@ -63,10 +63,10 @@ export function EditWeight() {
       path="/weights"
       record={weight}
       name="Weight"
-      dogId={weight.data?.dog_id}
+      petId={weight.data?.pet_id}
       about={(data) => `${data.weight_lb} lb, ${longDay(data.weighed_on)}`}
     >
-      {(data, form) => <WeightForm dogId={data.dog_id} weight={data} {...form} />}
+      {(data, form) => <WeightForm petId={data.pet_id} weight={data} {...form} />}
     </EditScreen>
   )
 }
@@ -76,7 +76,7 @@ type Loading<T> = ReturnType<typeof useLoad<T>>
 /** What every form here is given besides its record. */
 type FormProps = {
   today: string
-  dogName: string
+  petName: string
   onSaving(saving: boolean): void
   onSaved(): void
 }
@@ -87,7 +87,7 @@ function EditScreen<T extends { id: number }>({
   record,
   other,
   name,
-  dogId,
+  petId,
   paperwork,
   about,
   note,
@@ -101,7 +101,7 @@ function EditScreen<T extends { id: number }>({
   other?: Loading<unknown>
   /** What was given, or `Visit` or `Weight`. */
   name: string
-  dogId?: number
+  petId?: number
   /** The file it has, if it has one. */
   paperwork?: DocumentInfo | null
   /** Tells the record apart from others by the same name, before deleting it. */
@@ -113,13 +113,13 @@ function EditScreen<T extends { id: number }>({
 }) {
   const today = useLoad<Today>('/today')
   const navigate = useNavigate()
-  // The full history, or the dog's page.
+  // The full history, or the pet's page.
   const from = cameFrom(useLocation().state)
   const message = useMessage()
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
-  const dog = today.data?.dogs.find((each) => each.id === dogId)
+  const pet = today.data?.pets.find((each) => each.id === petId)
   const isGone = isMissing(record.error)
   const failed = [record, other, today].find((each) => each?.error)
   const { data } = record
@@ -127,43 +127,43 @@ function EditScreen<T extends { id: number }>({
   const noun = other ? name : name.toLowerCase()
   const title = isGone
     ? 'That record no longer exists'
-    : dog
-      ? `Edit ${noun} for ${dog.name}`
+    : pet
+      ? `Edit ${noun} for ${pet.name}`
       : 'Edit record'
 
   function leave(text: string) {
     message.show(text)
     // Replaced, so that Back doesn't return to the form, or to a record that is gone.
-    navigate(from?.to ?? `/dogs/${dogId}`, { replace: true, state: from?.state })
+    navigate(from?.to ?? `/pets/${petId}`, { replace: true, state: from?.state })
   }
 
   return (
     <>
       <EditHeader
         title={title}
-        note={isGone || !dog ? undefined : note}
-        backTo={from?.to ?? (dog ? `/dogs/${dog.id}` : '/dogs')}
+        note={isGone || !pet ? undefined : note}
+        backTo={from?.to ?? (pet ? `/pets/${pet.id}` : '/pets')}
         backState={from?.state}
-        backLabel={from ? 'Back to the history' : `Back to ${dog?.name ?? 'the dogs'}`}
+        backLabel={from ? 'Back to the history' : `Back to ${pet?.name ?? 'the pets'}`}
       />
-      {isGone && <SeeDogs />}
+      {isGone && <SeePets />}
       {!isGone && failed && <LoadError error={failed.error!} reload={failed.reload} />}
-      {!isGone && data && dog && (
+      {!isGone && data && pet && (
         <>
           {/* Nothing can be saved to a record while it is being deleted. */}
           <fieldset key={data.id} className="plain" disabled={deleting}>
             {children(data, {
               today: today.data!.today,
-              dogName: dog.name,
+              petName: pet.name,
               onSaving: setSaving,
-              onSaved: () => leave(`${name} saved for ${dog.name}`),
+              onSaved: () => leave(`${name} saved for ${pet.name}`),
             })}
           </fieldset>
           <DeleteRecord
             key={`delete-${data.id}`}
             path={`${path}/${data.id}`}
-            what={`${noun} for ${dog.name}`}
-            text={[`${name} for ${dog.name}, ${about(data)}.`, warning].filter(Boolean).join(' ')}
+            what={`${noun} for ${pet.name}`}
+            text={[`${name} for ${pet.name}, ${about(data)}.`, warning].filter(Boolean).join(' ')}
             paperwork={paperwork ?? null}
             disabled={saving}
             onDeleting={setDeleting}

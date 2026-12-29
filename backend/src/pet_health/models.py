@@ -16,6 +16,7 @@ from sqlalchemy import (
     true,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column, relationship
+from sqlalchemy.sql.elements import conv
 
 NAMING_CONVENTION = {
     "ix": "ix_%(table_name)s_%(column_0_N_name)s",
@@ -55,18 +56,20 @@ class Base(DeclarativeBase):
 NEVER_REUSE_IDS = {"sqlite_autoincrement": True}
 
 
-def _dog_id() -> Mapped[int]:
-    return mapped_column(ForeignKey("dogs.id", ondelete="RESTRICT"))
+def _pet_id() -> Mapped[int]:
+    return mapped_column(ForeignKey("pets.id", ondelete="RESTRICT"))
 
 
 def _document_id() -> Mapped[int | None]:
     return mapped_column(ForeignKey("documents.id", ondelete="SET NULL"))
 
 
-class Dog(Base):
-    __tablename__ = "dogs"
+class Pet(Base):
+    __tablename__ = "pets"
     __table_args__ = (
-        CheckConstraint("sex IN ('female', 'male')", name="sex"),
+        # Named when these were all dogs. SQLite can't rename it without rebuilding the table.
+        CheckConstraint("sex IN ('female', 'male')", name=conv("ck_dogs_sex")),
+        CheckConstraint("species IN ('dog', 'cat')", name="species"),
         NEVER_REUSE_IDS,
     )
 
@@ -76,12 +79,16 @@ class Dog(Base):
     breed: Mapped[str]
     birth_date: Mapped[date | None]
     birth_date_is_estimate: Mapped[bool] = mapped_column(server_default=false())
-    # dogs and documents refer to each other; use_alter lets SQLAlchemy order the tables.
+    # pets and documents refer to each other; use_alter lets SQLAlchemy order the tables.
     photo_document_id: Mapped[int | None] = mapped_column(
         ForeignKey("documents.id", ondelete="SET NULL", use_alter=True)
     )
     # Out of sight with everything it has, until it is restored or deleted.
     archived: Mapped[bool] = mapped_column(server_default=false())
+    # Not `kind`, which is what a care item has: vaccine or med.
+    species: Mapped[str] = mapped_column(server_default="dog")
+    # The name of a color. The app knows what it looks like.
+    color: Mapped[str] = mapped_column(server_default="gray")
 
 
 class CareItem(Base):
@@ -97,7 +104,7 @@ class CareItem(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    dog_id: Mapped[int] = _dog_id()
+    pet_id: Mapped[int] = _pet_id()
     kind: Mapped[str]
     name: Mapped[str]
     initial_next_due: Mapped[date | None]
@@ -133,7 +140,7 @@ class Visit(Base):
     __table_args__ = NEVER_REUSE_IDS
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    dog_id: Mapped[int] = _dog_id()
+    pet_id: Mapped[int] = _pet_id()
     visited_on: Mapped[date]
     clinic: Mapped[str | None]
     reason: Mapped[str | None]
@@ -147,7 +154,7 @@ class Weight(Base):
     __table_args__ = (CheckConstraint("weight_lb > 0", name="weight_lb_positive"), NEVER_REUSE_IDS)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    dog_id: Mapped[int] = _dog_id()
+    pet_id: Mapped[int] = _pet_id()
     weighed_on: Mapped[date]
     weight_lb: Mapped[float]
 
@@ -157,7 +164,7 @@ class Document(Base):
     __table_args__ = NEVER_REUSE_IDS
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    dog_id: Mapped[int] = _dog_id()
+    pet_id: Mapped[int] = _pet_id()
     original_name: Mapped[str]
     stored_name: Mapped[str] = mapped_column(unique=True)
     mime_type: Mapped[str]
@@ -180,7 +187,7 @@ def _count_using(model: type[Base], column):
 Document.uses = column_property(
     _count_using(CareEvent, CareEvent.document_id)
     + _count_using(Visit, Visit.document_id)
-    + _count_using(Dog, Dog.photo_document_id)
+    + _count_using(Pet, Pet.photo_document_id)
 )
 
 

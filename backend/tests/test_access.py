@@ -9,6 +9,7 @@ from sqlalchemy import delete
 from starlette.websockets import WebSocketDisconnect
 
 from pet_health import app as app_module
+from pet_health.access.middleware import API_VERSION, OUTDATED, VERSION_HEADER
 from pet_health.access.secrets import matches
 from pet_health.app import create_app
 from pet_health.config import Settings
@@ -153,7 +154,7 @@ def get_status_of_exact_path(app, path: str, headers: dict | list) -> int:
 
 
 @pytest.mark.parametrize(
-    "path", ["/api/summary/", "//api/summary", "/api/summary/../dogs", "/API/summary"]
+    "path", ["/api/summary/", "//api/summary", "/api/summary/../pets", "/API/summary"]
 )
 def test_path_variants_stay_closed(app, credentials, path):
     # Shows the helper can get in, so a refusal below is about the path.
@@ -225,7 +226,7 @@ def test_no_store_on_a_crash(app, jwt_headers, path):
         CalendarFeed.__table__.drop(app.state.engine)
         path = FEED
     client = TestClient(app, raise_server_exceptions=False)
-    response = client.get(path, headers=jwt_headers)
+    response = client.get(path, headers={**jwt_headers, VERSION_HEADER: API_VERSION})
     assert response.status_code == 500
     assert response.headers.get_list("cache-control") == [NO_STORE]
 
@@ -348,3 +349,32 @@ def test_dev_mode_checks_the_host_header(dev_app, host, status):
 )
 def test_dev_mode_needs_exactly_one_host_header(dev_app, headers):
     assert get_status_of_exact_path(dev_app, "/api/me", headers) == 403
+
+
+@pytest.mark.parametrize("version", [None, "1", "3", ""])
+def test_an_app_of_another_version_is_told_to_update(app, api, pet, version):
+    """A phone keeps the old app until it is closed, and that would misread the answers."""
+    headers = {name: value for name, value in api.headers.items() if name != VERSION_HEADER}
+    if version is not None:
+        headers[VERSION_HEADER] = version
+    old = TestClient(app, headers=headers)
+    weight = {"pet_id": pet["id"], "weighed_on": "2027-03-01", "weight_lb": 40}
+    for response in (
+        old.get("/api/today"),
+        # What the app before pets asks for, and what it would save.
+        old.get("/api/dogs"),
+        old.get("/api/care-items", params={"dog_id": 1}),
+        old.post("/api/weights", json=weight),
+        old.delete(f"/api/pets/{pet['id']}"),
+    ):
+        assert response.status_code == 410
+        assert response.json() == {"detail": OUTDATED}
+        assert response.headers["cache-control"] == NO_STORE
+    assert api.get("/api/weights").json() == []
+    # These work with any version, or with none.
+    for path in ("/healthz", "/api/me", "/api/summary", "/api/sign-in"):
+        assert old.get(path, follow_redirects=False).status_code in (200, 303)
+
+
+def test_signing_in_comes_before_the_version(app):
+    assert TestClient(app).get("/api/today").status_code == 401

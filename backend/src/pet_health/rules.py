@@ -79,5 +79,5 @@ def next_due_from(
 
 
 def counts_toward_ring(status: Status, *, ever_given: bool) -> bool:
-    """Whether a shot fills its share of the dog's ring: given, and not past due."""
+    """Whether a shot fills its share of the pet's ring: given, and not past due."""
     return ever_given and status in (Status.DUE_SOON, Status.CURRENT)

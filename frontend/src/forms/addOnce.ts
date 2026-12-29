@@ -28,7 +28,7 @@ type Row = {
 }
 
 /**
- * Adds a dog or care item, unless there is one by that name already, however it got there. `path`
+ * Adds a pet or care item, unless there is one by that name already, however it got there. `path`
  * lists what is there, and adds to it. If this form's own try, which got no answer, turns out to
  * have worked, that is what it gives. Otherwise `taken` says where the one with the name is.
  */
@@ -60,7 +60,7 @@ export async function addOnce<T extends Row>(
           : (error as Error).message,
       )
     })
-    // A shot and a med may share a name. Dogs have no kind.
+    // A shot and a med may share a name. Pets have no kind.
     const named = rows.filter((row) => isSameName(row.name, name) && row.kind === typed.kind)
     if (named.length === 0) return undefined
     const same = named.find(

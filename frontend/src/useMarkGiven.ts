@@ -8,7 +8,7 @@ import { markGiven } from './markGiven'
 import { useOnline } from './online'
 import { useSession } from './session'
 import { makeStore } from './store'
-import type { CareEvent, CareItem, Entry } from './types'
+import type { CareEvent, CareItem, Entry, Species } from './types'
 import { reloadShown } from './useLoad'
 import { join } from './words'
 
@@ -21,7 +21,7 @@ const saving = makeStore<string | null>(null)
 
 /**
  * Logs a repeating med as given today, says how it went, and offers Undo. With `isPart`, an entry
- * can leave out dogs that share the med.
+ * can leave out pets that share the med.
  */
 export function useMarkGiven({ isPart = false } = {}) {
   const message = useMessage()
@@ -29,8 +29,8 @@ export function useMarkGiven({ isPart = false } = {}) {
   const busy = saving.use()
   const online = useOnline()
 
-  /** `dogs` is how many there are, to tell "both dogs" from two out of three. */
-  async function give(entry: Entry, dogs: number, event: MouseEvent<HTMLButtonElement>) {
+  /** `pets` are all there are, to tell "both dogs" from two out of three. */
+  async function give(entry: Entry, pets: Counted[], event: MouseEvent<HTMLButtonElement>) {
     // The second click of a double tap, which may arrive after the first has been saved.
     if (event.detail > 1 || saving.get() !== null || !online) return
     const button = event.currentTarget
@@ -53,12 +53,12 @@ export function useMarkGiven({ isPart = false } = {}) {
       if (!isSame && (focused === button || focused === document.body)) {
         focusHeading()
       }
-      const saved = outcome.events.map((each) => dogName(entry, each))
+      const saved = outcome.events.map((each) => petName(entry, each))
       const { failed, unconfirmed, already } = outcome
       const notSaved = failed.length > 0 ? ` Not saved for ${join(failed)}.` : ''
       const theirs = already.length > 0 ? ` It was already logged for ${join(already)}.` : ''
       const text = {
-        logged: `${entry.name} logged for ${whom(entry, dogs)}.${nextDue(entry, items)}`,
+        logged: `${entry.name} logged for ${whom(entry, pets)}.${nextDue(entry, items)}`,
         changed: 'This has already been updated. Nothing was logged.',
         partial:
           unconfirmed.length > 0
@@ -72,7 +72,7 @@ export function useMarkGiven({ isPart = false } = {}) {
       message.show(
         text,
         outcome.events.length > 0
-          ? { label: 'Undo', run: () => void undo(entry, outcome.events, dogs) }
+          ? { label: 'Undo', run: () => void undo(entry, outcome.events, pets) }
           : undefined,
       )
       // Last, so that the notice takes focus.
@@ -83,7 +83,7 @@ export function useMarkGiven({ isPart = false } = {}) {
   }
 
   /** Deletes what was just saved. Whatever can't be deleted is named, and can be tried again. */
-  async function undo(entry: Entry, events: CareEvent[], dogs: number) {
+  async function undo(entry: Entry, events: CareEvent[], pets: Counted[]) {
     saving.set('undo')
     try {
       const left: CareEvent[] = []
@@ -102,18 +102,18 @@ export function useMarkGiven({ isPart = false } = {}) {
       }
       await reloadShown()
 
-      const names = join(left.map((each) => dogName(entry, each)))
+      const names = join(left.map((each) => petName(entry, each)))
       if (left.length === 0) {
         const ids = new Set(events.map((each) => each.care_item_id))
         const undone = { ...entry, items: entry.items.filter((item) => ids.has(item.id)) }
-        message.show(`Undone: ${entry.name} for ${whom(undone, dogs)}.`)
+        message.show(`Undone: ${entry.name} for ${whom(undone, pets)}.`)
         return
       }
       message.show(
         unsure
           ? `Couldn't confirm the undo. ${entry.name} may still be logged for ${names}.`
           : `Couldn't undo it all. ${entry.name} is still logged for ${names}.`,
-        { label: 'Undo', run: () => void undo(entry, left, dogs) },
+        { label: 'Undo', run: () => void undo(entry, left, pets) },
       )
       check(problem)
     } finally {
@@ -141,27 +141,33 @@ export function canMark(entry: Entry): boolean {
   return repeats(entry) && !isGiven(entry)
 }
 
-/** Changes when the entry's dogs or date do. */
+/** Changes when the entry's pets or date do. */
 export function entryKey(entry: Entry): string {
   return `${entry.items.map((item) => item.id).join('-')}:${entry.due}`
 }
 
-/** `Takumi`, `both dogs`, `all 3 dogs`, or the names when it is only some of them. */
-export function whom(entry: Entry, dogs: number): string {
+/** What matters of a pet to know whether an entry is for all of its species. */
+export type Counted = { species: Species }
+
+/** `Takumi`, `both dogs`, `all 3 cats`, or the names when it is only some of them. */
+export function whom(entry: Entry, pets: Counted[]): string {
   const count = entry.items.length
-  if (count > 1 && count === dogs) return count === 2 ? 'both dogs' : `all ${count} dogs`
-  return join(entry.items.map((item) => item.dog_name))
+  const all = pets.filter(({ species }) => species === entry.species).length
+  if (count > 1 && count === all) {
+    return count === 2 ? `both ${entry.species}s` : `all ${count} ${entry.species}s`
+  }
+  return join(entry.items.map((item) => item.pet_name))
 }
 
-function dogName(entry: Entry, event: CareEvent): string {
-  return entry.items.find((item) => item.id === event.care_item_id)!.dog_name
+function petName(entry: Entry, event: CareEvent): string {
+  return entry.items.find((item) => item.id === event.care_item_id)!.pet_name
 }
 
 /** When the items are due next, or nothing if the server couldn't be asked. */
 function nextDue(entry: Entry, items: CareItem[] | undefined): string {
   if (!items) return ''
   const dues = entry.items.map((item) => ({
-    name: item.dog_name,
+    name: item.pet_name,
     due: items.find((other) => other.id === item.id)?.next_due,
   }))
   if (dues.some(({ due }) => !due)) return ''

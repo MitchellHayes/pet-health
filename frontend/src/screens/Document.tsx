@@ -13,7 +13,7 @@ import type { DocumentInfo, Today } from '../types'
 import { filesOf, useSavedProof } from '../proofStore'
 import { useLoad } from '../useLoad'
 import { count } from '../words'
-import { SeeDogs } from './Missing'
+import { SeePets } from './Missing'
 
 /** A file that was uploaded: its pages, and a way to share it as it was. */
 export function Document() {
@@ -26,9 +26,9 @@ export function Document() {
     .flatMap(filesOf)
     .find((file) => String(file.id) === id)
   const data = answer.data ?? saved
-  // The file only knows its dog's number.
+  // The file only knows its pet's number.
   const { data: today } = useLoad<Today>('/today')
-  const dog = [...(today?.dogs ?? []), ...(copy?.dogs ?? [])].find((each) => each.id === data?.dog_id)
+  const pet = [...(today?.pets ?? []), ...(copy?.pets ?? [])].find((each) => each.id === data?.pet_id)
   const { reload } = answer
   const error = answer.error instanceof ApiError || !data ? answer.error : undefined
   const original = useFile(data ? originalPath(data.id) : null)
@@ -37,7 +37,7 @@ export function Document() {
     return (
       <>
         <Heading title="That file no longer exists" />
-        <SeeDogs />
+        <SeePets />
       </>
     )
   }
@@ -45,10 +45,10 @@ export function Document() {
     <>
       <EditHeader
         title={data?.original_name ?? 'Paperwork'}
-        note={data && [dog?.name, count(data.pages, 'page')].filter(Boolean).join(', ')}
-        backTo={from?.to ?? (data ? `/dogs/${data.dog_id}` : '/dogs')}
+        note={data && [pet?.name, count(data.pages, 'page')].filter(Boolean).join(', ')}
+        backTo={from?.to ?? (data ? `/pets/${data.pet_id}` : '/pets')}
         backState={from?.state}
-        backLabel={from ? 'Back to the history' : 'Back to the dog'}
+        backLabel={from ? 'Back to the history' : 'Back to the pet'}
       />
       {error && <LoadError error={error} reload={reload} />}
       {data && (

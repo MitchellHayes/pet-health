@@ -1,5 +1,5 @@
 import { daysBetween, longDay, nearDay } from './dates'
-import type { CareItem, ProofVaccine, Unit } from './types'
+import type { CareItem, Pet, ProofVaccine, Unit } from './types'
 
 /** `today`, `tomorrow`, `in 4 days` or `Overdue by 1 day`. */
 export function inDays(days: number): string {
@@ -50,7 +50,7 @@ export function medText({ status, next_due: due }: Omit<Standing, 'latest_events
   return days === 0 ? 'due today' : `next ${nearDay(due, today)}`
 }
 
-/** How many of a dog's vaccines are current: `1 of 2 current` or `All 4 current`. */
+/** How many of a pet's vaccines are current: `1 of 2 current` or `All 4 current`. */
 export function currentText(ok: number, total: number): string {
   if (total === 0) return 'No vaccines yet'
   return ok === total && total > 1 ? `All ${total} current` : `${ok} of ${total} current`
@@ -89,6 +89,11 @@ export function repeatText(every: number, unit: Unit): string {
 /** The part of an email address before the `@`. */
 export function who(email: string): string {
   return email.split('@')[0]
+}
+
+/** The start of the line under a pet's name: its breed, or `Dog` or `Cat` if there is none. */
+export function breedOf({ breed, species }: Pick<Pet, 'breed' | 'species'>): string {
+  return breed || capital(species)
 }
 
 /** `1 day` or `2 days`. */

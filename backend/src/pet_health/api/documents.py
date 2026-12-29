@@ -21,7 +21,7 @@ from pet_health.api.common import (
     PathId,
     Sessions,
     find,
-    find_dog,
+    find_pet,
     invalid,
 )
 from pet_health.db import reading
@@ -39,7 +39,7 @@ Paperwork = Annotated[Literal["keep", "delete"], Query()]
 
 class DocumentOut(Output):
     id: int
-    dog_id: int
+    pet_id: int
     original_name: str
     mime_type: str
     size: int
@@ -52,23 +52,23 @@ class DocumentOut(Output):
     created_at: datetime
 
 
-def check_document(session: Session, document_id: int | None, dog_id: int) -> None:
-    """For the document that a request gives to a record of this dog."""
+def check_document(session: Session, document_id: int | None, pet_id: int) -> None:
+    """For the document that a request gives to a record of this pet."""
     if document_id is None:
         return
-    owner = session.scalar(select(Document.dog_id).where(Document.id == document_id))
+    owner = session.scalar(select(Document.pet_id).where(Document.id == document_id))
     if owner is None:
         raise invalid("document_id", "That file no longer exists")
-    if owner != dog_id:
-        raise invalid("document_id", "That file belongs to another dog")
+    if owner != pet_id:
+        raise invalid("document_id", "That file belongs to another pet")
 
 
 @router.get("")
-def list_documents(sessions: Sessions, dog_id: FilterId = None) -> list[DocumentOut]:
+def list_documents(sessions: Sessions, pet_id: FilterId = None) -> list[DocumentOut]:
     """Newest first. An upload that isn't part of any record yet is left out."""
     query = select(Document).where(or_(Document.uses > 0, Document.kept))
-    if dog_id is not None:
-        query = query.where(Document.dog_id == dog_id)
+    if pet_id is not None:
+        query = query.where(Document.pet_id == pet_id)
     with reading(sessions) as session:
         rows = session.scalars(query.order_by(Document.id.desc()))
         return [DocumentOut.model_validate(row) for row in rows]
@@ -77,7 +77,7 @@ def list_documents(sessions: Sessions, dog_id: FilterId = None) -> list[Document
 @router.post("", status_code=201)
 async def upload(
     request: Request,
-    dog_id: Annotated[int, Query(ge=1, le=MAX_ID)],
+    pet_id: Annotated[int, Query(ge=1, le=MAX_ID)],
     name: Annotated[FileName, Query()],
     data_dir: DataDir,
 ) -> DocumentOut:
@@ -86,7 +86,7 @@ async def upload(
     with tempfile.TemporaryDirectory(prefix="incoming-", dir=data_dir / "uploads") as folder:
         source = Path(folder) / "upload"
         await _receive(request, source)
-        return await run_in_threadpool(_add, request, source, dog_id, name, data_dir)
+        return await run_in_threadpool(_add, request, source, pet_id, name, data_dir)
 
 
 async def _receive(request: Request, target: Path) -> None:
@@ -107,20 +107,20 @@ async def _receive(request: Request, target: Path) -> None:
         raise HTTPException(400, "The upload was interrupted") from None
 
 
-def _add(request: Request, source: Path, dog_id: int, name: str, data_dir: Path) -> DocumentOut:
+def _add(request: Request, source: Path, pet_id: int, name: str, data_dir: Path) -> DocumentOut:
     state = request.app.state
     with reading(state.sessions) as session:
-        find_dog(session, dog_id)
+        find_pet(session, pet_id)
     try:
         stored = store(source, data_dir)
     except BadFile as error:
         raise HTTPException(415, str(error)) from None
     try:
         with writing_files(state.sessions, data_dir) as session:
-            find_dog(session, dog_id)
+            find_pet(session, pet_id)
             now = state.now()
             document = Document(
-                dog_id=dog_id,
+                pet_id=pet_id,
                 original_name=name,
                 stored_name=stored.stored_name,
                 mime_type=stored.mime_type,

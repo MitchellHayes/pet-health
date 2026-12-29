@@ -11,8 +11,8 @@ GONE = {"detail": "That care item no longer exists"}
 TODAY = date(2027, 3, 10)  # where the `now` fixture starts
 
 
-def new_item(dog: dict, kind: str = "shot", **fields) -> dict:
-    return {"dog_id": dog["id"], "kind": kind, "name": "Bordetella"} | fields
+def new_item(pet: dict, kind: str = "shot", **fields) -> dict:
+    return {"pet_id": pet["id"], "kind": kind, "name": "Bordetella"} | fields
 
 
 CHANGEABLE = ("name", "initial_next_due", "repeat_every", "repeat_unit", "is_rabies", "active")
@@ -23,8 +23,8 @@ def change_of(item: dict, **fields) -> dict:
     return {name: item[name] for name in CHANGEABLE} | fields
 
 
-def add_item(api, dog: dict, kind: str = "shot", **fields) -> dict:
-    response = api.post("/api/care-items", json=new_item(dog, kind, **fields))
+def add_item(api, pet: dict, kind: str = "shot", **fields) -> dict:
+    response = api.post("/api/care-items", json=new_item(pet, kind, **fields))
     assert response.status_code == 201
     return response.json()
 
@@ -49,8 +49,8 @@ def assert_invalid(response, field: str) -> None:
     assert response.json()["detail"][0]["loc"][-1] == field
 
 
-def test_crud(api, dog):
-    new = new_item(dog, initial_next_due="2027-03-20", is_rabies=True)
+def test_crud(api, pet):
+    new = new_item(pet, initial_next_due="2027-03-20", is_rabies=True)
     created = api.post("/api/care-items", json=new)
     assert created.status_code == 201
     item = created.json()
@@ -81,8 +81,8 @@ def test_crud(api, dog):
         assert response.json() == GONE
 
 
-def test_due_before_ever_given(api, dog):
-    item = add_item(api, dog, initial_next_due="2027-03-20")
+def test_due_before_ever_given(api, pet):
+    item = add_item(api, pet, initial_next_due="2027-03-20")
     assert item["next_due"] == "2027-03-20"
     assert item["status"] == "due_soon"
     assert item["latest_events"] == []
@@ -93,12 +93,12 @@ def test_no_date(shot):
     assert shot["status"] == "date_needed"
 
 
-def test_far_date_never_given(api, dog):
-    assert add_item(api, dog, initial_next_due="2027-09-01")["status"] == "not_given"
+def test_far_date_never_given(api, pet):
+    assert add_item(api, pet, initial_next_due="2027-09-01")["status"] == "not_given"
 
 
-def test_last_given_is_the_first_record(api, dog):
-    item = add_item(api, dog, initial_next_due="2027-08-02", last_given_on="2026-08-02")
+def test_last_given_is_the_first_record(api, pet):
+    item = add_item(api, pet, initial_next_due="2027-08-02", last_given_on="2026-08-02")
     [event] = api.get("/api/care-events").json()
     assert event == {
         "id": event["id"],
@@ -116,7 +116,7 @@ def test_last_given_is_the_first_record(api, dog):
         "created_by": "a@example.com",
         "created_at": "2027-03-10T17:00:00Z",
     }
-    assert item == new_item(dog) | {
+    assert item == new_item(pet) | {
         "id": item["id"],
         "initial_next_due": "2027-08-02",
         "next_due": "2027-08-02",
@@ -139,16 +139,16 @@ def test_last_given_is_the_first_record(api, dog):
     ("kind", "repeat"),
     [("shot", {}), ("med", {}), ("med", {"repeat_every": 1, "repeat_unit": "month"})],
 )
-def test_last_given_without_a_due_date_guesses_none(api, dog, kind, repeat):
-    item = add_item(api, dog, kind, last_given_on="2027-03-01", **repeat)
+def test_last_given_without_a_due_date_guesses_none(api, pet, kind, repeat):
+    item = add_item(api, pet, kind, last_given_on="2027-03-01", **repeat)
     assert (item["initial_next_due"], item["next_due"]) == (None, None)
     assert item["status"] == "date_needed"
     [event] = item["latest_events"]
     assert (event["given_on"], event["next_due_as_printed"]) == ("2027-03-01", None)
 
 
-def test_last_given_left_blank(api, dog):
-    item = add_item(api, dog, initial_next_due="2027-09-01", last_given_on=None)
+def test_last_given_left_blank(api, pet):
+    item = add_item(api, pet, initial_next_due="2027-09-01", last_given_on=None)
     assert (item["status"], item["latest_events"]) == ("not_given", [])
     assert api.get("/api/care-events").json() == []
 
@@ -167,32 +167,32 @@ def test_last_given_left_blank(api, dog):
          "initial_next_due", "Must be after the date it was last given"),
     ],
 )
-def test_bad_last_given(api, dog, fields, field, message):
-    response = api.post("/api/care-items", json=new_item(dog, **fields))
+def test_bad_last_given(api, pet, fields, field, message):
+    response = api.post("/api/care-items", json=new_item(pet, **fields))
     assert response.status_code == 422
     [error] = response.json()["detail"]
     assert (error["loc"][-1], error["msg"]) == (field, message)
     assert api.get("/api/care-items").json() == api.get("/api/care-events").json() == []
 
 
-def test_the_latest_last_given_is_today(api, dog):
-    item = add_item(api, dog, last_given_on="2027-03-10", initial_next_due="2027-03-11")
+def test_the_latest_last_given_is_today(api, pet):
+    item = add_item(api, pet, last_given_on="2027-03-10", initial_next_due="2027-03-11")
     assert item["status"] == "due_soon"
 
 
-def test_an_item_and_its_first_record_are_saved_together(app, api, dog, monkeypatch):
+def test_an_item_and_its_first_record_are_saved_together(app, api, pet, monkeypatch):
     def fail(session, item):
         raise RuntimeError("recalculate broke")
 
     monkeypatch.setattr("pet_health.api.care_items.recalculate", fail)
     client = TestClient(app, raise_server_exceptions=False, headers=api.headers)
-    response = client.post("/api/care-items", json=new_item(dog, last_given_on="2027-03-01"))
+    response = client.post("/api/care-items", json=new_item(pet, last_given_on="2027-03-01"))
     assert response.status_code == 500
     assert api.get("/api/care-items").json() == api.get("/api/care-events").json() == []
 
 
-def test_changing_the_first_due_date(app, api, dog):
-    item = add_item(api, dog, initial_next_due="2027-04-01")
+def test_changing_the_first_due_date(app, api, pet):
+    item = add_item(api, pet, initial_next_due="2027-04-01")
     url = f"/api/care-items/{item['id']}"
     moved = api.put(url, json=change_of(item, initial_next_due="2027-05-01"))
     assert moved.json()["next_due"] == "2027-05-01"
@@ -233,9 +233,9 @@ def test_latest_events_are_every_event_of_the_latest_day(app, api, shot):
 
 
 @pytest.mark.parametrize("path", ["/api/care-items/{id}", "/api/care-items"])
-def test_an_answer_comes_from_one_moment(app, api, dog, monkeypatch, path):
+def test_an_answer_comes_from_one_moment(app, api, pet, monkeypatch, path):
     """The other person logs a dose after the item is read, but before its events are."""
-    item = add_item(api, dog, initial_next_due="2027-03-20")
+    item = add_item(api, pet, initial_next_due="2027-03-20")
     logged = []
 
     def latest_events(session, item_id):
@@ -269,8 +269,8 @@ def test_an_answer_comes_from_one_moment(app, api, dog, monkeypatch, path):
     assert after["next_due"] == "2028-03-10"
 
 
-def test_status_follows_the_clock(api, dog, now):
-    item = add_item(api, dog, initial_next_due="2027-03-10")
+def test_status_follows_the_clock(api, pet, now):
+    item = add_item(api, pet, initial_next_due="2027-03-10")
     url = f"/api/care-items/{item['id']}"
     assert api.get(url).json()["status"] == "due_soon"
     now.value = datetime.fromisoformat("2027-03-11T05:00:00+00:00")
@@ -295,10 +295,10 @@ def test_status_follows_the_clock(api, dog, now):
         ],
     ],
 )
-def test_cross_field_rules(api, dog, kind, fields, field, message):
-    item = add_item(api, dog, kind)
+def test_cross_field_rules(api, pet, kind, fields, field, message):
+    item = add_item(api, pet, kind)
     for response in (
-        api.post("/api/care-items", json=new_item(dog, kind, **fields)),
+        api.post("/api/care-items", json=new_item(pet, kind, **fields)),
         api.put(f"/api/care-items/{item['id']}", json=change_of(item, **fields)),
     ):
         assert response.status_code == 422
@@ -309,8 +309,8 @@ def test_cross_field_rules(api, dog, kind, fields, field, message):
 
 @pytest.mark.parametrize(("unit", "limit"), [("day", 3650), ("week", 520), ("month", 120),
                                              ("year", 10)])
-def test_longest_repeats(api, dog, unit, limit):
-    item = add_item(api, dog, "med", repeat_every=limit, repeat_unit=unit)
+def test_longest_repeats(api, pet, unit, limit):
+    item = add_item(api, pet, "med", repeat_every=limit, repeat_unit=unit)
     assert (item["repeat_every"], item["repeat_unit"]) == (limit, unit)
 
 
@@ -319,21 +319,21 @@ def test_longest_repeats(api, dog, unit, limit):
     [
         ("name", "   "),
         ("kind", "lab"),
-        ("dog_id", 999),
-        ("dog_id", 2**63),
+        ("pet_id", 999),
+        ("pet_id", 2**63),
         ("next_due", "2027-04-01"),
         ("initial_next_due", "2127-03-10"),
         ("repeat_unit", "fortnight"),
     ],
 )
-def test_bad_fields(api, dog, field, value):
-    assert_invalid(api.post("/api/care-items", json=new_item(dog) | {field: value}), field)
+def test_bad_fields(api, pet, field, value):
+    assert_invalid(api.post("/api/care-items", json=new_item(pet) | {field: value}), field)
     assert api.get("/api/care-items").json() == []
 
 
 @pytest.mark.parametrize(
     ("field", "value"),
-    [("kind", "shot"), ("dog_id", 1), ("next_due", "2027-04-01"),
+    [("kind", "shot"), ("pet_id", 1), ("next_due", "2027-04-01"),
      ("initial_next_due", "2127-03-10"), ("last_given_on", "2027-03-01")],
 )
 def test_bad_fields_in_a_change(api, shot, field, value):
@@ -343,9 +343,9 @@ def test_bad_fields_in_a_change(api, shot, field, value):
 
 
 @pytest.mark.parametrize("field", CHANGEABLE)
-def test_a_change_needs_every_field(api, dog, field):
+def test_a_change_needs_every_field(api, pet, field):
     item = add_item(
-        api, dog, "med", initial_next_due="2027-04-01", repeat_every=1, repeat_unit="month"
+        api, pet, "med", initial_next_due="2027-04-01", repeat_every=1, repeat_unit="month"
     )
     url = f"/api/care-items/{item['id']}"
     body = change_of(item, name="Heartworm", initial_next_due="2027-05-01")
@@ -357,35 +357,35 @@ def test_a_change_needs_every_field(api, dog, field):
     assert api.get(url).json() == item
 
 
-def test_a_change_can_clear_the_optional_fields(api, dog):
+def test_a_change_can_clear_the_optional_fields(api, pet):
     cleared = {"initial_next_due": None, "repeat_every": None, "repeat_unit": None}
     item = add_item(
-        api, dog, "med", initial_next_due="2027-04-01", repeat_every=1, repeat_unit="month"
+        api, pet, "med", initial_next_due="2027-04-01", repeat_every=1, repeat_unit="month"
     )
     changed = api.put(f"/api/care-items/{item['id']}", json=change_of(item, **cleared))
     assert changed.status_code == 200
     assert changed.json() == item | cleared | {"next_due": None, "status": "date_needed"}
 
 
-def test_an_overdue_first_date_is_accepted(api, dog):
-    assert add_item(api, dog, initial_next_due="2027-01-01")["status"] == "overdue"
+def test_an_overdue_first_date_is_accepted(api, pet):
+    assert add_item(api, pet, initial_next_due="2027-01-01")["status"] == "overdue"
 
 
-def test_latest_due_date(api, dog):
+def test_latest_due_date(api, pet):
     latest = TODAY + timedelta(days=3653)
-    assert add_item(api, dog, initial_next_due=str(latest))["next_due"] == str(latest)
-    too_far = new_item(dog, initial_next_due=str(latest + timedelta(days=1)))
+    assert add_item(api, pet, initial_next_due=str(latest))["next_due"] == str(latest)
+    too_far = new_item(pet, initial_next_due=str(latest + timedelta(days=1)))
     assert_invalid(api.post("/api/care-items", json=too_far), "initial_next_due")
 
 
-def test_filter_by_dog(api, dog):
-    other = api.post("/api/dogs", json={"name": "Bo", "sex": "female", "breed": "Mixed"}).json()
-    first = add_item(api, dog)
+def test_filter_by_pet(api, pet):
+    other = api.post("/api/pets", json={"name": "Bo", "sex": "female", "breed": "Mixed"}).json()
+    first = add_item(api, pet)
     second = add_item(api, other)
-    assert api.get("/api/care-items", params={"dog_id": dog["id"]}).json() == [first]
-    assert api.get("/api/care-items", params={"dog_id": other["id"]}).json() == [second]
+    assert api.get("/api/care-items", params={"pet_id": pet["id"]}).json() == [first]
+    assert api.get("/api/care-items", params={"pet_id": other["id"]}).json() == [second]
     assert api.get("/api/care-items").json() == [first, second]
-    assert_invalid(api.get("/api/care-items", params={"dog_id": 2**63}), "dog_id")
+    assert_invalid(api.get("/api/care-items", params={"pet_id": 2**63}), "pet_id")
 
 
 def suggestion(api, item_id: int, given_on: str):
@@ -393,10 +393,10 @@ def suggestion(api, item_id: int, given_on: str):
     return api.get(url, params={"given_on": given_on})
 
 
-def test_suggestion(api, dog, shot, med):
+def test_suggestion(api, pet, shot, med):
     assert suggestion(api, med["id"], "2027-01-31").json() == {"next_due": "2027-02-28"}
     assert suggestion(api, shot["id"], "2027-01-31").json() == {"next_due": None}
-    once = add_item(api, dog, "med")
+    once = add_item(api, pet, "med")
     assert suggestion(api, once["id"], "2027-01-31").json() == {"next_due": None}
     unknown = suggestion(api, 999, "2027-01-31")
     assert (unknown.status_code, unknown.json()) == (404, GONE)
@@ -411,13 +411,13 @@ def test_suggestion_without_a_date(api, med):
     assert_invalid(api.get(f"/api/care-items/{med['id']}/suggested-next-due"), "given_on")
 
 
-def test_a_name_that_is_there_is_refused(api, dog, shot):
-    new = {"dog_id": dog["id"], "kind": "shot", "name": " dhpp "}
+def test_a_name_that_is_there_is_refused(api, pet, shot):
+    new = {"pet_id": pet["id"], "kind": "shot", "name": " dhpp "}
     refused = api.post("/api/care-items", json=new)
     assert refused.status_code == 409
     assert refused.json() == {"detail": "dhpp has already been added"}
 
-    # A med may share the name, and so may another dog's vaccine.
+    # A med may share the name, and so may another pet's vaccine.
     assert api.post("/api/care-items", json=new | {"kind": "med"}).status_code == 201
-    other = api.post("/api/dogs", json={"name": "Mo", "sex": "male", "breed": "Mixed"}).json()
-    assert api.post("/api/care-items", json=new | {"dog_id": other["id"]}).status_code == 201
+    other = api.post("/api/pets", json={"name": "Mo", "sex": "male", "breed": "Mixed"}).json()
+    assert api.post("/api/care-items", json=new | {"pet_id": other["id"]}).status_code == 201

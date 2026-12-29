@@ -1,15 +1,15 @@
 import type { Entry } from '../types'
-import { entryKey, type Marking, whom } from '../useMarkGiven'
+import { type Counted, entryKey, type Marking, whom } from '../useMarkGiven'
 
 /** Logs it in one tap. Only for an entry that `canMark` says yes to. */
 export function MarkButton({
   entry,
-  dogs,
+  pets,
   marking: { busy, online, give },
   className,
 }: {
   entry: Entry
-  dogs: number
+  pets: Counted[]
   marking: Marking
   className: string
 }) {
@@ -19,12 +19,12 @@ export function MarkButton({
       type="button"
       className={className}
       aria-disabled={busy !== null || !online}
-      onClick={(event) => void give(entry, dogs, event)}
+      onClick={(event) => void give(entry, pets, event)}
     >
       {busy === entryKey(entry) ? 'Saving…' : 'Mark given'}
       <span className="visually-hidden">
         {' '}
-        {entry.name} for {whom(entry, dogs)}
+        {entry.name} for {whom(entry, pets)}
       </span>
     </button>
   )

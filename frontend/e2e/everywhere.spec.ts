@@ -24,7 +24,7 @@ async function expectNoShot(page: Page): Promise<void> {
   expect.soft(found, 'says "shot"').toEqual([])
 }
 
-/** It comes once the dog's files have loaded. */
+/** It comes once the pet's files have loaded. */
 const hasFiles = (page: Page) =>
   expect(page.getByRole('button', { name: 'Use a file already uploaded' })).toBeVisible()
 
@@ -65,36 +65,36 @@ const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) 
   ['a new dose', ({ drops }) => `/add?item=${drops.id}`, openDetails],
   ['a new visit', () => '/add?type=visit', hasFiles],
   ['a new weight', () => '/add?type=weight', (page) => expect(page.getByLabel('Weight in pounds')).toBeVisible()],
-  ['a dog with records', ({ dog }) => `/dogs/${dog.id}`, (page) => page.getByText('All weights').click()],
+  ['a pet with records', ({ pet }) => `/pets/${pet.id}`, (page) => page.getByText('All weights').click()],
   [
-    'Dogs, opened from the tab bar',
-    () => '/dogs',
+    'Pets, opened from the tab bar',
+    () => '/pets',
     async (page) => {
-      await expect(page).toHaveURL(/\/dogs\/\d+$/)
+      await expect(page).toHaveURL(/\/pets\/\d+$/)
       // The cards come after the address, and all at once.
       await expect(page.getByRole('heading', { name: 'History' })).toBeVisible()
     },
   ],
   [
-    'a dog without records',
-    ({ empty }) => `/dogs/${empty.id}`,
+    'a pet without records',
+    ({ empty }) => `/pets/${empty.id}`,
     (page) => expect(page.getByText('Nothing logged yet')).toBeVisible(),
   ],
   [
     'the full history, with everything open',
-    ({ dog }) => `/dogs/${dog.id}/history`,
+    ({ pet }) => `/pets/${pet.id}/history`,
     (page) => openAll(page),
   ],
   ...['vaccines', 'meds', 'visits'].map(
     (show): (typeof SCREENS)[number] => [
       `the history of ${show}, with everything open`,
-      ({ dog }) => `/dogs/${dog.id}/history?show=${show}`,
+      ({ pet }) => `/pets/${pet.id}/history?show=${show}`,
       (page) => openAll(page),
     ],
   ),
   [
-    'the history of a dog without records',
-    ({ empty }) => `/dogs/${empty.id}/history`,
+    'the history of a pet without records',
+    ({ empty }) => `/pets/${empty.id}/history`,
     (page) => expect(page.getByText('Nothing logged yet')).toBeVisible(),
   ],
   [
@@ -116,14 +116,14 @@ const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) 
     },
   ],
   [
-    "an archived dog's settings",
-    ({ archived }) => `/settings/dogs/${archived.id}`,
+    "an archived pet's settings",
+    ({ archived }) => `/settings/pets/${archived.id}`,
     (page) => expect(page.getByRole('button', { name: /^Delete / })).toBeVisible(),
   ],
   [
-    "a dog's settings",
-    ({ dog }) => `/settings/dogs/${dog.id}`,
-    (page) => expect(page.getByLabel('Breed')).toBeVisible(),
+    "a pet's settings",
+    ({ pet }) => `/settings/pets/${pet.id}`,
+    (page) => expect(page.getByLabel('Breed (optional)')).toBeVisible(),
   ],
   [
     'the settings of a vaccine with no record',
@@ -137,7 +137,7 @@ const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) 
   ],
   [
     'setup, with vaccines and meds',
-    ({ dog }) => `/setup?dog=${dog.id}`,
+    ({ pet }) => `/setup?pet=${pet.id}`,
     (page) => expect(page.getByRole('list', { name: 'Added so far' })).toBeVisible(),
   ],
   [
@@ -146,7 +146,7 @@ const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) 
     hasProof,
   ],
   [
-    'proof for a dog without records',
+    'proof for a pet without records',
     ({ empty }) => `/proof/${empty.id}`,
     async (page) => {
       await expect(page.getByText("Rabies isn't tracked")).toBeVisible()
@@ -172,9 +172,9 @@ const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) 
     () => '/documents/9999/log',
     (page) => expect(heading(page)).toHaveText(/no longer exists/),
   ],
-  ['proof for a dog that is gone', () => '/proof/9999', (page) => expect(heading(page)).toHaveText(/no longer exists/)],
+  ['proof for a pet that is gone', () => '/proof/9999', (page) => expect(heading(page)).toHaveText(/no longer exists/)],
   ['a record that is gone', () => '/events/9999', (page) => expect(heading(page)).toHaveText(/no longer exists/)],
-  ['a dog that is gone', () => '/dogs/9999', (page) => expect(heading(page)).toHaveText(/no longer exists/)],
+  ['a pet that is gone', () => '/pets/9999', (page) => expect(heading(page)).toHaveText(/no longer exists/)],
   [
     'settings that are gone',
     () => '/settings/items/9999',
@@ -187,7 +187,7 @@ test('setup is well built', async ({ page, request }) => {
   await reset(request)
   await page.goto('/')
   await expect(page).toHaveURL('/setup')
-  await expect(heading(page)).toHaveText('Add a dog')
+  await expect(heading(page)).toHaveText('Add a pet')
 
   await expectNoShot(page)
   await expectWellBuilt(page)

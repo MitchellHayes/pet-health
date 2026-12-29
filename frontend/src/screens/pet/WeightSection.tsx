@@ -8,12 +8,12 @@ import type { Weight } from '../../types'
 import { change } from '../../weights'
 
 export function WeightSection({
-  dogId,
+  petId,
   name,
   weights,
   today,
 }: {
-  dogId: number
+  petId: number
   name: string
   weights: Weight[]
   today: string
@@ -36,8 +36,8 @@ export function WeightSection({
         <div className="no-weights">
           <p className="muted">No weights yet</p>
           <Link
-            to={`/add?type=weight&dog=${dogId}`}
-            state={openedFrom(dogId)}
+            to={`/add?type=weight&pet=${petId}`}
+            state={openedFrom(petId)}
             className="button secondary"
           >
             Add weight

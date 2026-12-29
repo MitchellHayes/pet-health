@@ -21,7 +21,7 @@ from pydantic import (
 )
 from sqlalchemy.orm import Session, sessionmaker
 
-from pet_health.models import Base, Dog
+from pet_health.models import Base, Pet
 
 EARLIEST_DAY = date(1990, 1, 1)
 # How far ahead a due date may be: ten years, counting their leap days.
@@ -89,6 +89,7 @@ def _optional_text(max_length: int):
 
 Day = Annotated[date, BeforeValidator(_written_as_a_day)]
 Name = _text(100, min_length=1)
+Breed = _text(100)
 FileName = _text(255, min_length=1)
 ShortText = _optional_text(200)
 Notes = _optional_text(5000)
@@ -107,7 +108,7 @@ def _data_dir(request: Request) -> FilePath:
 
 
 def _today(request: Request) -> date:
-    """The date where the dogs live, which near midnight is not the date in UTC."""
+    """The date where the pets live, which near midnight is not the date in UTC."""
     time_zone = ZoneInfo(request.app.state.settings.tz)
     return request.app.state.now().astimezone(time_zone).date()
 
@@ -115,6 +116,19 @@ def _today(request: Request) -> date:
 Sessions = Annotated[sessionmaker[Session], Depends(_sessions)]
 DataDir = Annotated[FilePath, Depends(_data_dir)]
 Today = Annotated[date, Depends(_today)]
+
+
+def refuse_unknown_filters(request: Request) -> None:
+    """Answers 422 if the address has a filter that the endpoint doesn't know.
+
+    Left alone it would be ignored, and the answer would be every pet's records.
+    """
+    known = {param.alias for param in request.scope["route"].dependant.query_params}
+    for name in request.query_params:
+        if name not in known:
+            raise RequestValidationError(
+                [{"type": "extra_forbidden", "loc": ("query", name), "msg": "Unknown filter"}]
+            )
 
 
 def invalid(field: str, message: str) -> RequestValidationError:
@@ -190,12 +204,12 @@ def find[Row: Base](session: Session, model: type[Row], id: int, label: str) -> 
     return row
 
 
-def find_dog(session: Session, dog_id: int) -> Dog:
-    """The dog a request body names. A missing one is a fault in that field, not a 404."""
-    dog = session.get(Dog, dog_id)
-    if dog is None:
-        raise invalid("dog_id", "That dog no longer exists")
-    return dog
+def find_pet(session: Session, pet_id: int) -> Pet:
+    """The pet a request body names. A missing one is a fault in that field, not a 404."""
+    pet = session.get(Pet, pet_id)
+    if pet is None:
+        raise invalid("pet_id", "That pet no longer exists")
+    return pet
 
 
 def refuse_taken(name: str, names: Iterable[str]) -> None:

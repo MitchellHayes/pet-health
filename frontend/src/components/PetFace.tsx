@@ -32,11 +32,11 @@ const DRAWINGS: Record<string, ReactNode> = {
   ),
 }
 
-/** A dog's picture, or its first letter. It is decoration: the name belongs next to it. */
-export function DogFace({ name, size }: { name: string; size: number }) {
+/** A pet's picture, or its first letter. It is decoration: the name belongs next to it. */
+export function PetFace({ name, size }: { name: string; size: number }) {
   const drawing = Object.hasOwn(DRAWINGS, name) ? DRAWINGS[name] : undefined
   return (
-    <svg className="dog-face" width={size} height={size} viewBox="4 4 92 92" aria-hidden="true">
+    <svg className="pet-face" width={size} height={size} viewBox="4 4 92 92" aria-hidden="true">
       {drawing ?? (
         <>
           <circle className="letter-back" cx="50" cy="50" r="46" />

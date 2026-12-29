@@ -118,7 +118,7 @@ test('what a restart left behind can be continued, with its tries', async () => 
   // Neither starting again nor typing something else loses it.
   await start('/')
   await type('Other')
-  await act(async () => void navigate('/dogs'))
+  await act(async () => void navigate('/pets'))
   const found = findUnfinished()!
   expect(found.address).toBe('/add?type=visit')
 
@@ -131,7 +131,7 @@ test('what a restart left behind can be continued, with its tries', async () => 
   expect(shown()).toBe('We kept what you typed')
   expect(findUnfinished()).toBeNull()
   // From here on it is like any other typing.
-  await act(async () => void navigate('/dogs'))
+  await act(async () => void navigate('/pets'))
   await unmount()
   unmount = await render(<Shell />)
   expect(current[0].name).toBe('')
@@ -191,7 +191,7 @@ test('clearing late leaves what a newer form has typed', async () => {
   await start('/add')
   await type('Old')
   const late = current[2].clear
-  await act(async () => void navigate('/dogs'))
+  await act(async () => void navigate('/pets'))
   await unmount()
   await act(async () => void navigate('/add'))
   unmount = await render(<Shell />)
@@ -230,7 +230,7 @@ test('what was tried goes wherever the typing does', async () => {
 test('a form that was left can still tell what it tried, but not a newer one', async () => {
   await start('/add')
   const late = current[2]
-  await act(async () => void navigate('/dogs'))
+  await act(async () => void navigate('/pets'))
   await unmount()
   await act(async () => void navigate('/add'))
   unmount = await render(<Shell />)
@@ -277,7 +277,7 @@ test('typing lasts while the page does, and no longer', async () => {
   await act(async () => void navigate('/add?type=shot', { replace: true }))
   expect(draft.get('visit')).not.toBeNull()
 
-  await act(async () => void navigate('/dogs'))
+  await act(async () => void navigate('/pets'))
   expect(draft.get('visit')).toBeNull()
   leaveToSignIn()
   await start('/')
@@ -297,8 +297,8 @@ test.each(['https://example.com/', '//example.com/', '/\\example.com', '/x/..//e
   async (address) => {
     returnTo.set(address)
     lastTyped.set(address, Date.now())
-    await start('/dogs')
-    expect(window.location.href).toBe(`${window.location.origin}/dogs`)
+    await start('/pets')
+    expect(window.location.href).toBe(`${window.location.origin}/pets`)
     expect(returnTo.get()).toBeNull()
   },
 )

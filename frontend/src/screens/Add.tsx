@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 
 import { ApiError, mayHaveHappened, send } from '../api'
-import { DogPicker } from '../components/DogPicker'
+import { PetPicker } from '../components/PetPicker'
 import { Field } from '../components/Field'
 import { NewHeader } from '../components/FormHeader'
 import { focusHeading } from '../components/Heading'
@@ -14,6 +14,7 @@ import { closeTo } from '../forms/openedFrom'
 import { useOpening } from '../forms/useDraft'
 import { VisitForm } from '../forms/VisitForm'
 import { WeightForm } from '../forms/WeightForm'
+import { petIn } from '../paths'
 import { useSession } from '../session'
 import type { CareItem, Today } from '../types'
 import { reloadShown, useLoad } from '../useLoad'
@@ -64,11 +65,11 @@ export function Add() {
   return (
     <>
       <NewHeader
-        title={TITLES[asked(params, today.data?.dogs ?? [], (items.data ?? []).filter((item) => item.active)).tab]}
+        title={TITLES[asked(params, today.data?.pets ?? [], (items.data ?? []).filter((item) => item.active)).tab]}
         closeTo={closeTo(state)}
       />
       {error && <LoadError error={error} reload={today.error ? today.reload : items.reload} />}
-      {today.data && today.data.dogs.length > 0 && items.data && (
+      {today.data && today.data.pets.length > 0 && items.data && (
         <Record
           key={opening}
           today={today.data}
@@ -81,22 +82,22 @@ export function Add() {
 }
 
 /** What the address names, as far as it is there and fits together. */
-function asked<D extends { id: number }>(params: URLSearchParams, dogs: D[], active: CareItem[]) {
-  const find = <T extends { id: number }>(all: T[], name: string) =>
-    all.find(({ id }) => String(id) === params.get(name))
-  const dog = find(dogs, 'dog')
+function asked<D extends { id: number }>(params: URLSearchParams, pets: D[], active: CareItem[]) {
+  const find = <T extends { id: number }>(all: T[], asked: string | null) =>
+    all.find(({ id }) => String(id) === asked)
+  const pet = find(pets, petIn(params))
   const type = TABS.find(([value]) => value === params.get('type'))?.[0]
-  const found = find(active, 'item')
+  const found = find(active, params.get('item'))
   const item =
-    found && found.dog_id === (dog?.id ?? found.dog_id) && found.kind === (type ?? found.kind)
+    found && found.pet_id === (pet?.id ?? found.pet_id) && found.kind === (type ?? found.kind)
       ? found
       : null
   const tab: Tab = type ?? item?.kind ?? 'shot'
-  return { tab, item, dog: dog ?? dogs.find(({ id }) => id === item?.dog_id) }
+  return { tab, item, pet: pet ?? pets.find(({ id }) => id === item?.pet_id) }
 }
 
 function Record({
-  today: { today, dogs },
+  today: { today, pets },
   items,
   reloadItems,
 }: {
@@ -128,25 +129,25 @@ function Record({
   const active = [...items, ...added.filter(({ id }) => !items.some((item) => item.id === id))].filter(
     (item) => item.active,
   )
-  const { tab, item, dog: askedDog } = asked(params, dogs, active)
-  const dog = askedDog ?? dogs[0]
+  const { tab, item, pet: askedPet } = asked(params, pets, active)
+  const pet = askedPet ?? pets[0]
   const isAdding = params.get('item') === NEW
 
-  function pick(next: { tab?: Tab; dogId?: number; item?: string }) {
-    const search = { type: next.tab ?? tab, dog: String(next.dogId ?? dog.id) }
+  function pick(next: { tab?: Tab; petId?: number; item?: string }) {
+    const search = { type: next.tab ?? tab, pet: String(next.petId ?? pet.id) }
     setParams(next.item ? { ...search, item: next.item } : search, { replace: true, state })
   }
 
   /** `record` is where the new record is in the API. A file it uploaded goes with it on Undo. */
   function saved(name: string, record: string, uploaded = false) {
     const path = uploaded ? `${record}?paperwork=delete` : record
-    message.show(`${name} saved for ${dog.name}`, { label: 'Undo', run: () => void undo(name, path) })
-    navigate(`/dogs/${dog.id}`)
+    message.show(`${name} saved for ${pet.name}`, { label: 'Undo', run: () => void undo(name, path) })
+    navigate(`/pets/${pet.id}`)
   }
 
   /** Deletes what was just saved. This screen has gone by then, and another shows the result. */
   async function undo(name: string, path: string) {
-    const what = `${name} for ${dog.name}`
+    const what = `${name} for ${pet.name}`
     try {
       await send('DELETE', path)
     } catch (error) {
@@ -180,7 +181,7 @@ function Record({
         >
           <option value="">Choose one</option>
           {active
-            .filter((each) => each.dog_id === dog.id && each.kind === kind)
+            .filter((each) => each.pet_id === pet.id && each.kind === kind)
             .map(({ id, name }) => (
               <option key={id} value={id}>
                 {name}
@@ -192,8 +193,8 @@ function Record({
       {isAdding && (
         <div role="group" aria-label={isShot ? 'New vaccine' : 'New medicine'} className="new-item">
           <ItemForm
-            key={dog.id}
-            dogId={dog.id}
+            key={pet.id}
+            petId={pet.id}
             kind={kind}
             short
             onSaving={setSavingItem}
@@ -225,11 +226,11 @@ function Record({
           </button>
         ))}
       </div>
-      <DogPicker
-        dogs={dogs}
-        value={dog.id}
+      <PetPicker
+        pets={pets}
+        value={pet.id}
         disabled={saving}
-        onChange={(dogId) => dogId !== dog.id && pick({ dogId })}
+        onChange={(petId) => petId !== pet.id && pick({ petId })}
       />
       {(tab === 'shot' || tab === 'med') && (
         <EventForm
@@ -237,8 +238,8 @@ function Record({
           kind={tab}
           item={item}
           today={today}
-          dogId={dog.id}
-          dogName={dog.name}
+          petId={pet.id}
+          petName={pet.name}
           onSaving={setSavingRecord}
           picker={picker(tab)}
           onSaved={({ id }, uploaded) => saved(item!.name, `/care-events/${id}`, uploaded)}
@@ -246,18 +247,18 @@ function Record({
       )}
       {tab === 'visit' && (
         <VisitForm
-          dogId={dog.id}
+          petId={pet.id}
           today={today}
-          dogName={dog.name}
+          petName={pet.name}
           onSaving={setSavingRecord}
           onSaved={({ id }, uploaded) => saved('Visit', `/visits/${id}`, uploaded)}
         />
       )}
       {tab === 'weight' && (
         <WeightForm
-          dogId={dog.id}
+          petId={pet.id}
           today={today}
-          dogName={dog.name}
+          petName={pet.name}
           onSaving={setSavingRecord}
           onSaved={({ id }) => saved('Weight', `/weights/${id}`)}
         />

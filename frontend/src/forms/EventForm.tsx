@@ -43,8 +43,8 @@ export function EventForm({
   onSaved,
   kind: pickedKind = 'shot',
   picker,
-  dogId,
-  dogName,
+  petId,
+  petName,
   onSaving,
 }: {
   item: CareItem | null
@@ -54,13 +54,13 @@ export function EventForm({
   onSaved(event: CareEvent, uploaded: boolean): void
   kind?: Kind
   picker?(error: string | undefined): ReactNode
-  /** The dog picked on the Add screen, which can change while the form is open. */
-  dogId?: number
-  dogName?: string
+  /** The pet picked on the Add screen, which can change while the form is open. */
+  petId?: number
+  petName?: string
   onSaving?(saving: boolean): void
 }) {
   const kind = item?.kind ?? pickedKind
-  const fileDog = dogId ?? item?.dog_id
+  const filePet = petId ?? item?.pet_id
   const form = useRecordForm<CareEvent, Values>({
     draftKey: event ? `event:${event.id}` : `new:${kind}`,
     record: event,
@@ -73,19 +73,19 @@ export function EventForm({
       duration_label: from?.duration_label ?? '',
       clinic: from ? (from.clinic ?? '') : (lastClinic.get() ?? ''),
       notes: from?.notes ?? '',
-      for_dog: null,
+      for_pet: null,
       due_for: null,
       ...fileOf(from),
     }),
     path: '/care-events',
     today,
-    what: { name: item?.name ?? '', dogName },
+    what: { name: item?.name ?? '', petName },
     list: item && `/care-events?care_item_id=${item.id}`,
     dayOf: (each) => each.given_on,
     onSaving,
   })
   const { submit, values, day } = form
-  const change = (part: Partial<Values>) => form.change({ for_dog: dogId ?? null, ...part })
+  const change = (part: Partial<Values>) => form.change({ for_pet: petId ?? null, ...part })
   const { errors } = submit
 
   const repeat =
@@ -139,18 +139,18 @@ export function EventForm({
     if (!waiting) submit.clear('next_due_as_printed')
   }, [waiting])
 
-  // What was typed for one dog or medicine must not be saved for another. Before the screen is
+  // What was typed for one pet or medicine must not be saved for another. Before the screen is
   // drawn, so that nobody sees or saves it. It is noted with the values, as they outlast the form.
   useLayoutEffect(() => {
     if (event) return
-    if (dogId !== undefined && values.for_dog !== null && values.for_dog !== dogId) {
+    if (petId !== undefined && values.for_pet !== null && values.for_pet !== petId) {
       change({ next_due: null, due_for: null, tag_number: '', lot_number: '' })
     } else if (itemId !== undefined && values.next_due !== null && values.due_for !== itemId) {
       // A shot's date is from the paperwork, so it stays when the vaccine is corrected.
       const isOther = kind === 'med' && values.due_for !== null
       change(isOther ? { next_due: null, due_for: null } : { due_for: itemId })
     }
-  }, [dogId, itemId, values])
+  }, [petId, itemId, values])
 
   // What was typed here goes along to the form for several.
   const log: LogStart = {
@@ -260,8 +260,8 @@ export function EventForm({
         count={form.sameDay.length}
         emails={form.sameDay.map((each) => each.created_by)}
       />
-      {fileDog !== undefined && (
-        <Attach dogId={fileDog} value={values} onChange={change} onBusy={setUploading}>
+      {filePet !== undefined && (
+        <Attach petId={filePet} value={values} onChange={change} onBusy={setUploading}>
           {picker && kind === 'shot' && (
             <Link to={`/documents/${values.document?.id}/log`} state={{ log }} className="log-more">
               Log more vaccines from this page
@@ -317,8 +317,8 @@ export function EventForm({
 type Values = Record<TextField, string> & FileValues & {
   /** Null until it is edited. */
   next_due: string | null
-  /** The dog that the form was filled in for. */
-  for_dog: number | null
+  /** The pet that the form was filled in for. */
+  for_pet: number | null
   /** The item that `next_due` was entered for. */
   due_for: number | null
 }

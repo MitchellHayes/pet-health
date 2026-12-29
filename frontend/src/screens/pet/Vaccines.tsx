@@ -8,12 +8,12 @@ import { vaccineText, yearLeft } from '../../words'
 
 /** The vaccines that are tracked, with how long each one still counts. */
 export function Vaccines({
-  dogId,
+  petId,
   current,
   items,
   today,
 }: {
-  dogId: number
+  petId: number
   /** How many are current, as the server counts them. */
   current?: string
   items: CareItem[]
@@ -44,7 +44,7 @@ export function Vaccines({
           </p>
         </>
       )}
-      <Link to={`/proof/${dogId}`} className="proof-link">
+      <Link to={`/proof/${petId}`} className="proof-link">
         <strong>Vaccine proof</strong> <span className="muted">Opens offline</span>
         <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M9 5 L16 12 L9 19" />
@@ -68,8 +68,8 @@ function Vaccine({ item, today }: { item: CareItem; today: string }) {
   const target = needsDate
     ? dueDateLink(item.id, item.latest_events.at(-1)?.id ?? null)
     : {
-        to: `/add?type=shot&dog=${item.dog_id}&item=${item.id}`,
-        state: openedFrom(item.dog_id),
+        to: `/add?type=shot&pet=${item.pet_id}&item=${item.id}`,
+        state: openedFrom(item.pet_id),
       }
   // With no record it isn't current or soon to expire, whenever it is due.
   const hasRecord = item.latest_events.length > 0

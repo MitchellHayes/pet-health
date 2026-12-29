@@ -59,8 +59,8 @@ export function MessageProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (pathname === screen.current) return
-    // `/dogs` only leads on to a dog, so a message that came up there is still news.
-    if (screen.current === '/dogs' && isReplaced) screen.current = pathname
+    // `/pets` only leads on to a pet, so a message that came up there is still news.
+    if (screen.current === '/pets' && isReplaced) screen.current = pathname
     else setShown(null)
   }, [pathname])
 

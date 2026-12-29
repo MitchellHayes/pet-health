@@ -2,8 +2,8 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 
 import { ApiError, apiBlob, SessionExpiredError, UnreachableError } from '../api'
-import { DogFace } from '../components/DogFace'
-import { DogNames } from '../components/DogNames'
+import { PetFace } from '../components/PetFace'
+import { PetNames } from '../components/PetNames'
 import { Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
 import { PagesDialog } from '../components/Pages'
@@ -15,24 +15,24 @@ import { originalPath, summaryPath } from '../paths'
 import { filesOf, reasonFor, savedFile, sync, useSavedProof } from '../proofStore'
 import { statusOn, todayIn } from '../status'
 import { lastProof } from '../storage'
-import type { DocumentInfo, Dog, Proof, ProofVaccine, Status } from '../types'
+import type { DocumentInfo, Pet, Proof, ProofVaccine, Status } from '../types'
 import { useLoad } from '../useLoad'
-import { proofText, rabiesText } from '../words'
-import { SeeDogs } from './Missing'
+import { breedOf, proofText, rabiesText } from '../words'
+import { SeePets } from './Missing'
 
-/** The dogs, from the server or as they were saved on the phone. */
-function useDogs() {
-  const { data, error, reload } = useLoad<Dog[]>('/dogs')
+/** The pets, from the server or as they were saved on the phone. */
+function usePets() {
+  const { data, error, reload } = useLoad<Pet[]>('/pets')
   const { copy } = useSavedProof()
-  return { dogs: data ?? copy?.dogs, isEmpty: data?.length === 0, error, reload }
+  return { pets: data ?? copy?.pets, isEmpty: data?.length === 0, error, reload }
 }
 
-/** `/proof` shows the dog that was shown last, or the first one. */
+/** `/proof` shows the pet that was shown last, or the first one. */
 export function FirstProof() {
-  const { dogs, isEmpty, error, reload } = useDogs()
+  const { pets, isEmpty, error, reload } = usePets()
   if (isEmpty) return <Navigate to="/" replace />
-  const dog = dogs?.find((each) => String(each.id) === lastProof.get()) ?? dogs?.[0]
-  if (dog) return <Navigate to={`/proof/${dog.id}`} replace />
+  const pet = pets?.find((each) => String(each.id) === lastProof.get()) ?? pets?.[0]
+  if (pet) return <Navigate to={`/proof/${pet.id}`} replace />
   return (
     <ProofScreen>
       <Heading title="Vaccine proof" />
@@ -45,14 +45,14 @@ export function FirstProof() {
  * What a front desk asks for: rabies first, then every other vaccine. The copy on the phone shows
  * at once, and the server's answer replaces it.
  */
-export function DogProof() {
-  const { dogId } = useParams()
-  const { dogs, isEmpty } = useDogs()
+export function PetProof() {
+  const { petId } = useParams()
+  const { pets, isEmpty } = usePets()
   const { copy } = useSavedProof()
-  const { data, error, reload } = useLoad<Proof>(`/dogs/${dogId}/vaccine-proof`)
-  const saved = copy?.proofs[dogId!]
+  const { data, error, reload } = useLoad<Proof>(`/pets/${petId}/vaccine-proof`)
+  const saved = copy?.proofs[petId!]
   const proof = data ?? saved
-  const shownId = proof?.dog.id
+  const shownId = proof?.pet.id
 
   useEffect(() => {
     if (shownId !== undefined) lastProof.set(String(shownId))
@@ -62,44 +62,44 @@ export function DogProof() {
   if (error instanceof ApiError && [404, 422].includes(error.status)) {
     return (
       <ProofScreen>
-        <Heading title="That dog no longer exists" />
-        <SeeDogs />
+        <Heading title="That pet no longer exists" />
+        <SeePets />
       </ProofScreen>
     )
   }
-  const dog = dogs?.find((each) => String(each.id) === dogId) ?? proof?.dog
+  const pet = pets?.find((each) => String(each.id) === petId) ?? proof?.pet
   return (
     <ProofScreen>
-      <header className="proof-header" data-dog={dog?.name}>
+      <header className="proof-header" data-pet={pet?.name}>
         {/* With nothing to show, the error below says enough. */}
         {proof && <SavedLine isSaved={saved !== undefined} />}
         <div className="lead">
           <div className="lead-words">
-            <DogNames
-              dogs={dogs ?? []}
-              shown={dog}
+            <PetNames
+              pets={pets ?? []}
+              shown={pet}
               fallback="Vaccine proof"
               path={(id) => `/proof/${id}`}
               suffix=", vaccine proof"
               replace
             />
-            {dog && (
+            {pet && (
               <p>
-                {dog.breed}, {dog.sex}
+                {breedOf(pet)}, {pet.sex}
               </p>
             )}
           </div>
-          {dog && <DogFace name={dog.name} size={116} />}
+          {pet && <PetFace name={pet.name} size={116} />}
         </div>
       </header>
       {/* An old answer is still proof, and the line above says how old it is. */}
       {error && !proof && <LoadError error={error} reload={reload} />}
-      {proof && <Vaccines key={proof.dog.id} proof={proof} fresh={data} saved={saved} />}
+      {proof && <Vaccines key={proof.pet.id} proof={proof} fresh={data} saved={saved} />}
     </ProofScreen>
   )
 }
 
-/** Whether this dog's proof would open without a connection. It never says so too early. */
+/** Whether this pet's proof would open without a connection. It never says so too early. */
 function SavedLine({ isSaved }: { isSaved: boolean }) {
   const { copy, saving, problem } = useSavedProof()
   // With no connection or session, the older copy is all there can be, and it is whole.
@@ -136,7 +136,7 @@ function ProofScreen({ children }: { children: ReactNode }) {
   return <div className="proof">{children}</div>
 }
 
-/** The date where the dogs live. It goes on by itself, also in an app that stays open. */
+/** The date where the pets live. It goes on by itself, also in an app that stays open. */
 function useToday(timeZone: string): string {
   const [today, setToday] = useState(() => todayIn(timeZone))
   useEffect(() => {
@@ -158,7 +158,7 @@ function useToday(timeZone: string): string {
  * as the screen.
  */
 function useSummary(proof: Proof, fresh?: Proof, saved?: Proof) {
-  const path = summaryPath(proof.dog.id)
+  const path = summaryPath(proof.pet.id)
   const { copy } = useSavedProof()
   const [made, setMade] = useState<{ blob: Blob; day: string } | null>(null)
   const [error, setError] = useState<Error | null>(null)
@@ -217,7 +217,7 @@ function Vaccines({ proof, fresh, saved }: { proof: Proof; fresh?: Proof; saved?
   const today = useToday(proof.tz)
   const { made, error, reload } = useSummary(proof, fresh, saved)
   const summary = made
-    ? { blob: made.blob, name: `${proof.dog.name} vaccine summary ${made.day}.pdf` }
+    ? { blob: made.blob, name: `${proof.pet.name} vaccine summary ${made.day}.pdf` }
     : undefined
   const toKeep = useToKeep(proof, summary)
   // Not the server's status, which was right on the day it answered.

@@ -20,7 +20,7 @@ from pet_health.api.common import (
     all_required,
     check_past,
     find,
-    find_dog,
+    find_pet,
 )
 from pet_health.api.documents import DocumentOut, Paperwork, check_document
 from pet_health.db import reading, writing
@@ -45,14 +45,14 @@ class VisitChange(all_required(VisitFields)):
 
 
 class VisitIn(VisitFields):
-    """A new visit. Its dog is set once and can't be changed."""
+    """A new visit. Its pet is set once and can't be changed."""
 
-    dog_id: Id
+    pet_id: Id
 
 
 class VisitOut(Output):
     id: int
-    dog_id: int
+    pet_id: int
     visited_on: date
     clinic: str | None
     reason: str | None
@@ -64,12 +64,12 @@ class VisitOut(Output):
 @router.get("")
 def list_visits(
     sessions: Sessions,
-    dog_id: FilterId = None,
+    pet_id: FilterId = None,
 ) -> list[VisitOut]:
     """Newest first."""
     query = select(Visit).order_by(Visit.visited_on.desc(), Visit.id.desc())
-    if dog_id is not None:
-        query = query.where(Visit.dog_id == dog_id)
+    if pet_id is not None:
+        query = query.where(Visit.pet_id == pet_id)
     with reading(sessions) as session:
         return [VisitOut.model_validate(visit) for visit in session.scalars(query)]
 
@@ -78,8 +78,8 @@ def list_visits(
 def add_visit(body: VisitIn, sessions: Sessions, today: Today) -> VisitOut:
     check_past("visited_on", body.visited_on, today)
     with writing(sessions) as session:
-        find_dog(session, body.dog_id)
-        check_document(session, body.document_id, body.dog_id)
+        find_pet(session, body.pet_id)
+        check_document(session, body.document_id, body.pet_id)
         visit = Visit(**body.model_dump())
         session.add(visit)
         session.flush()
@@ -99,7 +99,7 @@ def change_visit(
     check_past("visited_on", body.visited_on, today)
     with writing_files(sessions, data_dir) as session:
         visit = find(session, Visit, id, "visit")
-        check_document(session, body.document_id, visit.dog_id)
+        check_document(session, body.document_id, visit.pet_id)
         old = visit.document_id
         for field, value in body.model_dump().items():
             setattr(visit, field, value)

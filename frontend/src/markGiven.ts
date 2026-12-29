@@ -6,22 +6,22 @@ export type Given = {
   result: 'logged' | 'changed' | 'partial' | 'failed' | 'unsent'
   /** What was saved, which is what Undo deletes. */
   events: CareEvent[]
-  /** The dogs whose dose was not saved. */
+  /** The pets whose dose was not saved. */
   failed: string[]
-  /** The dogs whose dose may or may not have been saved. */
+  /** The pets whose dose may or may not have been saved. */
   unconfirmed: string[]
-  /** The dogs whose dose someone else logged in the same moment, so that it was not saved. */
+  /** The pets whose dose someone else logged in the same moment, so that it was not saved. */
   already: string[]
   /** What went wrong. An expired session is preferred, so that its notice opens. */
   error?: Error
 }
 
 /**
- * Logs today's dose of a repeating med, for each dog in the entry. It asks the server again
+ * Logs today's dose of a repeating med, for each pet in the entry. It asks the server again
  * first, so that nothing is logged twice if the screen is out of date.
  *
- * With `isPart`, the entry may be only some of the dogs that share the med, and the others are left
- * alone. Otherwise a dog more or less means that it has changed.
+ * With `isPart`, the entry may be only some of the pets that share the med, and the others are left
+ * alone. Otherwise a pet more or less means that it has changed.
  */
 export async function markGiven(entry: Entry, isPart = false): Promise<Given> {
   const events: CareEvent[] = []
@@ -37,7 +37,7 @@ export async function markGiven(entry: Entry, isPart = false): Promise<Given> {
   try {
     now = await apiFetch<Today>('/today')
   } catch (problem) {
-    failed.push(...entry.items.map((item) => item.dog_name))
+    failed.push(...entry.items.map((item) => item.pet_name))
     return { result: 'unsent', events, failed, unconfirmed, already, error: problem as Error }
   }
 
@@ -62,22 +62,22 @@ export async function markGiven(entry: Entry, isPart = false): Promise<Given> {
       )
     } catch (problem) {
       if (isConflict(problem)) {
-        already.push(item.dog_name)
+        already.push(item.pet_name)
         continue
       }
       note(problem)
       if (!mayHaveHappened(problem)) {
-        failed.push(item.dog_name)
+        failed.push(item.pet_name)
         continue
       }
       try {
         const found = await findSaved(item.id, now.today)
-        if (found === 'none') failed.push(item.dog_name)
-        else if (found === 'unsure') unconfirmed.push(item.dog_name)
+        if (found === 'none') failed.push(item.pet_name)
+        else if (found === 'unsure') unconfirmed.push(item.pet_name)
         else events.push(found)
       } catch (lookupProblem) {
         note(lookupProblem)
-        unconfirmed.push(item.dog_name)
+        unconfirmed.push(item.pet_name)
       }
     }
   }

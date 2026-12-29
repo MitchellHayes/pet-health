@@ -1,4 +1,4 @@
-"""What Home Assistant can read: due dates and weights, and nothing else about a dog.
+"""What Home Assistant can read: due dates and weights, and nothing else about a pet.
 
 Whoever holds `HA_TOKEN` sees all of this, so clinics, notes, tag numbers and documents stay out.
 """
@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from pet_health.api.common import Output, Sessions, Today
 from pet_health.db import reading
-from pet_health.models import CareItem, Dog, Weight
+from pet_health.models import CareItem, Pet, Weight
 
 router = APIRouter(prefix="/api")
 
@@ -37,9 +37,10 @@ class LatestWeightOut(Output):
     weighed_on: date
 
 
-class DogSummaryOut(Output):
+class PetSummaryOut(Output):
     id: int
     name: str
+    species: str
     # Every tracked item that has a date, the earliest first.
     due: list[DueOut]
     # Every tracked item without one, which can never come up as due.
@@ -48,13 +49,13 @@ class DogSummaryOut(Output):
 
 
 class SummaryOut(Output):
-    dogs: list[DogSummaryOut]
+    pets: list[PetSummaryOut]
 
 
-def _due(session: Session, dog: Dog, today: date) -> list[DueOut]:
+def _due(session: Session, pet: Pet, today: date) -> list[DueOut]:
     dated = (
         select(CareItem)
-        .where(CareItem.dog_id == dog.id, CareItem.active, CareItem.next_due.is_not(None))
+        .where(CareItem.pet_id == pet.id, CareItem.active, CareItem.next_due.is_not(None))
         .order_by(CareItem.next_due, CareItem.id)
     )
     return [
@@ -70,19 +71,19 @@ def _due(session: Session, dog: Dog, today: date) -> list[DueOut]:
     ]
 
 
-def _needs_date(session: Session, dog: Dog) -> list[UndatedOut]:
+def _needs_date(session: Session, pet: Pet) -> list[UndatedOut]:
     undated = (
         select(CareItem)
-        .where(CareItem.dog_id == dog.id, CareItem.active, CareItem.next_due.is_(None))
+        .where(CareItem.pet_id == pet.id, CareItem.active, CareItem.next_due.is_(None))
         .order_by(CareItem.id)
     )
     return [UndatedOut.model_validate(item) for item in session.scalars(undated)]
 
 
-def _latest_weight(session: Session, dog: Dog) -> LatestWeightOut | None:
+def _latest_weight(session: Session, pet: Pet) -> LatestWeightOut | None:
     newest_first = (
         select(Weight)
-        .where(Weight.dog_id == dog.id)
+        .where(Weight.pet_id == pet.id)
         .order_by(Weight.weighed_on.desc(), Weight.id.desc())
     )
     weight = session.scalar(newest_first.limit(1))
@@ -93,14 +94,15 @@ def _latest_weight(session: Session, dog: Dog) -> LatestWeightOut | None:
 def read_summary(sessions: Sessions, today: Today) -> SummaryOut:
     with reading(sessions) as session:
         return SummaryOut(
-            dogs=[
-                DogSummaryOut(
-                    id=dog.id,
-                    name=dog.name,
-                    due=_due(session, dog, today),
-                    needs_date=_needs_date(session, dog),
-                    latest_weight=_latest_weight(session, dog),
+            pets=[
+                PetSummaryOut(
+                    id=pet.id,
+                    name=pet.name,
+                    species=pet.species,
+                    due=_due(session, pet, today),
+                    needs_date=_needs_date(session, pet),
+                    latest_weight=_latest_weight(session, pet),
                 )
-                for dog in session.scalars(select(Dog).where(~Dog.archived).order_by(Dog.id))
+                for pet in session.scalars(select(Pet).where(~Pet.archived).order_by(Pet.id))
             ]
         )

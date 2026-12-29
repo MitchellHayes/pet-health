@@ -32,7 +32,7 @@ beforeEach(async () => {
         })
       }),
   )
-  unmount = await render(<Probe path="/dogs" />)
+  unmount = await render(<Probe path="/pets" />)
 })
 
 afterEach(async () => {
@@ -45,7 +45,7 @@ it('gives the answer', async () => {
 
   await act(async () => requests[0].answer('first'))
 
-  expect(requests.map(({ url }) => url)).toEqual(['/api/dogs'])
+  expect(requests.map(({ url }) => url)).toEqual(['/api/pets'])
   expect(loaded).toMatchObject({ data: 'first', error: undefined })
 })
 
@@ -99,7 +99,7 @@ describe('a request that is never answered', () => {
     await unmount()
     requests = []
     vi.useFakeTimers()
-    unmount = await render(<Probe path="/dogs" />)
+    unmount = await render(<Probe path="/pets" />)
   })
 
   afterEach(() => {

@@ -1,8 +1,8 @@
 /** The `state` of a link to a form or a file: where closing it leads, and what was open there. */
 type From = { closeTo: string; closeState?: unknown }
 
-/** For a link on a dog's page to the Add screen, so that closing it comes back there. */
-export const openedFrom = (dogId: number | string): From => ({ closeTo: `/dogs/${dogId}` })
+/** For a link on a pet's page to the Add screen, so that closing it comes back there. */
+export const openedFrom = (petId: number | string): From => ({ closeTo: `/pets/${petId}` })
 
 /** Where closing the Add screen leads. After signing in again nothing is known of that. */
 export function closeTo(state: unknown): string {

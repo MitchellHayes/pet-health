@@ -1,5 +1,6 @@
 import { noteAnswer } from './online'
 import { makeStore } from './store'
+import { VERSION } from './version'
 
 /** Changes whenever the server has saved something. */
 export const savedChange = makeStore(0)
@@ -51,7 +52,11 @@ export function isConflict(error: unknown): boolean {
 async function request(path: string, init?: RequestInit): Promise<Response> {
   // An expired session redirects to a login page on another domain. Following
   // that would fail with an error that looks like a network problem.
-  const response = await fetch(`/api${path}`, { ...init, redirect: 'manual' }).catch(
+  const response = await fetch(`/api${path}`, {
+    ...init,
+    headers: { ...init?.headers, ...VERSION },
+    redirect: 'manual',
+  }).catch(
     (error: unknown) => {
       noteAnswer(false)
       throw new UnreachableError(error)

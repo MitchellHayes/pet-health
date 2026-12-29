@@ -18,7 +18,7 @@ import { lastClinic } from '../storage'
 import type { CareEvent, CareItem, DocumentInfo, Today } from '../types'
 import { reloadShown, useLoad } from '../useLoad'
 import { count, who } from '../words'
-import { SeeDogs } from './Missing'
+import { SeePets } from './Missing'
 
 /** What a list of vaccines holds when a new one is being added. */
 const NEW = 'new'
@@ -40,34 +40,34 @@ export type LogStart = {
 export function LogPage() {
   const { id } = useParams()
   const file = useLoad<DocumentInfo>(`/documents/${id}`)
-  const ofDog = (path: string) => (file.data ? `${path}?dog_id=${file.data.dog_id}` : null)
+  const ofPet = (path: string) => (file.data ? `${path}?pet_id=${file.data.pet_id}` : null)
   const today = useLoad<Today>('/today')
-  const items = useLoad<CareItem[]>(ofDog('/care-items'))
-  const events = useLoad<CareEvent[]>(ofDog('/care-events'))
+  const items = useLoad<CareItem[]>(ofPet('/care-items'))
+  const events = useLoad<CareEvent[]>(ofPet('/care-events'))
   const failed = [file, today, items, events].find((each) => each.error)
-  const dog = today.data?.dogs.find((each) => each.id === file.data?.dog_id)
+  const pet = today.data?.pets.find((each) => each.id === file.data?.pet_id)
 
   if (file.error instanceof ApiError && [404, 422].includes(file.error.status)) {
     return (
       <>
         <Heading title="That file no longer exists" />
-        <SeeDogs />
+        <SeePets />
       </>
     )
   }
   return (
     <>
       <EditHeader
-        title={dog ? `Log vaccines for ${dog.name}` : 'Log vaccines'}
+        title={pet ? `Log vaccines for ${pet.name}` : 'Log vaccines'}
         backTo={`/documents/${id}`}
         backLabel="Back to the file"
       />
       {failed && <LoadError error={failed.error!} reload={failed.reload} />}
-      {file.data && today.data && items.data && events.data && dog && (
+      {file.data && today.data && items.data && events.data && pet && (
         <LogForm
           key={file.data.id}
           file={file.data}
-          dog={dog}
+          pet={pet}
           today={today.data.today}
           items={items.data}
           reloadItems={items.reload}
@@ -81,7 +81,7 @@ export function LogPage() {
 
 function LogForm({
   file,
-  dog,
+  pet,
   today,
   items,
   reloadItems,
@@ -89,7 +89,7 @@ function LogForm({
   reloadEvents,
 }: {
   file: DocumentInfo
-  dog: { id: number; name: string }
+  pet: { id: number; name: string }
   today: string
   items: CareItem[]
   reloadItems(): Promise<unknown>
@@ -214,7 +214,7 @@ function LogForm({
       ...(line.given ? [] : [[`events.${index}.given_on`, 'Enter a date']]),
     ])
     if (!submit.validate(Object.fromEntries(problems))) return
-    const what = `${count(lines.length, 'record')} for ${dog.name}`
+    const what = `${count(lines.length, 'record')} for ${pet.name}`
     void submit.run(
       async () => {
         const saved = await work()
@@ -227,7 +227,7 @@ function LogForm({
           label: 'Undo',
           run: () => void undo(saved.map((each) => each.id)),
         })
-        navigate(`/dogs/${dog.id}`)
+        navigate(`/pets/${pet.id}`)
       },
       {
         gone(error) {
@@ -256,11 +256,11 @@ function LogForm({
     }
     await reloadShown()
     if (left.length === 0) {
-      message.show(`Undone: ${count(ids.length, 'record')} for ${dog.name}.`)
+      message.show(`Undone: ${count(ids.length, 'record')} for ${pet.name}.`)
       return
     }
     message.show(
-      `Couldn't undo it all. ${count(left.length, 'record')} for ${dog.name} may still be saved.`,
+      `Couldn't undo it all. ${count(left.length, 'record')} for ${pet.name} may still be saved.`,
       { label: 'Undo', run: () => void undo(left) },
     )
     // Last, so that the notice takes focus.
@@ -336,7 +336,7 @@ function LogForm({
               {line === adding && (
                 <div role="group" aria-label="New vaccine" className="new-item">
                   <ItemForm
-                    dogId={dog.id}
+                    petId={pet.id}
                     kind="shot"
                     short
                     onSaving={setSavingItem}

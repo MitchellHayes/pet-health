@@ -1,6 +1,6 @@
 # Pet health
 
-A self-hosted health record tracker for one household's dogs.
+A self-hosted health record tracker for one household's dogs and cats.
 It is still being built and is not ready to use.
 
 ## Local development

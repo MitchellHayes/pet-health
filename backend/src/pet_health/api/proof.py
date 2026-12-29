@@ -12,16 +12,18 @@ from pet_health.api.common import Output, PathId, Sessions, Today, find
 from pet_health.api.documents import DocumentOut
 from pet_health.care import latest_events
 from pet_health.db import reading
-from pet_health.models import CareItem, Dog
+from pet_health.models import CareItem, Pet
 from pet_health.rules import Status, status_of
 from pet_health.summary import summary_pdf
 
-router = APIRouter(prefix="/api/dogs/{id}")
+router = APIRouter(prefix="/api/pets/{id}")
 
 
-class ProofDogOut(Output):
+class ProofPetOut(Output):
     id: int
     name: str
+    species: str
+    color: str
     sex: str
     breed: str
     birth_date: date | None
@@ -49,8 +51,8 @@ class VaccineOut(Output):
 
 
 class ProofOut(Output):
-    dog: ProofDogOut
-    # With this, a phone can tell later what day it is where the dogs live.
+    pet: ProofPetOut
+    # With this, a phone can tell later what day it is where the pets live.
     tz: str
     today: date
     vaccines: list[VaccineOut]
@@ -75,16 +77,16 @@ def _vaccine(session: Session, item: CareItem, today: date) -> VaccineOut:
 def _proof(id: PathId, request: Request, sessions: Sessions, today: Today) -> ProofOut:
     """Every active vaccine, also one that is expired or was never given. Rabies is first."""
     with reading(sessions) as session:
-        dog = find(session, Dog, id, "dog")
+        pet = find(session, Pet, id, "pet")
         query = select(CareItem).where(
-            CareItem.dog_id == id, CareItem.kind == "shot", CareItem.active
+            CareItem.pet_id == id, CareItem.kind == "shot", CareItem.active
         )
         items = sorted(
             session.scalars(query),
             key=lambda item: (not item.is_rabies, item.name.casefold(), item.id),
         )
         return ProofOut(
-            dog=ProofDogOut.model_validate(dog),
+            pet=ProofPetOut.model_validate(pet),
             tz=request.app.state.settings.tz,
             today=today,
             vaccines=[_vaccine(session, item, today) for item in items],
@@ -103,6 +105,6 @@ def read_proof(proof: Proof) -> ProofOut:
 def read_summary(proof: Proof, request: Request) -> Response:
     """The same facts as a PDF."""
     pdf = summary_pdf(proof, request.app.state.now())
-    name = quote(f"{proof.dog.name} vaccine summary {proof.today}.pdf", safe="")
+    name = quote(f"{proof.pet.name} vaccine summary {proof.today}.pdf", safe="")
     headers = {"Content-Disposition": f"attachment; filename*=UTF-8''{name}"}
     return Response(pdf, media_type="application/pdf", headers=headers)

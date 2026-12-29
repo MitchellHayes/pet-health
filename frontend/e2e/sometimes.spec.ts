@@ -4,7 +4,7 @@ import { nearDay } from '../src/dates.ts'
 import type { Today } from '../src/types.ts'
 import {
   addDocument,
-  addDog,
+  addPet,
   addEvent,
   addItem,
   expect,
@@ -40,9 +40,9 @@ async function dismiss(page: Page) {
 
 test('nothing due in 30 days, with what comes next', async ({ page, request }) => {
   await reset(request)
-  const dog = await addDog(request, { name: long('Takumi') })
+  const pet = await addPet(request, { name: long('Takumi') })
   const initial_next_due = shift(await today(request), 60)
-  await addItem(request, { dog_id: dog.id, name: long('Rabies'), initial_next_due })
+  await addItem(request, { pet_id: pet.id, name: long('Rabies'), initial_next_due })
 
   await page.goto('/')
   await expect(page.getByText(/^Nothing due until /)).toBeVisible()
@@ -54,11 +54,11 @@ test('what was marked given, with Undo', async ({ page, request }) => {
   await reset(request)
   const next_due = shift(await today(request), 4)
   for (const name of [long('Takumi'), long('Enzo'), long('Momo')]) {
-    const dog = await addDog(request, { name })
-    // The last dog gets nothing, so that the message says the names of the others.
+    const pet = await addPet(request, { name })
+    // The last pet gets nothing, so that the message says the names of the others.
     if (name === long('Momo')) continue
     await addItem(request, {
-      dog_id: dog.id,
+      pet_id: pet.id,
       kind: 'med',
       name: long('Heartworm'),
       initial_next_due: next_due,
@@ -75,7 +75,7 @@ test('what was marked given, with Undo', async ({ page, request }) => {
   await dismiss(page)
 })
 
-test('what was marked given for only one dog', async ({ page, request }) => {
+test('what was marked given for only one pet', async ({ page, request }) => {
   await seedLong(request)
   const { upcoming } = (await (await request.get('/api/today')).json()) as Today
   const { items } = upcoming.find((entry) => entry.name === long('Heartworm'))!
@@ -91,9 +91,9 @@ test('what was marked given for only one dog', async ({ page, request }) => {
 })
 
 test('an expired session, over a form', async ({ page, request }) => {
-  const { dog } = await seedLong(request)
-  await page.goto(`/settings/dogs/${dog.id}`)
-  await field(page, 'Breed').fill('Shiba')
+  const { pet } = await seedLong(request)
+  await page.goto(`/settings/pets/${pet.id}`)
+  await field(page, 'Breed (optional)').fill('Shiba')
   await page.route('**/api/**', (route) => route.fulfill({ status: 401, json: { detail: 'No' } }))
   await button(page, 'Save').click()
   await expect(page.getByRole('region', { name: 'Your session has expired' })).toBeVisible()
@@ -112,8 +112,8 @@ test('no connection', async ({ page, request }) => {
 
 test('a screen whose first request is never answered still loads', async ({ page, request }) => {
   await reset(request)
-  await addDog(request)
-  for (const path of ['dogs', 'today']) {
+  await addPet(request)
+  for (const path of ['pets', 'today']) {
     let isLost = false
     await page.route(`**/api/${path}`, (route) => {
       if (isLost) return route.continue()
@@ -136,14 +136,14 @@ test('the question before deleting a record', async ({ page, request }) => {
   await expectWellBuilt(page)
 })
 
-test('the questions before archiving and deleting a dog', async ({ page, request }) => {
-  const { dog, archived } = await seedLong(request)
-  await page.goto(`/settings/dogs/${dog.id}`)
+test('the questions before archiving and deleting a pet', async ({ page, request }) => {
+  const { pet, archived } = await seedLong(request)
+  await page.goto(`/settings/pets/${pet.id}`)
   await page.getByRole('button', { name: /^Archive / }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await expectWellBuilt(page)
 
-  await page.goto(`/settings/dogs/${archived.id}`)
+  await page.goto(`/settings/pets/${archived.id}`)
   await page.getByRole('button', { name: /^Delete / }).click()
   await page.getByRole('dialog').getByRole('textbox').fill(archived.name)
   await expect(button(page, 'Delete for good')).toBeEnabled()
@@ -162,7 +162,7 @@ test('the question before deleting an item with records', async ({ page, request
 
 test('the question before leaving setup', async ({ page, request }) => {
   const { empty } = await seedLong(request)
-  await page.goto(`/setup?dog=${empty.id}`)
+  await page.goto(`/setup?pet=${empty.id}`)
   await field(page, 'Name').fill(long('Rabies'))
   await button(page, 'Done').click()
   await expect(page.getByRole('dialog')).toBeVisible()
@@ -215,16 +215,16 @@ test('a record that could not be saved', async ({ page, request }) => {
 })
 
 test('Settings, with both forms open and wrong', async ({ page, request }) => {
-  const { dog } = await seedLong(request)
+  const { pet } = await seedLong(request)
   await page.goto('/settings')
-  await button(page, `Add a vaccine or med for ${dog.name}`).click()
+  await button(page, `Add a vaccine or med for ${pet.name}`).click()
   await page.getByRole('radio', { name: 'Med', exact: true }).check()
   await field(page, 'Repeats every').fill('1.5')
   await button(page, 'Add med').click()
   await expect(field(page, 'Repeats every')).toHaveAttribute('aria-invalid', 'true')
-  await button(page, 'Add a dog').click()
-  await button(page, 'Add dog').click()
-  await expect(field(page, 'Breed')).toHaveAttribute('aria-invalid', 'true')
+  await button(page, 'Add a pet').click()
+  await button(page, 'Add pet').click()
+  await expect(field(page, 'Sex')).toHaveAttribute('aria-invalid', 'true')
 
   await expectWellBuilt(page)
 })
@@ -261,9 +261,9 @@ test('focus in what stays at the bottom does not move the page', async ({ page, 
 })
 
 test('on a phone 360 wide, a repeat and its unit have a row each in a card', async ({ page, request }) => {
-  const { dog } = await seedLong(request)
+  const { pet } = await seedLong(request)
   await page.goto('/settings')
-  await button(page, `Add a vaccine or med for ${dog.name}`).click()
+  await button(page, `Add a vaccine or med for ${pet.name}`).click()
   await page.getByRole('radio', { name: 'Med', exact: true }).check()
   for (const width of [360, 375]) {
     await page.setViewportSize({ width, height: 700 })
@@ -278,9 +278,9 @@ test('on a phone 360 wide, a repeat and its unit have a row each in a card', asy
 test('a name is never squeezed until a word breaks', async ({ page, request }) => {
   await reset(request)
   const day = await today(request)
-  const { id: dog_id } = await addDog(request)
+  const { id: pet_id } = await addPet(request)
   const add = (name: string, days?: number, fields = {}) =>
-    addItem(request, { dog_id, name, initial_next_due: days ? shift(day, days) : null, ...fields })
+    addItem(request, { pet_id, name, initial_next_due: days ? shift(day, days) : null, ...fields })
   const med = { kind: 'med', repeat_every: 1, repeat_unit: 'month' }
   await add('Leptospirosis 4-way', 217)
   await add('Leptospirosis', 217)
@@ -294,7 +294,7 @@ test('a name is never squeezed until a word breaks', async ({ page, request }) =
   await add('Methylprednisolone tablets', undefined, med)
   await add('Methylprednisolone stopped', 4, { ...med, active: false })
 
-  for (const path of [`/dogs/${dog_id}`, '/', '/settings', `/setup?dog=${dog_id}`]) {
+  for (const path of [`/pets/${pet_id}`, '/', '/settings', `/setup?pet=${pet_id}`]) {
     await page.goto(path)
     await expect(page.locator('main li strong', { hasText: 'Leptospirosis' }).first()).toBeVisible()
     for (const width of [320, 390]) {
@@ -308,7 +308,7 @@ test('a name is never squeezed until a word breaks', async ({ page, request }) =
   }
 
   // The status goes under a name when it doesn't fit beside it, and starts where the name does.
-  await page.goto(`/dogs/${dog_id}`)
+  await page.goto(`/pets/${pet_id}`)
   const status = `No record, due ${nearDay(shift(day, 217), day)}`
   for (const [name, width, isUnder] of [
     ['Leptospirosis 4-way', 320, true],
@@ -357,12 +357,12 @@ function brokenWords(): string[] {
 
 test('the message after saving a record', async ({ page, request }) => {
   const { second } = await seedLong(request)
-  await page.goto(`/add?type=weight&dog=${second.id}`)
+  await page.goto(`/add?type=weight&pet=${second.id}`)
   await field(page, 'Weight in pounds').fill('18.6')
   await button(page, 'Save weight').click()
   await expect(message(page)).toHaveText(`Weight saved for ${wordy('Enzo')}`)
   await expect(page.getByText('All weights')).toBeVisible()
-  expect(await list(request, `/weights?dog_id=${second.id}`)).toHaveLength(1)
+  expect(await list(request, `/weights?pet_id=${second.id}`)).toHaveLength(1)
 
   await expectWellBuilt(page)
   await dismiss(page)
@@ -372,13 +372,13 @@ const pick = (page: Page) =>
   page.locator('input[type=file]').setInputFiles({ name: FILE, mimeType: 'application/pdf', buffer: pdf() })
 
 test('two certificates and a missing one', async ({ page, request }) => {
-  const { day, dog, rabies: item } = await seedLong(request)
+  const { day, pet, rabies: item } = await seedLong(request)
   const care_item_id = item.id
   for (const name of [FILE, `second-${FILE}`.slice(-255)]) {
-    const file = await addDocument(request, dog.id, name)
+    const file = await addDocument(request, pet.id, name)
     await addEvent(request, { care_item_id, given_on: day, document_id: file.id })
   }
-  await page.goto(`/proof/${dog.id}`)
+  await page.goto(`/proof/${pet.id}`)
   await expect(page.getByRole('button', { name: /^Show rabies certificate for/ })).toHaveCount(2)
   await expect(page.getByText(/^No certificate attached for tag/)).toBeVisible()
   // Once a new copy is saved the files are read again, and for that moment there is nothing to share.
@@ -393,18 +393,18 @@ test('two certificates and a missing one', async ({ page, request }) => {
 })
 
 test('proof that could not be saved, without its summary', async ({ page, request }) => {
-  const { dog } = await seedLong(request)
+  const { pet } = await seedLong(request)
   await page.route('**/vaccine-summary.pdf', (route) => route.abort())
-  await page.goto(`/proof/${dog.id}`)
+  await page.goto(`/proof/${pet.id}`)
   await expect(page.getByText(/^Not saved offline\./)).toBeVisible()
   await expect(page.getByRole('alert')).toContainText("Couldn't load the summary.")
   await expectWellBuilt(page)
 })
 
 test('proof that never loaded', async ({ page, request }) => {
-  const { dog } = await seedLong(request)
+  const { pet } = await seedLong(request)
   await page.route('**/api/**', (route) => route.abort())
-  await page.goto(`/proof/${dog.id}`)
+  await page.goto(`/proof/${pet.id}`)
   await expect(button(page, 'Try again')).toBeVisible()
   await expectWellBuilt(page)
 })
@@ -418,7 +418,7 @@ test('a file on its way, one that failed, and the ones to choose from', async ({
 
   let lose = () => {}
   const held = new Promise<void>((resolve) => (lose = resolve))
-  await page.route('**/api/documents?dog_id=*&name=*', async (route) => {
+  await page.route('**/api/documents?pet_id=*&name=*', async (route) => {
     await held
     await route.abort()
   })

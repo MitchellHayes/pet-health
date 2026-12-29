@@ -40,7 +40,7 @@ describe('age', () => {
     ['2025-07-15', '1.5 years'],
     ['2025-01-16', '1.5 years'],
     ['2025-01-15', '2 years'],
-  ])('for a dog born on %s is %s', (born, words) => {
+  ])('for a pet born on %s is %s', (born, words) => {
     expect(age(born, false, '2027-01-15')).toBe(words)
   })
 

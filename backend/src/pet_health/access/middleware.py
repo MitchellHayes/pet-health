@@ -20,6 +20,14 @@ DEV_EMAIL = "dev@localhost"
 # LOCAL_HOSTS as a Host header writes them: IPv6 addresses go in brackets.
 LOCAL_HOST_NAMES = frozenset(f"[{host}]" if ":" in host else host for host in LOCAL_HOSTS)
 NO_STORE = "private, no-store"
+# What the app calls this API. Raise it, here and in the frontend's version.ts, with any change that the
+# app before it would misread. A phone keeps the old app until it is closed, and that app then
+# gets a message instead of answers that it can't use.
+API_VERSION = "2"
+VERSION_HEADER = "app-version"
+OUTDATED = "Pet Health was updated. Close the app fully, then open it again."
+# Read by others than the app, or by any version of it.
+UNVERSIONED = frozenset({"/api/me", "/api/openapi.json", "/api/sign-in", "/api/summary"})
 POLICY_VIOLATION = 1008  # WebSocket close code
 
 
@@ -104,6 +112,8 @@ class AccessMiddleware:
 
         if method not in SAFE_METHODS and headers.get("origin") != self._settings.app_origin:
             return _refuse(403, "Request came from another site")
+        if _is_versioned(path) and headers.get(VERSION_HEADER) != API_VERSION:
+            return _refuse(410, OUTDATED)
         scope.setdefault("state", {})["user_email"] = email
         return None
 
@@ -118,6 +128,10 @@ class AccessMiddleware:
     def _has_ha_token(self, headers: Headers) -> bool:
         scheme, _, token = headers.get("authorization", "").partition(" ")
         return scheme == "Bearer" and matches(token, self._settings.ha_token)
+
+
+def _is_versioned(path: str) -> bool:
+    return path.startswith("/api/") and path not in UNVERSIONED
 
 
 def _is_private(path: str) -> bool:

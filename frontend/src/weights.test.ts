@@ -6,7 +6,7 @@ import { change, curve, scale, summary } from './weights'
 /** Newest first, as the API lists them, from what is written here oldest first. */
 function weights(...entries: [string, number][]): Weight[] {
   return entries
-    .map(([weighed_on, weight_lb], index) => ({ id: index + 1, dog_id: 1, weighed_on, weight_lb }))
+    .map(([weighed_on, weight_lb], index) => ({ id: index + 1, pet_id: 1, weighed_on, weight_lb }))
     .reverse()
 }
 

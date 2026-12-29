@@ -2,12 +2,19 @@ import AxeBuilder from '@axe-core/playwright'
 import { type APIRequestContext, test as base, expect, type Page } from '@playwright/test'
 
 import { origin } from '../playwright.config.ts'
-import type { CareEvent, CareItem, DocumentInfo, Dog, Today, Visit, Weight } from '../src/types.ts'
+import { VERSION } from '../src/version.ts'
+import type { CareEvent, CareItem, DocumentInfo, Pet, Today, Visit, Weight } from '../src/types.ts'
 
 export { expect, origin }
 
 /** Playwright's `test`, which also fails if the page asks any other host for anything. */
 export const test = base.extend<{ onlyLocalRequests: void }>({
+  // Not in the config, which would add it to what the app itself asks for too.
+  request: async ({ playwright, baseURL }, use) => {
+    const request = await playwright.request.newContext({ baseURL, extraHTTPHeaders: VERSION })
+    await use(request)
+    await request.dispose()
+  },
   onlyLocalRequests: [
     async ({ context }, use) => {
       const outside: string[] = []
@@ -39,24 +46,24 @@ async function call<T>(
   return (response.status() === 204 ? undefined : await response.json()) as T
 }
 
-/** Deletes every dog, and with it everything there is. Only an archived dog can be deleted. */
+/** Deletes every pet, and with it everything there is. Only an archived pet can be deleted. */
 export async function reset(request: APIRequestContext): Promise<void> {
-  for (const dog of await call<Dog[]>(request, 'GET', '/dogs')) await archive(request, dog)
-  for (const { id } of await call<Dog[]>(request, 'GET', '/dogs?archived=true')) {
-    await call(request, 'DELETE', `/dogs/${id}`)
+  for (const pet of await call<Pet[]>(request, 'GET', '/pets')) await archive(request, pet)
+  for (const { id } of await call<Pet[]>(request, 'GET', '/pets?archived=true')) {
+    await call(request, 'DELETE', `/pets/${id}`)
   }
 }
 
-export function archive(request: APIRequestContext, { id }: Dog): Promise<Dog> {
-  return call(request, 'PUT', `/dogs/${id}/archived`, { archived: true })
+export function archive(request: APIRequestContext, { id }: Pet): Promise<Pet> {
+  return call(request, 'PUT', `/pets/${id}/archived`, { archived: true })
 }
 
-export function addDog(
+export function addPet(
   request: APIRequestContext,
-  fields: Partial<Omit<Dog, 'id' | 'photo_document_id' | 'archived'>> = {},
-): Promise<Dog> {
+  fields: Partial<Omit<Pet, 'id' | 'photo_document_id' | 'archived'>> = {},
+): Promise<Pet> {
   const defaults = { name: 'Takumi', sex: 'male', breed: 'Mixed' }
-  return call(request, 'POST', '/dogs', { ...defaults, ...fields })
+  return call(request, 'POST', '/pets', { ...defaults, ...fields })
 }
 
 type ItemFields = Omit<CareItem, 'id' | 'next_due' | 'status' | 'latest_events'>
@@ -64,7 +71,7 @@ type ItemFields = Omit<CareItem, 'id' | 'next_due' | 'status' | 'latest_events'>
 /** A shot with no due date, unless `fields` says otherwise. */
 export function addItem(
   request: APIRequestContext,
-  fields: Pick<ItemFields, 'dog_id' | 'name'> & Partial<ItemFields & { last_given_on: string }>,
+  fields: Pick<ItemFields, 'pet_id' | 'name'> & Partial<ItemFields & { last_given_on: string }>,
 ): Promise<CareItem> {
   return call(request, 'POST', '/care-items', { kind: 'shot', ...fields })
 }
@@ -80,7 +87,7 @@ export function addEvent(
 
 export function addVisit(
   request: APIRequestContext,
-  fields: Pick<Visit, 'dog_id' | 'visited_on'> & Partial<Omit<Visit, 'id' | 'document'>>,
+  fields: Pick<Visit, 'pet_id' | 'visited_on'> & Partial<Omit<Visit, 'id' | 'document'>>,
 ): Promise<Visit> {
   return call(request, 'POST', '/visits', fields)
 }
@@ -117,12 +124,12 @@ export function pdf(pages = 1, text = 'Rabies certificate'): Buffer {
 /** Uploads a file, as the form does when one is picked. */
 export async function addDocument(
   request: APIRequestContext,
-  dog_id: number,
+  pet_id: number,
   name = 'rabies.pdf',
   content = pdf(),
 ): Promise<DocumentInfo> {
   const response = await request.post('/api/documents', {
-    params: { dog_id, name },
+    params: { pet_id, name },
     data: content,
     headers: { Origin: origin, 'Content-Type': 'application/pdf' },
   })
@@ -144,7 +151,7 @@ export function remove(request: APIRequestContext, path: string): Promise<void> 
   return call(request, 'DELETE', path)
 }
 
-/** Every record of one sort, such as `/dogs`. */
+/** Every record of one sort, such as `/pets`. */
 export function list<T>(request: APIRequestContext, path: string): Promise<T[]> {
   return call(request, 'GET', path)
 }

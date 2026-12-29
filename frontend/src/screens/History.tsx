@@ -16,10 +16,10 @@ import {
   isRepeating,
   totalText,
 } from '../history'
-import type { CareEvent, CareItem, Dog, Today, Visit } from '../types'
+import type { CareEvent, CareItem, Pet, Today, Visit } from '../types'
 import { together, useLoad } from '../useLoad'
 import { capital, count, proofText, repeatText, who } from '../words'
-import { SeeDogs } from './Missing'
+import { SeePets } from './Missing'
 
 const SORTS = ['all', 'vaccines', 'meds', 'visits'] as const
 type Sort = (typeof SORTS)[number]
@@ -33,39 +33,39 @@ const LATEST = 3
  */
 let used: string | null = null
 
-/** Everything that was ever logged for a dog but its weights. It is built to hold many years. */
+/** Everything that was ever logged for a pet but its weights. It is built to hold many years. */
 export function History() {
   const { id } = useParams()
-  const dogs = useLoad<Dog[]>('/dogs')
-  const dog = dogs.data?.find((each) => String(each.id) === id)
-  const ofDog = (path: string) => (dog ? `${path}?dog_id=${dog.id}` : null)
+  const pets = useLoad<Pet[]>('/pets')
+  const pet = pets.data?.find((each) => String(each.id) === id)
+  const ofPet = (path: string) => (pet ? `${path}?pet_id=${pet.id}` : null)
   const today = useLoad<Today>('/today')
-  const items = useLoad<CareItem[]>(ofDog('/care-items'))
-  const events = useLoad<CareEvent[]>(ofDog('/care-events'))
-  const visits = useLoad<Visit[]>(ofDog('/visits'))
-  const { isLoaded, error, reload } = together([dogs, today, items, events, visits])
+  const items = useLoad<CareItem[]>(ofPet('/care-items'))
+  const events = useLoad<CareEvent[]>(ofPet('/care-events'))
+  const visits = useLoad<Visit[]>(ofPet('/visits'))
+  const { isLoaded, error, reload } = together([pets, today, items, events, visits])
 
-  if (!dogs.data && !dogs.error) return null
-  if (dogs.data && !dog) {
+  if (!pets.data && !pets.error) return null
+  if (pets.data && !pet) {
     return (
       <>
-        <Heading title="That dog no longer exists" />
-        <SeeDogs />
+        <Heading title="That pet no longer exists" />
+        <SeePets />
       </>
     )
   }
   return (
     <>
       <EditHeader
-        title={dog ? `${dog.name}'s history` : 'History'}
+        title={pet ? `${pet.name}'s history` : 'History'}
         note={isLoaded ? totalText(events.data!, visits.data!) : undefined}
-        backTo={dog ? `/dogs/${dog.id}` : '/dogs'}
-        backLabel={`Back to ${dog?.name ?? 'the dogs'}`}
+        backTo={pet ? `/pets/${pet.id}` : '/pets'}
+        backLabel={`Back to ${pet?.name ?? 'the pets'}`}
       />
       {error && <LoadError error={error} reload={reload} />}
-      {dog && isLoaded && (
+      {pet && isLoaded && (
         <Records
-          name={dog.name}
+          name={pet.name}
           today={today.data!.today}
           items={items.data!}
           events={events.data!}
@@ -139,7 +139,7 @@ function Records({
   return (
     <div
       className="history"
-      data-dog={name}
+      data-pet={name}
       onClickCapture={(event) => {
         used = (event.target as Element).closest('a')?.getAttribute('href') ?? null
       }}

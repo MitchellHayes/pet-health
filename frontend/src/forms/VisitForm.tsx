@@ -12,19 +12,19 @@ const FIELDS = ['visited_on', 'clinic', 'reason', 'notes']
 
 /** Adds a visit to the vet, or changes the one given. */
 export function VisitForm({
-  dogId,
+  petId,
   visit,
   today,
   onSaved,
-  dogName,
+  petName,
   onSaving,
 }: {
-  dogId: number
+  petId: number
   visit?: Visit
   today: string
   /** `uploaded` says whether its file was uploaded by this form. */
   onSaved(visit: Visit, uploaded: boolean): void
-  dogName?: string
+  petName?: string
   onSaving?(saving: boolean): void
 }) {
   const form = useRecordForm<Visit, { clinic: string; reason: string; notes: string } & FileValues>({
@@ -38,8 +38,8 @@ export function VisitForm({
     }),
     path: '/visits',
     today,
-    what: { name: 'Visit', dogName },
-    list: `/visits?dog_id=${dogId}`,
+    what: { name: 'Visit', petName },
+    list: `/visits?pet_id=${petId}`,
     dayOf: (each) => each.visited_on,
     onSaving,
   })
@@ -58,7 +58,7 @@ export function VisitForm({
         reason,
         notes,
         document_id: document?.id ?? null,
-        ...(now ? {} : { dog_id: dogId }),
+        ...(now ? {} : { pet_id: petId }),
       }),
       (saved) => onSaved(saved, values.uploaded),
     )
@@ -96,7 +96,7 @@ export function VisitForm({
         </Field>
       </Rows>
       <AlreadyLogged day={day} count={form.sameDay.length} />
-      <Attach dogId={dogId} value={values} onChange={change} onBusy={setUploading} />
+      <Attach petId={petId} value={values} onChange={change} onBusy={setUploading} />
       <button type="submit" className="button" disabled={submit.blocked || uploading}>
         {visit ? 'Save' : 'Save visit'}
       </button>

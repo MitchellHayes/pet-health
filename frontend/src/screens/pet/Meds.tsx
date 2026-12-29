@@ -32,7 +32,7 @@ export function Meds({ items, today }: { items: CareItem[]; today: Today }) {
   )
 }
 
-/** What Today lists for this item, without the other dogs that share it. */
+/** What Today lists for this item, without the other pets that share it. */
 function entryOf(item: CareItem, { overdue, needs_date, upcoming }: Today): Entry | undefined {
   const entry = [...overdue, ...needs_date, ...upcoming].find((each) =>
     each.items.some(({ id }) => id === item.id),
@@ -96,7 +96,7 @@ function Med({ item, today, marking }: { item: CareItem; today: Today; marking: 
         <div className="entry-actions">
           <MarkButton
             entry={entry}
-            dogs={today.dogs.length}
+            pets={today.pets}
             marking={marking}
             className="button secondary"
           />

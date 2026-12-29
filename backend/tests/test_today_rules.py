@@ -1,3 +1,4 @@
+from collections import Counter
 from dataclasses import replace
 from datetime import date, timedelta
 
@@ -14,16 +15,18 @@ def due(
     days: int | None = 4,
     kind: str = "shot",
     name: str = "DHPP",
-    dog_id: int = 1,
+    pet_id: int = 1,
     item_id: int = 1,
     repeat: tuple[int, str] | None = None,
     given_today: bool = False,
+    species: str = "dog",
 ) -> Due:
     next_due = None if days is None else TODAY + timedelta(days=days)
     return Due(
         item_id=item_id,
-        dog_id=dog_id,
-        dog_name=f"Dog {dog_id}",
+        pet_id=pet_id,
+        pet_name=f"Pet {pet_id}",
+        species=species,
         kind=kind,
         name=name,
         status=status_of(next_due, ever_given=True, today=TODAY),
@@ -51,15 +54,15 @@ def test_ring(status, ever_given, counts):
 
 def pair(days: int | None, name: str = "Chew") -> list[Due]:
     """A med that both dogs share."""
-    return [due(days, "med", name, dog_id=dog, item_id=dog, repeat=MONTHLY) for dog in (1, 2)]
+    return [due(days, "med", name, pet_id=pet, item_id=pet, repeat=MONTHLY) for pet in (1, 2)]
 
 
 @pytest.mark.parametrize(
     ("items", "expected"),
     [
         ([], "Nothing to track yet"),
-        ([due(-6)], "Dog 1's DHPP is 6 days late"),
-        ([due(-1)], "Dog 1's DHPP is 1 day late"),
+        ([due(-6)], "Pet 1's DHPP is 6 days late"),
+        ([due(-1)], "Pet 1's DHPP is 1 day late"),
         (pair(-2), "Both dogs' Chew is 2 days late"),
         # A shared med is one thing to do.
         ([*pair(-2), due(-1)], "Two things are overdue"),
@@ -67,8 +70,8 @@ def pair(days: int | None, name: str = "Chew") -> list[Due]:
         ([due(-1), due(-2), due(-3, "med")], "Three things are overdue"),
         ([due(-1)] * 9, "Nine vaccines are overdue"),
         ([due(-1)] * 10, "10 vaccines are overdue"),
-        ([due(None), due(0), due(4), due(100), due(-1)], "Dog 1's DHPP is 1 day late"),
-        ([due(0, name="Rabies"), due(None), due(4)], "Dog 1's Rabies is due today"),
+        ([due(None), due(0), due(4), due(100), due(-1)], "Pet 1's DHPP is 1 day late"),
+        ([due(0, name="Rabies"), due(None), due(4)], "Pet 1's Rabies is due today"),
         (pair(0), "Both dogs' Chew is due today"),
         ([due(0), due(0, "med", "Chew")], "Two things are due today"),
         ([due(0, name="Rabies"), due(0)], "Two vaccines are due today"),
@@ -90,7 +93,7 @@ def pair(days: int | None, name: str = "Chew") -> list[Due]:
     ],
 )
 def test_headline(items, expected):
-    top = headline(items, today=TODAY, dogs=2)
+    top = headline(items, today=TODAY, pets=Counter(dog=2))
     assert top.text == expected
     # Only the one overdue thing has a part to color, and it ends the sentence.
     assert (top.late is not None) == expected.endswith(" late")
@@ -110,45 +113,45 @@ def test_headline_into_the_next_year(day, days, expected):
     next_due = day + timedelta(days=days)
     status = status_of(next_due, ever_given=True, today=day)
     item = replace(due(), next_due=next_due, days=days, status=status)
-    assert headline([item], today=day, dogs=1).text == expected
+    assert headline([item], today=day, pets=Counter(dog=1)).text == expected
 
 
 @pytest.mark.parametrize(
-    ("items", "dogs", "expected"),
+    ("items", "pets", "expected"),
     [
-        ([due(2, name="Rabies"), due(3)], 2, "Then it's Rabies for Dog 1."),
+        ([due(2, name="Rabies"), due(3)], 2, "Then it's Rabies for Pet 1."),
         (pair(2), 2, "Then it's Chew for both dogs."),
-        (pair(2), 3, "Then it's Chew for Dog 1 and Dog 2."),
-        ([*pair(2), due(2, name="Rabies")], 2, "Then it's Chew for both dogs and Rabies for Dog 1."),
+        (pair(2), 3, "Then it's Chew for Pet 1 and Pet 2."),
+        ([*pair(2), due(2, name="Rabies")], 2, "Then it's Chew for both dogs and Rabies for Pet 1."),
         ([*pair(2), due(2), due(2, name="Rabies")], 2, "Then three things are due."),
         # A date far off, for a vaccine that was never given.
         (
             [replace(due(200, name="Rabies"), status=Status.NOT_GIVEN)],
             2,
-            "Then it's Rabies for Dog 1.",
+            "Then it's Rabies for Pet 1.",
         ),
     ],
 )
-def test_what_comes_next(items, dogs, expected):
-    assert headline(items, today=TODAY, dogs=dogs).then == expected
+def test_what_comes_next(items, pets, expected):
+    assert headline(items, today=TODAY, pets=Counter(dog=pets)).then == expected
 
 
 @pytest.mark.parametrize(
-    ("shared_by", "dogs", "expected"),
+    ("shared_by", "pets", "expected"),
     [
-        (2, 3, "Dog 1 and Dog 2's Chew is 2 days late"),
+        (2, 3, "Pet 1 and Pet 2's Chew is 2 days late"),
         (3, 3, "All 3 dogs' Chew is 2 days late"),
-        (3, 4, "Dog 1, Dog 2 and Dog 3's Chew is 2 days late"),
+        (3, 4, "Pet 1, Pet 2 and Pet 3's Chew is 2 days late"),
     ],
 )
-def test_whose_it_is(shared_by, dogs, expected):
-    items = [chew(dog_id, days=-2) for dog_id in range(1, shared_by + 1)]
-    assert headline(items, today=TODAY, dogs=dogs).text == expected
+def test_whose_it_is(shared_by, pets, expected):
+    items = [chew(pet_id, days=-2) for pet_id in range(1, shared_by + 1)]
+    assert headline(items, today=TODAY, pets=Counter(dog=pets)).text == expected
 
 
-def chew(dog_id: int, **fields) -> Due:
-    fields = {"kind": "med", "name": "Chew", "repeat": MONTHLY, "item_id": dog_id} | fields
-    return due(dog_id=dog_id, **fields)
+def chew(pet_id: int, **fields) -> Due:
+    fields = {"kind": "med", "name": "Chew", "repeat": MONTHLY, "item_id": pet_id} | fields
+    return due(pet_id=pet_id, **fields)
 
 
 def test_group():
@@ -165,6 +168,8 @@ def test_group():
         chew(1, item_id=2),
         chew(2, name="Drops"),
         chew(2, kind="shot", repeat=None),
+        # Some meds for dogs are toxic to cats, and one tap logs all of an entry.
+        chew(2, species="cat"),
     ],
 )
 def test_not_grouped(other):
@@ -172,11 +177,11 @@ def test_not_grouped(other):
 
 
 def test_shots_never_share():
-    first, second = due(dog_id=1), due(dog_id=2, item_id=2)
+    first, second = due(pet_id=1), due(pet_id=2, item_id=2)
     assert group([first, second]) == [[first], [second]]
 
 
-def test_a_second_item_of_one_dog_starts_its_own_entry():
+def test_a_second_item_of_one_pet_starts_its_own_entry():
     first, extra, other = chew(1), chew(1, item_id=3), chew(2)
     assert group([first, extra, other]) == [[first, other], [extra]]
 
@@ -191,7 +196,29 @@ def test_entries_are_soonest_first_then_by_name():
 
 def test_given_today_does_not_share_with_not_given():
     items = [
-        due(kind="med", dog_id=1, item_id=1, given_today=True),
-        due(kind="med", dog_id=2, item_id=2),
+        due(kind="med", pet_id=1, item_id=1, given_today=True),
+        due(kind="med", pet_id=2, item_id=2),
     ]
     assert [len(entry) for entry in group(items)] == [1, 1]
+
+
+@pytest.mark.parametrize(
+    ("items", "pets", "expected"),
+    [
+        # All of the dogs are "both dogs", whatever else there is.
+        ([chew(1), chew(2)], {"dog": 2, "cat": 3}, "Then it's Chew for both dogs."),
+        (
+            [chew(1), chew(2), *(chew(id, species="cat") for id in (3, 4, 5))],
+            {"dog": 2, "cat": 3},
+            "Then it's Chew for both dogs and Chew for all 3 cats.",
+        ),
+        (
+            [chew(1), chew(2, species="cat")],
+            {"dog": 1, "cat": 1},
+            "Then it's Chew for Pet 1 and Chew for Pet 2.",
+        ),
+        ([chew(id, species="cat") for id in (1, 2)], {"cat": 3}, "Then it's Chew for Pet 1 and Pet 2."),
+    ],
+)
+def test_dogs_and_cats_are_named_apart(items, pets, expected):
+    assert headline(items, today=TODAY, pets=Counter(pets)).then == expected

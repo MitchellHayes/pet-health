@@ -10,7 +10,7 @@ const FORMS = [
   /^\/add\/?$/,
   /^\/(events|visits|weights)\/[^/]+\/?$/,
   /^\/setup\/?$/,
-  /^\/settings\/(dogs|items)\/[^/]+\/?$/,
+  /^\/settings\/(pets|items)\/[^/]+\/?$/,
 ]
 
 /** A file, and logging from one. They have a way back, and messages stay at the bottom. */
@@ -52,8 +52,8 @@ function OfflineNote() {
 
 /** The icons are from the drawings. NavLink marks the current tab with `aria-current`. */
 function TabBar() {
-  // On a dog's page or history, what is added is for that dog.
-  const dog = useLocation().pathname.match(/^\/dogs\/(\d+)(?:\/history)?\/?$/)?.[1]
+  // On a pet's page or history, what is added is for that pet.
+  const pet = useLocation().pathname.match(/^\/pets\/(\d+)(?:\/history)?\/?$/)?.[1]
   return (
     <nav aria-label="Main" className="tab-bar">
       <div className="tabs">
@@ -63,7 +63,7 @@ function TabBar() {
           </svg>
           Today
         </NavLink>
-        <NavLink to="/dogs">
+        <NavLink to="/pets">
           <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
             <ellipse cx="6" cy="11" rx="1.8" ry="2.4" />
             <ellipse cx="10" cy="6.5" rx="1.8" ry="2.4" />
@@ -71,7 +71,7 @@ function TabBar() {
             <ellipse cx="18.5" cy="11" rx="1.8" ry="2.4" />
             <path d="M12.25 12 Q17 15.5 15.5 18.5 Q14 19.8 12.25 19 Q10.5 19.8 9 18.5 Q7.5 15.5 12.25 12Z" />
           </svg>
-          Dogs
+          Pets
         </NavLink>
         <NavLink to="/proof">
           <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
@@ -82,8 +82,8 @@ function TabBar() {
       </div>
       {/* Never replaced, even on the same address: that is what opens a fresh form. */}
       <NavLink
-        to={dog ? `/add?dog=${dog}` : '/add'}
-        state={dog ? openedFrom(dog) : undefined}
+        to={pet ? `/add?pet=${pet}` : '/add'}
+        state={pet ? openedFrom(pet) : undefined}
         replace={false}
         aria-label="Add a record"
         className="add"

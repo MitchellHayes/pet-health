@@ -3,7 +3,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { CareEvent, CareItem } from '../src/types.ts'
 import {
   addDocument,
-  addDog,
+  addPet,
   addEvent,
   addItem,
   expect,
@@ -32,13 +32,13 @@ const NAMES = ['Rabies', 'Lyme', 'Bordetella', 'Leptospirosis', 'Distemper']
 
 async function seed(request: APIRequestContext) {
   const day = await today(request)
-  const dog = await addDog(request)
+  const pet = await addPet(request)
   const items: CareItem[] = []
   for (const name of NAMES) {
-    items.push(await addItem(request, { dog_id: dog.id, name, is_rabies: name === 'Rabies' }))
+    items.push(await addItem(request, { pet_id: pet.id, name, is_rabies: name === 'Rabies' }))
   }
-  const file = await addDocument(request, dog.id, 'history.pdf', pdf(2, 'Vaccine history'))
-  return { day, dog, items, file }
+  const file = await addDocument(request, pet.id, 'history.pdf', pdf(2, 'Vaccine history'))
+  return { day, pet, items, file }
 }
 
 type Typed = { vaccine: string; given: string; due?: string; tag?: string }
@@ -53,7 +53,7 @@ async function fill(page: Page, number: number, { vaccine, given, due, tag }: Ty
 }
 
 test('eight doses of five vaccines are logged from one page', async ({ page, request }) => {
-  const { day, dog, file } = await seed(request)
+  const { day, pet, file } = await seed(request)
   const ago = (days: number) => shift(day, -days)
   const doses: Typed[] = [
     { vaccine: 'Rabies', given: ago(10), due: shift(day, 1000), tag: 'T-9' },
@@ -76,7 +76,7 @@ test('eight doses of five vaccines are logged from one page', async ({ page, req
   await button(page, 'Save 8 records').click()
 
   await expect(message(page)).toContainText('Saved 8 records for Takumi')
-  await expect(page).toHaveURL(`/dogs/${dog.id}`)
+  await expect(page).toHaveURL(`/pets/${pet.id}`)
   const saved = await events(request)
   expect(saved).toHaveLength(8)
   expect(saved.every((each) => each.document?.id === file.id && each.clinic === 'Test Vet')).toBe(true)
@@ -192,8 +192,8 @@ test('undo that fails halfway says what is left, and can go on', async ({ page, 
 })
 
 test('a half-filled vaccine goes along, and undo also deletes its new file', async ({ page, request }) => {
-  const { day, dog, items } = await seed(request)
-  await page.goto(`/add?type=shot&dog=${dog.id}&item=${items[0].id}`)
+  const { day, pet, items } = await seed(request)
+  await page.goto(`/add?type=shot&pet=${pet.id}&item=${items[0].id}`)
   await field(page, 'Tag number').fill('T-1')
   await page
     .locator('input[type=file]')
@@ -205,10 +205,10 @@ test('a half-filled vaccine goes along, and undo also deletes its new file', asy
   await fill(page, 2, { vaccine: 'Lyme', given: day })
   await button(page, 'Save 2 records').click()
   await expect(message(page)).toContainText('Saved 2 records')
-  expect(await list(request, `/documents?dog_id=${dog.id}`)).toHaveLength(1)
+  expect(await list(request, `/documents?pet_id=${pet.id}`)).toHaveLength(1)
   await button(page, 'Undo').click()
   await expect(message(page)).toHaveText('Undone: 2 records for Takumi.')
-  expect(await list(request, `/documents?dog_id=${dog.id}`)).toEqual([])
+  expect(await list(request, `/documents?pet_id=${pet.id}`)).toEqual([])
 })
 
 test('a new vaccine can be added in a row, and typing outlasts a reload', async ({ page, request }) => {

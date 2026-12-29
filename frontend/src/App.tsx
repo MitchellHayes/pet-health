@@ -6,17 +6,17 @@ import { Layout } from './components/Layout'
 import { MessageProvider } from './components/Message'
 import { Add } from './screens/Add'
 import { Document } from './screens/Document'
-import { Dog as DogProfile, FirstDog } from './screens/Dog'
+import { Pet as PetProfile, FirstPet } from './screens/Pet'
 import { EditEvent, EditVisit, EditWeight } from './screens/Edit'
 import { History } from './screens/History'
 import { LogPage } from './screens/LogPage'
 import { NotFound } from './screens/Missing'
-import { DogProof, FirstProof } from './screens/Proof'
-import { EditDog, EditItem, Settings } from './screens/Settings'
+import { PetProof, FirstProof } from './screens/Proof'
+import { EditPet, EditItem, Settings } from './screens/Settings'
 import { Setup } from './screens/Setup'
 import { Today } from './screens/Today'
 import { SessionProvider } from './session'
-import type { Dog } from './types'
+import type { Pet } from './types'
 import { useLoad } from './useLoad'
 
 export default function App() {
@@ -28,22 +28,25 @@ export default function App() {
             <Route element={<Layout />}>
               <Route path="setup" element={<Setup />} />
               <Route path="proof" element={<FirstProof />} />
-              <Route path="proof/:dogId" element={<DogProof />} />
-              <Route element={<NeedsDog />}>
+              <Route path="proof/:petId" element={<PetProof />} />
+              <Route element={<NeedsPet />}>
                 <Route index element={<Today />} />
                 <Route path="add" element={<Add />} />
-                <Route path="dogs" element={<FirstDog />} />
-                <Route path="dogs/:id" element={<DogProfile />} />
-                <Route path="dogs/:id/history" element={<History />} />
+                <Route path="pets" element={<FirstPet />} />
+                <Route path="pets/:id" element={<PetProfile />} />
+                <Route path="pets/:id/history" element={<History />} />
                 <Route path="events/:id" element={<EditEvent />} />
                 <Route path="visits/:id" element={<EditVisit />} />
                 <Route path="documents/:id" element={<Document />} />
                 <Route path="documents/:id/log" element={<LogPage />} />
                 <Route path="weights/:id" element={<EditWeight />} />
                 <Route path="settings" element={<Settings />} />
-                <Route path="settings/dogs/:id" element={<EditDog />} />
+                <Route path="settings/pets/:id" element={<EditPet />} />
                 <Route path="settings/items/:id" element={<EditItem />} />
               </Route>
+              {/* What these were called when there were only dogs. */}
+              <Route path="dogs/*" element={<Renamed />} />
+              <Route path="settings/dogs/*" element={<Renamed />} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>
@@ -53,20 +56,26 @@ export default function App() {
   )
 }
 
+/** Leads from an old address to the new one, which is otherwise the same. */
+function Renamed() {
+  const { pathname, search, hash, state } = useLocation()
+  return <Navigate to={pathname.replace('/dogs', '/pets') + search + hash} state={state} replace />
+}
+
 /**
- * With no dogs there is nothing to show, so every screen leads to setup. If there are some in the
+ * With no pets there is nothing to show, so every screen leads to setup. If there are some in the
  * archive it leads to Settings, which can restore them.
  */
-function NeedsDog() {
+function NeedsPet() {
   const { pathname } = useLocation()
-  const { data, error } = useLoad<Dog[]>('/dogs')
+  const { data, error } = useLoad<Pet[]>('/pets')
   const isEmpty = data?.length === 0
   const hasArchived = useHasArchived(isEmpty ? data : undefined)
   const inSettings = pathname.startsWith('/settings')
   if (isEmpty) {
     if (hasArchived === false) return <Navigate to="/setup" replace />
     if (hasArchived && !inSettings) return <Navigate to="/settings" replace />
-    // Settings stays while this loads, or archiving the last dog would take its screen away.
+    // Settings stays while this loads, or archiving the last pet would take its screen away.
     if (hasArchived === undefined && !inSettings) return null
   }
   // After a failure the screen is shown anyway, and says what is wrong itself.
@@ -74,17 +83,17 @@ function NeedsDog() {
 }
 
 /**
- * Whether there are dogs in the archive, asked each time `/dogs` has answered with none. Only
- * then, and not with `useLoad`: reloading both at once after a dog is restored could show for a
+ * Whether there are pets in the archive, asked each time `/pets` has answered with none. Only
+ * then, and not with `useLoad`: reloading both at once after a pet is restored could show for a
  * moment that there is none in either. Null if it can't be read.
  */
-function useHasArchived(none: Dog[] | undefined): boolean | null | undefined {
+function useHasArchived(none: Pet[] | undefined): boolean | null | undefined {
   const [found, setFound] = useState<boolean | null>()
   useEffect(() => {
     if (!none) return setFound(undefined)
     let isCurrent = true
-    apiFetch<Dog[]>('/dogs?archived=true').then(
-      (dogs) => isCurrent && setFound(dogs.length > 0),
+    apiFetch<Pet[]>('/pets?archived=true').then(
+      (pets) => isCurrent && setFound(pets.length > 0),
       () => isCurrent && setFound(null),
     )
     return () => {

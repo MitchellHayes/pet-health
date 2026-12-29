@@ -44,7 +44,7 @@ const toBody = ({ kind, name, isRabies, every, unit, due }: ReturnType<typeof va
 })
 
 /** What a new item's form is drafted under. Without a kind, the form asks for it. */
-export const newItemKey = (dogId: number, kind?: Kind) => `item:new:${dogId}:${kind ?? 'any'}`
+export const newItemKey = (petId: number, kind?: Kind) => `item:new:${petId}:${kind ?? 'any'}`
 
 /** What a screen can ask an item form before leaving it. */
 export type ItemFormHandle = {
@@ -53,11 +53,11 @@ export type ItemFormHandle = {
 }
 
 /**
- * Adds a shot or med to a dog, or changes the one given. `short` asks only for what the Add
+ * Adds a shot or med to a pet, or changes the one given. `short` asks only for what the Add
  * screen needs. It is then not a `<form>`, so that it can sit inside that screen's own.
  */
 export function ItemForm({
-  dogId,
+  petId,
   item,
   kind: fixedKind,
   short = false,
@@ -67,11 +67,11 @@ export function ItemForm({
   onCancel,
   ref,
 }: {
-  dogId: number
+  petId: number
   item?: CareItem
   kind?: Kind
   short?: boolean
-  /** Whether it is on the Settings screen, below the dog's items. */
+  /** Whether it is on the Settings screen, below the pet's items. */
   inSettings?: boolean
   /** Hears when a save starts and ends. */
   onSaving?(saving: boolean): void
@@ -82,7 +82,7 @@ export function ItemForm({
   const first = useFirst(valuesOf(item, fixedKind))
   const saved = item ? valuesOf(item) : first
   const { values: typed, over, change, draft } = useEdits(
-    item ? `item:${item.id}` : newItemKey(dogId, fixedKind),
+    item ? `item:${item.id}` : newItemKey(petId, fixedKind),
     saved,
     [['every', 'unit']],
   )
@@ -134,11 +134,11 @@ export function ItemForm({
               active: now.active,
             }))
           : addOnce<CareItem>(
-              `/care-items?dog_id=${dogId}`,
+              `/care-items?pet_id=${petId}`,
               {
                 ...values,
                 active: true,
-                dog_id: dogId,
+                pet_id: petId,
                 kind,
                 ...(typed.given && { last_given_on: typed.given }),
               },
@@ -154,7 +154,7 @@ export function ItemForm({
     )
   }
 
-  /** What to do when the dog has one by that name already. Only Add can say when it was given. */
+  /** What to do when the pet has one by that name already. Only Add can say when it was given. */
   function taken({ name, active }: CareItem): string {
     if (!active) {
       return `${name} is no longer tracked. ${

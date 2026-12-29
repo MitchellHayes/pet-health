@@ -785,15 +785,15 @@ a.button {
   text-decoration-color: var(--accent);
 }
 
-.dog-face {
+.pet-face {
   flex: none;
 }
 
-.dog-face .letter-back {
+.pet-face .letter-back {
   fill: var(--divider);
 }
 
-.dog-face .letter {
+.pet-face .letter {
   fill: var(--text);
   font-size: 46px;
   font-weight: 600;
@@ -944,14 +944,14 @@ main:has(> .today-header) {
 
 /* The words come first: the face beside them gets smaller, and then goes. */
 @container (max-width: 20rem) {
-  .lead > .dog-face {
+  .lead > .pet-face {
     width: 56px;
     height: 56px;
   }
 }
 
 @container (max-width: 16rem) {
-  .lead > .dog-face,
+  .lead > .pet-face,
   .lead-faces {
     display: none;
   }
@@ -976,13 +976,13 @@ main:has(> .today-header) {
 }
 
 /* Two in a row, unless the words get too little room. */
-.dog-tiles {
+.pet-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
   gap: 10px;
 }
 
-.card.dog-tile {
+.card.pet-tile {
   align-items: stretch;
   justify-content: space-between;
   padding: 14px;
@@ -991,24 +991,24 @@ main:has(> .today-header) {
   overflow-wrap: anywhere;
 }
 
-.dog-tile-top {
+.pet-tile-top {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-.dog-tile-words {
+.pet-tile-words {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
 }
 
-.dog-tile strong {
+.pet-tile strong {
   line-height: 1.25;
 }
 
-.dog-tile .muted {
+.pet-tile .muted {
   font-size: 0.875rem;
 }
 
@@ -1134,7 +1134,7 @@ main:has(> .today-header) {
   font-size: 0.875rem;
 }
 
-/* That the row opens something, with the dog's face. */
+/* That the row opens something, with the pet's face. */
 .entry-end {
   display: flex;
   flex: none;
@@ -1142,7 +1142,7 @@ main:has(> .today-header) {
   gap: 8px;
 }
 
-/* The words name the dog, so this can go. */
+/* The words name the pet, so this can go. */
 @container (max-width: 16rem) {
   .entry > .entry-end {
     display: none;
@@ -1274,14 +1274,14 @@ main:has(> .form-header) {
   cursor: pointer;
 }
 
-.dog-picker {
+.pet-picker {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 12px 16px;
 }
 
-.dog-picker button {
+.pet-picker button {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1299,7 +1299,7 @@ main:has(> .form-header) {
   cursor: pointer;
 }
 
-.dog-picker button[aria-pressed='true'] {
+.pet-picker button[aria-pressed='true'] {
   color: var(--text);
 }
 
@@ -1312,11 +1312,11 @@ main:has(> .form-header) {
   --disc: var(--raised);
 }
 
-.disc[data-dog='Takumi'] {
+.disc[data-pet='Takumi'] {
   --disc: var(--takumi-disc);
 }
 
-.disc[data-dog='Enzo'] {
+.disc[data-pet='Enzo'] {
   --disc: var(--enzo-disc);
 }
 
@@ -1416,7 +1416,7 @@ main:has(> .settings) {
   gap: 10px;
 }
 
-.dog-title {
+.pet-title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1424,12 +1424,12 @@ main:has(> .settings) {
 }
 
 /* The name stays whole while there is room for it on a line of its own. */
-.dog-title h2 {
+.pet-title h2 {
   flex: 1 0 auto;
   max-width: 100%;
 }
 
-.dog-title a {
+.pet-title a {
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -1529,21 +1529,21 @@ main:has(> .settings) {
   margin: 4px 16px 8px;
 }
 
-/* A dog's profile. The top is in the dog's color, or in the dark its name is. */
-.dog-header {
+/* A pet's profile. The top is in the pet's color, or in the dark its name is. */
+.pet-header {
   container-type: inline-size;
 }
 
-.dog-header .lead {
+.pet-header .lead {
   align-items: center;
 }
 
-.dog-header .lead-words {
+.pet-header .lead-words {
   gap: 2px;
 }
 
 /* The heading is one of the names, and the others are links beside it. */
-.dog-names {
+.pet-names {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -1551,8 +1551,8 @@ main:has(> .settings) {
 }
 
 /* Never below 24px, where the color of the links gets too light to read. */
-.dog-names h1,
-.dog-names a {
+.pet-names h1,
+.pet-names a {
   min-width: 44px;
   max-width: 100%;
   font-size: max(1.5rem, min(2.5rem, 19cqi));
@@ -1562,13 +1562,13 @@ main:has(> .settings) {
   overflow-wrap: anywhere;
 }
 
-.dog-names a {
+.pet-names a {
   min-height: 44px;
   color: var(--faint);
   text-decoration: none;
 }
 
-.dog-header p {
+.pet-header p {
   color: var(--muted);
   font-size: 0.9375rem;
 }
@@ -1634,11 +1634,11 @@ main:has(> .settings) {
   font-size: 0.8125rem;
 }
 
-.chart[data-dog='Takumi'] {
+.chart[data-pet='Takumi'] {
   --line: var(--takumi-line);
 }
 
-.chart[data-dog='Enzo'] {
+.chart[data-pet='Enzo'] {
   --line: var(--enzo-line);
 }
 
@@ -1998,11 +1998,11 @@ main:has(> .settings) {
   gap: 32px;
 }
 
-.history[data-dog='Takumi'] {
+.history[data-pet='Takumi'] {
   --line: var(--takumi-line);
 }
 
-.history[data-dog='Enzo'] {
+.history[data-pet='Enzo'] {
   --line: var(--enzo-line);
 }
 
@@ -2871,7 +2871,7 @@ fieldset.line {
   gap: 26px;
 }
 
-main:has(.proof-header[data-dog]) {
+main:has(.proof-header[data-pet]) {
   padding-top: 0;
 }
 
@@ -2880,7 +2880,7 @@ main:has(.proof-header[data-dog]) {
   margin-bottom: 20px;
 }
 
-/* It fills the column up to its edges, in the dog's color, or a dark shade of it. */
+/* It fills the column up to its edges, in the pet's color, or a dark shade of it. */
 .proof-header {
   --header: transparent;
   --other-name: var(--muted);
@@ -2893,17 +2893,17 @@ main:has(.proof-header[data-dog]) {
   background: var(--header);
 }
 
-.proof-header[data-dog] {
-  --header: light-dark(var(--any-dog), var(--raised));
+.proof-header[data-pet] {
+  --header: light-dark(var(--any-pet), var(--raised));
   padding-top: 22px;
 }
 
-.proof-header[data-dog='Takumi'] {
+.proof-header[data-pet='Takumi'] {
   --header: light-dark(var(--takumi), var(--takumi-disc));
   --other-name: light-dark(var(--on-takumi-faint), var(--muted));
 }
 
-.proof-header[data-dog='Enzo'] {
+.proof-header[data-pet='Enzo'] {
   --header: light-dark(var(--enzo), var(--enzo-disc));
   --other-name: light-dark(var(--on-enzo-faint), var(--muted));
 }
@@ -2922,7 +2922,7 @@ main:has(.proof-header[data-dog]) {
   font-size: 0.9375rem;
 }
 
-.proof-header .dog-names a {
+.proof-header .pet-names a {
   color: var(--other-name);
 }
 

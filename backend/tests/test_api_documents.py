@@ -26,9 +26,9 @@ def uploads(settings):
 
 
 @pytest.fixture
-def upload(api, dog):
-    def upload(content=None, name="rabies.pdf", dog_id=dog["id"]) -> dict:
-        response = send(api, png() if content is None else content, name, dog_id)
+def upload(api, pet):
+    def upload(content=None, name="rabies.pdf", pet_id=pet["id"]) -> dict:
+        response = send(api, png() if content is None else content, name, pet_id)
         assert response.status_code == 201, response.text
         return response.json()
 
@@ -36,23 +36,23 @@ def upload(api, dog):
 
 
 @pytest.fixture
-def other_dog(api) -> dict:
-    return api.post("/api/dogs", json={"name": "Bo", "sex": "female", "breed": "Mixed"}).json()
+def other_pet(api) -> dict:
+    return api.post("/api/pets", json={"name": "Bo", "sex": "female", "breed": "Mixed"}).json()
 
 
-def send(api, content, name="rabies.pdf", dog_id=1, **options):
-    params = {"dog_id": dog_id, "name": name}
+def send(api, content, name="rabies.pdf", pet_id=1, **options):
+    params = {"pet_id": pet_id, "name": name}
     return api.post("/api/documents", params=params, content=content, **options)
 
 
 @pytest.fixture
-def record(api, dog, shot):
+def record(api, pet, shot):
     """Adds an event or a visit with a document, and says where it is."""
 
     def record(kind: str, document_id: int | None) -> str:
         body = {
             "care-events": {"care_item_id": shot["id"], "given_on": "2027-03-01"},
-            "visits": {"dog_id": dog["id"], "visited_on": "2027-03-01"},
+            "visits": {"pet_id": pet["id"], "visited_on": "2027-03-01"},
         }[kind]
         response = api.post(f"/api/{kind}", json=body | {"document_id": document_id})
         assert response.status_code == 201, response.text
@@ -66,7 +66,7 @@ both_kinds = pytest.mark.parametrize("kind", ["care-events", "visits"])
 
 def change(api, url: str, **fields):
     row = api.get(url).json()
-    fixed = {"id", "dog_id", "care_item_id", "created_by", "created_at", "document"}
+    fixed = {"id", "pet_id", "care_item_id", "created_by", "created_at", "document"}
     return api.put(url, json={k: v for k, v in row.items() if k not in fixed} | fields)
 
 
@@ -80,12 +80,12 @@ def exists(api, uploads, document: dict) -> bool:
     return status == 200
 
 
-def test_upload_and_read_back(api, dog, upload, uploads):
+def test_upload_and_read_back(api, pet, upload, uploads):
     document = upload()
 
     assert document == {
         "id": document["id"],
-        "dog_id": dog["id"],
+        "pet_id": pet["id"],
         "original_name": "rabies.pdf",
         "mime_type": "image/png",
         "size": len(png()),
@@ -128,7 +128,7 @@ def test_awkward_names_are_safe_in_the_header(api, upload, name):
 
 
 @pytest.mark.parametrize("name", ["", "  ", "x" * 256])
-def test_bad_names_are_refused(api, dog, name):
+def test_bad_names_are_refused(api, pet, name):
     response = send(api, png(), name)
     assert response.status_code == 422
     assert response.json()["detail"][0]["loc"][-1] == "name"
@@ -156,7 +156,7 @@ def test_files_missing_from_the_disk(api, upload, uploads):
         assert api.get(f"/api/documents/{document['id']}/{path}").status_code == 404
 
 
-def test_refused_file(api, dog, uploads):
+def test_refused_file(api, pet, uploads):
     response = send(api, b"<!doctype html><script>alert(1)</script>")
 
     assert response.status_code == 415
@@ -171,7 +171,7 @@ def chunks(content: bytes):
 
 
 @pytest.mark.parametrize("in_pieces", [False, True])
-def test_size_limit(api, dog, uploads, in_pieces):
+def test_size_limit(api, pet, uploads, in_pieces):
     # A PNG may have anything after its end.
     exact = png().ljust(LIMIT, b"\0")
 
@@ -184,17 +184,17 @@ def test_size_limit(api, dog, uploads, in_pieces):
     assert len(list(uploads.iterdir())) == 1
 
 
-def test_size_limit_with_a_dishonest_length(api, dog, uploads):
+def test_size_limit_with_a_dishonest_length(api, pet, uploads):
     response = send(api, chunks(bytes(LIMIT + 1)), headers={"Content-Length": "10"})
 
     assert response.status_code == 413
     assert list(uploads.iterdir()) == []
 
 
-def test_unknown_dog(api, uploads):
-    response = send(api, png(), dog_id=999)
+def test_unknown_pet(api, uploads):
+    response = send(api, png(), pet_id=999)
     assert response.status_code == 422
-    assert response.json()["detail"][0]["loc"][-1] == "dog_id"
+    assert response.json()["detail"][0]["loc"][-1] == "pet_id"
     assert list(uploads.iterdir()) == []
 
 
@@ -212,7 +212,7 @@ def test_only_signed_in_people_from_the_app_can_use_it(api, client, upload, sett
     assert api.delete(url, headers=elsewhere).status_code == 403
 
 
-def test_files_go_if_the_row_is_refused(app, api, dog, uploads):
+def test_files_go_if_the_row_is_refused(app, api, pet, uploads):
     with app.state.engine.begin() as c:
         c.execute(
             text(
@@ -238,20 +238,20 @@ def test_linking(api, upload, record, kind):
 
 
 @both_kinds
-def test_another_dogs_file_is_refused(api, upload, other_dog, record, kind, dog, shot):
-    theirs = upload(dog_id=other_dog["id"])
+def test_another_pets_file_is_refused(api, upload, other_pet, record, kind, pet, shot):
+    theirs = upload(pet_id=other_pet["id"])
     url = record(kind, None)
     body = {"document_id": theirs["id"]}
     new = body | (
         {"care_item_id": shot["id"], "given_on": "2027-03-02"}
         if kind == "care-events"
-        else {"dog_id": dog["id"], "visited_on": "2027-03-02"}
+        else {"pet_id": pet["id"], "visited_on": "2027-03-02"}
     )
     for response in (change(api, url, **body), api.post(f"/api/{kind}", json=new)):
         assert response.status_code == 422
         (error,) = response.json()["detail"]
         assert error["loc"][-1] == "document_id"
-        assert error["msg"] == "That file belongs to another dog"
+        assert error["msg"] == "That file belongs to another pet"
     assert len(api.get(f"/api/{kind}").json()) == 1
 
 
@@ -276,14 +276,14 @@ def test_replacing_or_removing_deletes_the_old_file(
 
 
 @both_kinds
-def test_deleting_a_record_keeps_its_file_by_default(api, dog, upload, uploads, record, kind):
+def test_deleting_a_record_keeps_its_file_by_default(api, pet, upload, uploads, record, kind):
     document = upload()
 
     assert api.delete(record(kind, document["id"])).status_code == 204
 
     assert exists(api, uploads, document)
     kept = document | {"kept": True}
-    assert api.get("/api/documents", params={"dog_id": dog["id"]}).json() == [kept]
+    assert api.get("/api/documents", params={"pet_id": pet["id"]}).json() == [kept]
 
 
 @both_kinds
@@ -351,13 +351,13 @@ def test_deleting_a_document(api, upload, uploads, record):
         assert (row["document_id"], row["document"]) == (None, None)
 
 
-def test_list(api, dog, other_dog, upload, record):
+def test_list(api, pet, other_pet, upload, record):
     used, kept, _unused = upload(), upload(), upload()
     record("care-events", used["id"])
     api.delete(record("visits", kept["id"]))
-    theirs = upload(dog_id=other_dog["id"])
+    theirs = upload(pet_id=other_pet["id"])
 
-    listed = api.get("/api/documents", params={"dog_id": dog["id"]}).json()
+    listed = api.get("/api/documents", params={"pet_id": pet["id"]}).json()
 
     assert [(each["id"], each["uses"], each["kept"]) for each in listed] == [
         (kept["id"], 0, True),
@@ -430,8 +430,8 @@ class TestBatch:
     URL = "/api/care-events/batch"
 
     @pytest.fixture
-    def rabies(self, api, dog) -> dict:
-        new = {"dog_id": dog["id"], "kind": "shot", "name": "Rabies", "is_rabies": True}
+    def rabies(self, api, pet) -> dict:
+        new = {"pet_id": pet["id"], "kind": "shot", "name": "Rabies", "is_rabies": True}
         return api.post("/api/care-items", json=new).json()
 
     def test_saves_a_page_of_vaccines(self, api, upload, shot, rabies):

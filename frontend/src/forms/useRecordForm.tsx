@@ -34,8 +34,8 @@ export function useRecordForm<T extends { id: number }, Values extends object>({
   path: string
   today: string
   /** What to call the record in a message. */
-  what: { name: string; dogName?: string }
-  /** Where those for the same item or dog are listed. Null if it isn't known yet. */
+  what: { name: string; petName?: string }
+  /** Where those for the same item or pet are listed. Null if it isn't known yet. */
   list: string | null
   dayOf(record: T): string
   /** Hears when a save starts and ends. */
@@ -57,7 +57,7 @@ export function useRecordForm<T extends { id: number }, Values extends object>({
   const isSameDay = (record: T) => dayOf(record) === day
   const sameDay = data?.filter(isSameDay) ?? []
   // Whether an earlier try got no clear answer, so that it may have been saved. Tries are noted
-  // by their list, which is that of the item or dog they were for.
+  // by their list, which is that of the item or pet they were for.
   const isUnresolved = () => draft.tries().includes(list!)
   const saved = useRef(false)
 
@@ -93,9 +93,9 @@ export function useRecordForm<T extends { id: number }, Values extends object>({
 
   /** The person has moved on, so how it went can only be said in a message. */
   function gone(error?: unknown) {
-    const { name, dogName } = what
-    const whole = dogName ? `${name} for ${dogName}` : name
-    if (error === undefined) message.show(`${name} saved${dogName ? ` for ${dogName}` : ''}`)
+    const { name, petName } = what
+    const whole = petName ? `${name} for ${petName}` : name
+    if (error === undefined) message.show(`${name} saved${petName ? ` for ${petName}` : ''}`)
     else if (isUnresolved() || mayHaveHappened(error)) {
       message.show(`Couldn't confirm ${whole} was saved`)
     } else message.show(`${whole} wasn't saved`)
@@ -112,7 +112,7 @@ export function useRecordForm<T extends { id: number }, Values extends object>({
     },
     day,
     setDay: (next: string) => setDay(next === savedDay ? null : next),
-    /** Every record for the same item or dog, once loaded. Undefined for a saved record. */
+    /** Every record for the same item or pet, once loaded. Undefined for a saved record. */
     records: data,
     /** The records already logged for the day. */
     sameDay,

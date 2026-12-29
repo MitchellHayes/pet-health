@@ -9,6 +9,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import FastAPI, Response
 from fastapi.testclient import TestClient
 
+from pet_health.access.middleware import API_VERSION, VERSION_HEADER
 from pet_health.app import create_app
 from pet_health.config import Settings
 from pet_health.db import make_engine, migrate, prepare_data_dir
@@ -161,7 +162,7 @@ def _add_probe_routes(app: FastAPI) -> None:
 
 @pytest.fixture
 def client(app) -> TestClient:
-    return TestClient(app)
+    return TestClient(app, headers={VERSION_HEADER: API_VERSION})
 
 
 @pytest.fixture
@@ -170,31 +171,32 @@ def api(app, make_token, settings_values) -> TestClient:
     headers = {
         "Cf-Access-Jwt-Assertion": make_token(),
         "Origin": settings_values["app_origin"],
+        VERSION_HEADER: API_VERSION,
     }
     return TestClient(app, headers=headers)
 
 
 @pytest.fixture
-def dog(api) -> dict:
-    response = api.post("/api/dogs", json={"name": "Rex", "sex": "male", "breed": "Mixed"})
+def pet(api) -> dict:
+    response = api.post("/api/pets", json={"name": "Rex", "sex": "male", "breed": "Mixed"})
     assert response.status_code == 201
     return response.json()
 
 
 @pytest.fixture
-def shot(api, dog) -> dict:
+def shot(api, pet) -> dict:
     """A shot with no dates yet."""
     response = api.post(
-        "/api/care-items", json={"dog_id": dog["id"], "kind": "shot", "name": "DHPP"}
+        "/api/care-items", json={"pet_id": pet["id"], "kind": "shot", "name": "DHPP"}
     )
     assert response.status_code == 201
     return response.json()
 
 
 @pytest.fixture
-def med(api, dog) -> dict:
+def med(api, pet) -> dict:
     """A med that repeats every month."""
-    new = {"dog_id": dog["id"], "kind": "med", "name": "Heartworm"}
+    new = {"pet_id": pet["id"], "kind": "med", "name": "Heartworm"}
     response = api.post("/api/care-items", json=new | {"repeat_every": 1, "repeat_unit": "month"})
     assert response.status_code == 201
     return response.json()

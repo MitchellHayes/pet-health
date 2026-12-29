@@ -1,6 +1,6 @@
 """What is urgent today: which items share an entry, and the headline over them."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
@@ -16,8 +16,10 @@ class Due:
     """An active care item as it stands today."""
 
     item_id: int
-    dog_id: int
-    dog_name: str
+    pet_id: int
+    pet_name: str
+    # Items of a dog and a cat never share an entry.
+    species: str
     kind: str
     name: str
     status: Status
@@ -46,7 +48,10 @@ class Headline:
 def group(items: Sequence[Due]) -> list[list[Due]]:
     """The entries to show, soonest first, then by name. Undated ones come last.
 
-    One entry holds the same med for several dogs. Every other item has its own.
+    One entry holds the same med for several pets of one species. Every other item has its own.
+
+    A dog and a cat never share one, because logging it is one tap for all of an entry, and some
+    meds for dogs are toxic to cats.
     """
     entries: list[list[Due]] = []
     for item in sorted(items, key=_urgency):
@@ -59,11 +64,11 @@ def group(items: Sequence[Due]) -> list[list[Due]]:
     return entries
 
 
-def headline(items: Sequence[Due], *, today: date, dogs: int) -> Headline:
+def headline(items: Sequence[Due], *, today: date, pets: Mapping[str, int]) -> Headline:
     """The most urgent fact about the active items, in one sentence.
 
-    It counts entries, not items: a med that several dogs share is one thing to do. `dogs` is how
-    many there are, to tell "both dogs" from two out of three.
+    It counts entries, not items: a med that several pets share is one thing to do. `pets` is how
+    many there are of each species, to tell "both dogs" from two out of three.
     """
     if not items:
         return Headline("Nothing to track yet")
@@ -73,14 +78,14 @@ def headline(items: Sequence[Due], *, today: date, dogs: int) -> Headline:
         [entry] = overdue
         days = -entry[0].days
         late = f"{days} {'day' if days == 1 else 'days'} late"
-        return Headline(f"{_whose(entry, dogs)} {entry[0].name} is {late}", late=late)
+        return Headline(f"{_whose(entry, pets)} {entry[0].name} is {late}", late=late)
     if overdue:
         return Headline(f"{_counted(overdue)} are overdue")
 
     due_today = group([item for item in items if item.days == 0])
     if len(due_today) == 1:
         [entry] = due_today
-        return Headline(f"{_whose(entry, dogs)} {entry[0].name} is due today")
+        return Headline(f"{_whose(entry, pets)} {entry[0].name} is due today")
     if due_today:
         return Headline(f"{_counted(due_today)} are due today")
 
@@ -96,7 +101,7 @@ def headline(items: Sequence[Due], *, today: date, dogs: int) -> Headline:
     if len(due_then) > 2:
         then = f"Then {_counted(due_then).lower()} are due."
     else:
-        named = [f"{entry[0].name} for {_whom(entry, dogs)}" for entry in due_then]
+        named = [f"{entry[0].name} for {_whom(entry, pets)}" for entry in due_then]
         then = f"Then it's {' and '.join(named)}."
     return Headline(f"Nothing due until {_day(first.next_due, today)}", then=then)
 
@@ -113,36 +118,42 @@ def _day(day: date, today: date) -> str:
     return written if day.year == today.year or days <= DUE_SOON_DAYS else f"{written}, {day.year}"
 
 
-def _whom(entry: list[Due], dogs: int) -> str:
-    """`Takumi`, `both dogs`, `all 3 dogs`, or the names when it is only some of them."""
-    count = len(entry)
-    if count > 1 and count == dogs:
-        return "both dogs" if count == 2 else f"all {count} dogs"
-    *others, last = [item.dog_name for item in entry]
+def _whom(entry: list[Due], pets: Mapping[str, int]) -> str:
+    """`Takumi`, `both dogs`, `all 3 cats`, or the names when it is only some of them."""
+    if _is_all(entry, pets):
+        noun = f"{entry[0].species}s"
+        return f"both {noun}" if len(entry) == 2 else f"all {len(entry)} {noun}"
+    *others, last = [item.pet_name for item in entry]
     return f"{', '.join(others)} and {last}" if others else last
 
 
-def _whose(entry: list[Due], dogs: int) -> str:
+def _is_all(entry: list[Due], pets: Mapping[str, int]) -> bool:
+    """Whether it is for every pet of its species, and there are several."""
+    return len(entry) > 1 and len(entry) == pets[entry[0].species]
+
+
+def _whose(entry: list[Due], pets: Mapping[str, int]) -> str:
     """The same as the start of a sentence: `Takumi's` or `Both dogs'`."""
-    whom = _whom(entry, dogs)
-    if len(entry) > 1 and len(entry) == dogs:
+    whom = _whom(entry, pets)
+    if _is_all(entry, pets):
         return f"{whom.capitalize()}'"
     return f"{whom}'s"
 
 
 def _urgency(item: Due) -> tuple:
-    return (item.next_due or date.max, item.name.casefold(), item.dog_id, item.item_id)
+    return (item.next_due or date.max, item.name.casefold(), item.pet_id, item.item_id)
 
 
 def _can_join(item: Due, entry: list[Due]) -> bool:
     first = entry[0]
     return (
         item.kind == first.kind == "med"
+        and item.species == first.species
         and item.name.casefold() == first.name.casefold()
         and item.next_due == first.next_due
         and item.repeat == first.repeat
         and item.given_today == first.given_today
-        and all(item.dog_id != other.dog_id for other in entry)
+        and all(item.pet_id != other.pet_id for other in entry)
     )
 
 

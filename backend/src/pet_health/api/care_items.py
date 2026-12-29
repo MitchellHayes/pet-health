@@ -1,4 +1,4 @@
-"""The care items: the shots and meds each dog needs on a schedule."""
+"""The care items: the shots and meds each pet needs on a schedule."""
 
 from datetime import date, datetime
 from typing import Literal
@@ -22,14 +22,14 @@ from pet_health.api.common import (
     check_due,
     check_past,
     find,
-    find_dog,
+    find_pet,
     invalid,
     refuse_taken,
 )
 from pet_health.api.documents import DocumentOut, Paperwork
 from pet_health.care import latest_events, recalculate
 from pet_health.db import reading, writing
-from pet_health.models import CareEvent, CareItem, Dog
+from pet_health.models import CareEvent, CareItem, Pet
 from pet_health.paperwork import record_deleted, writing_files
 from pet_health.rules import Status, status_of, suggest_next_due
 
@@ -58,9 +58,9 @@ class ItemChange(all_required(ItemFields)):
 
 
 class ItemIn(ItemFields):
-    """A new item. Its dog and kind are set once and can't be changed."""
+    """A new item. Its pet and kind are set once and can't be changed."""
 
-    dog_id: Id
+    pet_id: Id
     kind: Kind
     # When it was given before it was added here, if it was. Saved as its first event.
     last_given_on: Day | None = None
@@ -85,7 +85,7 @@ class EventOut(Output):
 
 class ItemOut(Output):
     id: int
-    dog_id: int
+    pet_id: int
     kind: Kind
     name: str
     initial_next_due: date | None
@@ -129,14 +129,14 @@ def _out(session: Session, item: CareItem, today: date) -> ItemOut:
 def list_items(
     sessions: Sessions,
     today: Today,
-    dog_id: FilterId = None,
+    pet_id: FilterId = None,
 ) -> list[ItemOut]:
-    """Of one dog, or of every dog that isn't archived."""
+    """Of one pet, or of every pet that isn't archived."""
     query = select(CareItem).order_by(CareItem.id)
-    if dog_id is not None:
-        query = query.where(CareItem.dog_id == dog_id)
+    if pet_id is not None:
+        query = query.where(CareItem.pet_id == pet_id)
     else:
-        query = query.join(Dog).where(~Dog.archived)
+        query = query.join(Pet).where(~Pet.archived)
     with reading(sessions) as session:
         return [_out(session, item, today) for item in session.scalars(query)]
 
@@ -149,10 +149,10 @@ def add_item(body: ItemIn, request: Request, sessions: Sessions, today: Today) -
     if given is not None and due is not None and due <= given:
         raise invalid("initial_next_due", "Must be after the date it was last given")
     with writing(sessions) as session:
-        find_dog(session, body.dog_id)
+        find_pet(session, body.pet_id)
         # A shot and a med may share a name. One that is no longer tracked still has its own.
         of_kind = select(CareItem.name).where(
-            CareItem.dog_id == body.dog_id, CareItem.kind == body.kind
+            CareItem.pet_id == body.pet_id, CareItem.kind == body.kind
         )
         refuse_taken(body.name, session.scalars(of_kind))
         item = CareItem(**body.model_dump(exclude={"last_given_on"}))

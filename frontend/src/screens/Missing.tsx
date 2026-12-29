@@ -13,11 +13,11 @@ export function NotFound() {
   )
 }
 
-/** The way on from a record or dog that has been deleted. */
-export function SeeDogs() {
+/** The way on from a record or pet that has been deleted. */
+export function SeePets() {
   return (
-    <Link to="/dogs" className="button">
-      See the dogs
+    <Link to="/pets" className="button">
+      See the pets
     </Link>
   )
 }

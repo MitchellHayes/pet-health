@@ -57,7 +57,7 @@ export function daysBetween(from: string, to: string): number {
   return (Date.parse(to) - Date.parse(from)) / DAY_MS
 }
 
-/** How old a dog is: `7 months`, `About 1.5 years`, or empty when there is no birth date. */
+/** How old a pet is: `7 months`, `About 1.5 years`, or empty when there is no birth date. */
 export function age(birthDate: string | null, isEstimate: boolean, today: string): string {
   if (birthDate === null) return ''
   const months = fullMonths(birthDate, today)

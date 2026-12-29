@@ -95,11 +95,11 @@ def _refuse_unseen(session: Session, body: EventIn, what: str = "") -> None:
 
 
 def _find_item(session: Session, body: EventIn) -> CareItem:
-    """The item to log, once its document is known to be for the same dog."""
+    """The item to log, once its document is known to be for the same pet."""
     item = session.get(CareItem, body.care_item_id)
     if item is None:
         raise invalid("care_item_id", "That care item no longer exists")
-    check_document(session, body.document_id, item.dog_id)
+    check_document(session, body.document_id, item.pet_id)
     return item
 
 
@@ -137,13 +137,13 @@ def _recalculate_item(session: Session, item_id: int) -> None:
 @router.get("")
 def list_events(
     sessions: Sessions,
-    dog_id: FilterId = None,
+    pet_id: FilterId = None,
     care_item_id: FilterId = None,
 ) -> list[EventOut]:
     """Newest first."""
     query = select(CareEvent).order_by(CareEvent.given_on.desc(), CareEvent.id.desc())
-    if dog_id is not None:
-        query = query.join(CareItem).where(CareItem.dog_id == dog_id)
+    if pet_id is not None:
+        query = query.join(CareItem).where(CareItem.pet_id == pet_id)
     if care_item_id is not None:
         query = query.where(CareEvent.care_item_id == care_item_id)
     with reading(sessions) as session:
@@ -192,8 +192,8 @@ def change_event(
     _check(body, today)
     with writing_files(sessions, data_dir) as session:
         event = find(session, CareEvent, id, "record")
-        dog_id = session.get_one(CareItem, event.care_item_id).dog_id
-        check_document(session, body.document_id, dog_id)
+        pet_id = session.get_one(CareItem, event.care_item_id).pet_id
+        check_document(session, body.document_id, pet_id)
         old = event.document_id
         for field, value in body.model_dump().items():
             setattr(event, field, value)

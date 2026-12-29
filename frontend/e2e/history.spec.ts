@@ -3,7 +3,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { longDay, shortDay } from '../src/dates.ts'
 import {
   addDocument,
-  addDog,
+  addPet,
   addEvent,
   addItem,
   addVisit,
@@ -33,12 +33,12 @@ async function seedTenYears(request: APIRequestContext) {
   const day = await today(request)
   const last = Number(day.slice(0, 4)) - 1
   const years = Array.from({ length: 10 }, (_, index) => last - index)
-  const dog = await addDog(request)
-  const chew = await addItem(request, { ...monthly, dog_id: dog.id, name: 'Chew' })
+  const pet = await addPet(request)
+  const chew = await addItem(request, { ...monthly, pet_id: pet.id, name: 'Chew' })
   const names = ['Rabies', 'DHPP', 'Lepto', 'Bordetella']
   const vaccines = []
   for (const name of names) {
-    vaccines.push(await addItem(request, { dog_id: dog.id, name, is_rabies: name === 'Rabies' }))
+    vaccines.push(await addItem(request, { pet_id: pet.id, name, is_rabies: name === 'Rabies' }))
   }
   for (const [index, year] of years.entries()) {
     for (let month = 1; month <= 12; month++) {
@@ -48,15 +48,15 @@ async function seedTenYears(request: APIRequestContext) {
     for (const { id } of vaccines) {
       await addEvent(request, { care_item_id: id, given_on: `${year}-10-14`, clinic: 'Elm Street' })
     }
-    await addVisit(request, { dog_id: dog.id, visited_on: `${year}-10-14`, reason: 'Annual exam' })
-    if (index % 2 === 0) await addVisit(request, { dog_id: dog.id, visited_on: `${year}-03-02` })
+    await addVisit(request, { pet_id: pet.id, visited_on: `${year}-10-14`, reason: 'Annual exam' })
+    if (index % 2 === 0) await addVisit(request, { pet_id: pet.id, visited_on: `${year}-03-02` })
   }
-  return { dog, chew, last, years }
+  return { pet, chew, last, years }
 }
 
 test('ten years open quickly, with every record there exactly once', async ({ page, request }) => {
   test.setTimeout(90_000)
-  const { dog, last, years } = await seedTenYears(request)
+  const { pet, last, years } = await seedTenYears(request)
   const records = [
     ...(await list<{ id: number }>(request, '/care-events')).map(({ id }) => `/events/${id}`),
     ...(await list<{ id: number }>(request, '/visits')).map(({ id }) => `/visits/${id}`),
@@ -64,13 +64,13 @@ test('ten years open quickly, with every record there exactly once', async ({ pa
   expect(records).toHaveLength(175)
 
   // The profile stays short, and doses that repeat don't push the rest out.
-  await page.goto(`/dogs/${dog.id}`)
+  await page.goto(`/pets/${pet.id}`)
   const recent = section(page, 'History')
   await expect(recent.getByRole('heading', { level: 3 })).toHaveCount(3)
   await expect(recent).not.toContainText('Chew')
   await recent.getByRole('link', { name: 'See all 175 records' }).click()
 
-  await expect(page).toHaveURL(`/dogs/${dog.id}/history`)
+  await expect(page).toHaveURL(`/pets/${pet.id}/history`)
   await expect(heading(page)).toHaveText("Takumi's history")
   await expect(heading(page)).toBeFocused()
   await expect(page.getByText(`175 records since ${last - 9}`)).toBeVisible()
@@ -98,29 +98,29 @@ test('ten years open quickly, with every record there exactly once', async ({ pa
   }
   expect(found.sort()).toEqual(records)
 
-  await page.goto(`/dogs/${dog.id}/history?show=meds`)
+  await page.goto(`/pets/${pet.id}/history?show=meds`)
   await expect(section(page, 'Chew')).toContainText('Every month, 120 doses, last one')
   await expect(section(page, 'Chew').getByRole('listitem')).toHaveCount(years.length)
   await expect(page.locator('.given-then')).toHaveCount(120)
 
   // Loading and drawing it, with the server's part.
   const started = Date.now()
-  await page.goto(`/dogs/${dog.id}/history`)
+  await page.goto(`/pets/${pet.id}/history`)
   await expect(rows).toHaveCount(10)
   expect(Date.now() - started).toBeLessThan(3_000)
 })
 
 test('a year of doses is one row, which opens to each of them', async ({ page, request }) => {
-  const dog = await addDog(request)
-  const chew = await addItem(request, { ...monthly, dog_id: dog.id, name: 'Chew' })
-  const drops = await addItem(request, { dog_id: dog.id, kind: 'med', name: 'Ear drops' })
+  const pet = await addPet(request)
+  const chew = await addItem(request, { ...monthly, pet_id: pet.id, name: 'Chew' })
+  const drops = await addItem(request, { pet_id: pet.id, kind: 'med', name: 'Ear drops' })
   const year = Number((await today(request)).slice(0, 4)) - 1
   // Two in one month are both counted, and fill one part.
   for (const day of ['01-01', '01-31', '03-01', '12-01']) {
     await addEvent(request, { care_item_id: chew.id, given_on: `${year}-${day}` })
   }
   await addEvent(request, { care_item_id: drops.id, given_on: `${year}-02-02` })
-  await page.goto(`/dogs/${dog.id}/history`)
+  await page.goto(`/pets/${pet.id}/history`)
 
   const doses = page.getByRole('button', { name: '4 doses Chew Last one Dec 1' })
   await expect(doses).toHaveAttribute('aria-expanded', 'false')
@@ -145,8 +145,8 @@ test('a year of doses is one row, which opens to each of them', async ({ page, r
 
 test('vaccines say where they stand, also those that are no longer tracked', async ({ page, request }) => {
   const day = await today(request)
-  const dog = await addDog(request)
-  const add = (name: string, fields = {}) => addItem(request, { dog_id: dog.id, name, ...fields })
+  const pet = await addPet(request)
+  const add = (name: string, fields = {}) => addItem(request, { pet_id: pet.id, name, ...fields })
   const [lyme, dhpp, bordetella, rabies] = [
     await add('Lyme', { active: false }),
     await add('DHPP'),
@@ -164,7 +164,7 @@ test('vaccines say where they stand, also those that are no longer tracked', asy
   await give(bordetella, -371, -6)
   await give(rabies, -10, null)
   for (const days of [-1, -300, -600, -900, -1200]) await give(dhpp, days, days === -1 ? 364 : null)
-  await page.goto(`/dogs/${dog.id}/history?show=vaccines`)
+  await page.goto(`/pets/${pet.id}/history?show=vaccines`)
 
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Rabies', 'Bordetella', 'DHPP', 'Lyme'])
   await expect(section(page, 'Rabies')).toContainText('Date needed')
@@ -183,9 +183,9 @@ test('vaccines say where they stand, also those that are no longer tracked', asy
 })
 
 test('coming back from a record finds the same place', async ({ page, request }) => {
-  const { dog, last } = await seedTenYears(request)
-  const address = `/dogs/${dog.id}/history`
-  await page.goto(`/dogs/${dog.id}`)
+  const { pet, last } = await seedTenYears(request)
+  const address = `/pets/${pet.id}/history`
+  await page.goto(`/pets/${pet.id}`)
   await page.getByRole('link', { name: /^See all/ }).click()
 
   const early = page.getByRole('button', { name: new RegExp(`^${last - 8} `) })
@@ -226,33 +226,33 @@ test('coming back from a record finds the same place', async ({ page, request })
   await page.reload()
   await expect(show(page, 'Visits')).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('link', { name: 'Back to Takumi' }).click()
-  await expect(page).toHaveURL(`/dogs/${dog.id}`)
+  await expect(page).toHaveURL(`/pets/${pet.id}`)
 })
 
 test('a file opened from the history leads back to it', async ({ page, request }) => {
   const day = await today(request)
-  const dog = await addDog(request)
-  const item = await addItem(request, { dog_id: dog.id, name: 'Rabies' })
-  const file = await addDocument(request, dog.id)
+  const pet = await addPet(request)
+  const item = await addItem(request, { pet_id: pet.id, name: 'Rabies' })
+  const file = await addDocument(request, pet.id)
   await addEvent(request, { care_item_id: item.id, given_on: day, document_id: file.id })
-  await page.goto(`/dogs/${dog.id}/history?show=vaccines`)
+  await page.goto(`/pets/${pet.id}/history?show=vaccines`)
   await page.getByRole('link', { name: `Paperwork for Rabies, ${longDay(day)}` }).click()
   await expect(page).toHaveURL(`/documents/${file.id}`)
   await page.getByRole('link', { name: 'Back to the history' }).click()
-  await expect(page).toHaveURL(`/dogs/${dog.id}/history?show=vaccines`)
+  await expect(page).toHaveURL(`/pets/${pet.id}/history?show=vaccines`)
 })
 
 test("a med's name on the profile leads to its doses", async ({ page, request }) => {
   const day = await today(request)
-  const dog = await addDog(request)
+  const pet = await addPet(request)
   for (const name of ['Ant drops', 'Bee drops', 'Chew', 'Heartworm']) {
-    const item = await addItem(request, { ...monthly, dog_id: dog.id, name })
+    const item = await addItem(request, { ...monthly, pet_id: pet.id, name })
     for (let each = 0; each < 5; each++) {
       await addEvent(request, { care_item_id: item.id, given_on: shift(day, -370 * each) })
     }
   }
-  await addItem(request, { ...monthly, dog_id: dog.id, name: 'Not given yet' })
-  await page.goto(`/dogs/${dog.id}`)
+  await addItem(request, { ...monthly, pet_id: pet.id, name: 'Not given yet' })
+  await page.goto(`/pets/${pet.id}`)
   // With nothing but doses that repeat there is no day to show, but it isn't empty.
   await expect(section(page, 'History')).not.toContainText('Nothing logged yet')
   await expect(section(page, 'Meds').getByRole('link', { name: /^Not given yet/ })).toHaveCount(0)
@@ -262,13 +262,13 @@ test("a med's name on the profile leads to its doses", async ({ page, request })
 })
 
 test('with nothing logged there is nothing to pick from', async ({ page, request }) => {
-  const dog = await addDog(request)
-  await addItem(request, { dog_id: dog.id, name: 'Rabies' })
-  await page.goto(`/dogs/${dog.id}/history`)
+  const pet = await addPet(request)
+  await addItem(request, { pet_id: pet.id, name: 'Rabies' })
+  await page.goto(`/pets/${pet.id}/history`)
   await expect(page.getByText('Nothing logged yet')).toBeVisible()
   await expect(page.getByRole('group', { name: 'What to show' })).toHaveCount(0)
 
-  await addVisit(request, { dog_id: dog.id, visited_on: await today(request) })
+  await addVisit(request, { pet_id: pet.id, visited_on: await today(request) })
   await page.reload()
   await expect(page.getByText(/^1 record since/)).toBeVisible()
   await show(page, 'Vaccines').click()
@@ -277,38 +277,38 @@ test('with nothing logged there is nothing to pick from', async ({ page, request
   await expect(page.getByText('No meds logged yet')).toBeVisible()
 })
 
-test('+ on the history logs for that dog, and a dog that is gone says so', async ({ page, request }) => {
-  await addDog(request)
-  const enzo = await addDog(request, { name: 'Enzo' })
-  await page.goto(`/dogs/${enzo.id}/history`)
+test('+ on the history logs for that pet, and a pet that is gone says so', async ({ page, request }) => {
+  await addPet(request)
+  const enzo = await addPet(request, { name: 'Enzo' })
+  await page.goto(`/pets/${enzo.id}/history`)
   await expect(heading(page)).toHaveText("Enzo's history")
   await page.getByRole('link', { name: 'Add a record' }).click()
   await expect(show(page, 'Enzo')).toHaveAttribute('aria-pressed', 'true')
 
   await archive(request, enzo)
-  for (const path of [`/dogs/${enzo.id}`, `/dogs/${enzo.id}/history`, '/dogs/9999/history']) {
+  for (const path of [`/pets/${enzo.id}`, `/pets/${enzo.id}/history`, '/pets/9999/history']) {
     await page.goto(path)
-    await expect(heading(page)).toHaveText('That dog no longer exists')
+    await expect(heading(page)).toHaveText('That pet no longer exists')
   }
 })
 
 test('the history is accessible with everything open', async ({ page, request }) => {
   const day = await today(request)
-  const dog = await addDog(request)
-  const chew = await addItem(request, { ...monthly, dog_id: dog.id, name: 'Chew' })
-  const rabies = await addItem(request, { dog_id: dog.id, name: 'Rabies' })
+  const pet = await addPet(request)
+  const chew = await addItem(request, { ...monthly, pet_id: pet.id, name: 'Chew' })
+  const rabies = await addItem(request, { pet_id: pet.id, name: 'Rabies' })
   for (const days of [-800, -801, -802, -803]) {
     await addEvent(request, { care_item_id: chew.id, given_on: shift(day, days) })
     await addEvent(request, { care_item_id: rabies.id, given_on: shift(day, days), clinic: 'Elm Street' })
   }
-  await addVisit(request, { dog_id: dog.id, visited_on: day, reason: 'Checkup' })
+  await addVisit(request, { pet_id: pet.id, visited_on: day, reason: 'Checkup' })
   for (const each of ['all', 'vaccines', 'meds', 'visits']) {
-    await page.goto(`/dogs/${dog.id}/history?show=${each}`)
+    await page.goto(`/pets/${pet.id}/history?show=${each}`)
     await expect(page.getByRole('group', { name: 'What to show' })).toBeVisible()
     const closed = page.getByRole('button', { expanded: false })
     while ((await closed.count()) > 0) await closed.first().click()
     await expectAccessible(page)
   }
-  await page.goto(`/dogs/${dog.id}/history`)
+  await page.goto(`/pets/${pet.id}/history`)
   await expect(page.locator('.history-day h3')).toHaveText(shortDay(day))
 })

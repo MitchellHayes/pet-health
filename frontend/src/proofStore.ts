@@ -1,10 +1,11 @@
 import { apiBlob, apiFetch, savedChange } from './api'
+import { newerList, newerProof, olderPath } from './olderProof'
 import { originalPath, pagePath, summaryPath } from './paths'
 import { makeStore } from './store'
-import type { DocumentInfo, Dog, Proof } from './types'
+import type { DocumentInfo, Pet, Proof } from './types'
 
 /**
- * Keeps each dog's vaccine proof on the phone, with the summary and the paperwork behind it, for
+ * Keeps each pet's vaccine proof on the phone, with the summary and the paperwork behind it, for
  * where there is no signal.
  *
  * A copy is written whole, into a cache of its own. Everything in it is read back and compared,
@@ -21,12 +22,12 @@ const ENTRY = '/current'
 type Manifest = {
   cache: string
   savedAt: string
-  dogs: Dog[]
+  pets: Pet[]
   /** The SHA-256 of every file in the copy, by its path. */
   files: Record<string, string>
 }
 
-export type SavedCopy = { savedAt: string; dogs: Dog[]; proofs: Record<string, Proof> }
+export type SavedCopy = { savedAt: string; pets: Pet[]; proofs: Record<string, Proof> }
 
 type State = {
   /** The current copy. Undefined until storage has been read, and null if there is none. */
@@ -42,9 +43,9 @@ export const useSavedProof = state.use
 /** The same, outside a component. */
 export const savedProof = state.get
 
-const proofPath = (dogId: number) => `/dogs/${dogId}/vaccine-proof`
+const proofPath = (petId: number) => `/pets/${petId}/vaccine-proof`
 
-/** Each file in a dog's proof, once. */
+/** Each file in a pet's proof, once. */
 export function filesOf(proof: Proof): DocumentInfo[] {
   const all = proof.vaccines.flatMap((each) => each.events).flatMap((each) => each.document ?? [])
   return all.filter((file, at) => all.findIndex((each) => each.id === file.id) === at)
@@ -61,7 +62,7 @@ const damaged = () => new Error("A file wasn't saved whole.")
 async function readManifest(): Promise<Manifest | null> {
   const answer = await caches.match(ENTRY, { cacheName: CURRENT })
   if (!answer) return null
-  const manifest = (await answer.json()) as Manifest
+  const manifest = newerList<Manifest>(await answer.json())
   // Not `open`, which would make an empty one.
   if (!(await caches.has(manifest.cache))) return null
   const cache = await caches.open(manifest.cache)
@@ -69,9 +70,15 @@ async function readManifest(): Promise<Manifest | null> {
   return Object.keys(manifest.files).every((path) => there.has(`/api${path}`)) ? manifest : null
 }
 
+/** Where a file is in the copy, or null if it isn't in it. */
+function placeOf({ files }: Manifest, path: string): string | null {
+  return [path, olderPath(path)].find((each) => Object.hasOwn(files, each)) ?? null
+}
+
 async function readFile(manifest: Manifest, path: string): Promise<Blob | null> {
-  if (!Object.hasOwn(manifest.files, path)) return null
-  const answer = await caches.match(`/api${path}`, { cacheName: manifest.cache })
+  const place = placeOf(manifest, path)
+  if (!place) return null
+  const answer = await caches.match(`/api${place}`, { cacheName: manifest.cache })
   return answer ? answer.blob() : null
 }
 
@@ -79,12 +86,12 @@ async function readCopy(): Promise<SavedCopy | null> {
   const manifest = await readManifest()
   if (!manifest) return null
   const proofs: SavedCopy['proofs'] = {}
-  for (const { id } of manifest.dogs) {
+  for (const { id } of manifest.pets) {
     const file = await readFile(manifest, proofPath(id))
     if (!file) return null
-    proofs[id] = JSON.parse(await file.text()) as Proof
+    proofs[id] = newerProof(JSON.parse(await file.text()))
   }
-  return { savedAt: manifest.savedAt, dogs: manifest.dogs, proofs }
+  return { savedAt: manifest.savedAt, pets: manifest.pets, proofs }
 }
 
 /** A file from the current copy, or null if it isn't in it or can't be read. */
@@ -92,7 +99,7 @@ export async function savedFile(path: string): Promise<Blob | null> {
   try {
     const manifest = await readManifest()
     const file = manifest && (await readFile(manifest, path))
-    return file && (await digest(file)) === manifest.files[path] ? file : null
+    return file && (await digest(file)) === manifest.files[placeOf(manifest, path)!] ? file : null
   } catch {
     return null
   }
@@ -100,7 +107,7 @@ export async function savedFile(path: string): Promise<Blob | null> {
 
 async function makeCopy(): Promise<SavedCopy> {
   if (!globalThis.caches) throw new Error("This browser doesn't let the app save files.")
-  const dogs = await apiFetch<Dog[]>('/dogs')
+  const pets = await apiFetch<Pet[]>('/pets')
   const older = await readManifest()
   const name = `${COPY}${Date.now()}-${Math.random().toString(36).slice(2)}`
   const files: Manifest['files'] = {}
@@ -125,7 +132,7 @@ async function makeCopy(): Promise<SavedCopy> {
       await keep(path, blob, found)
     }
 
-    for (const { id } of dogs) {
+    for (const { id } of pets) {
       const proof = await apiFetch<Proof>(proofPath(id))
       const text = new Blob([JSON.stringify(proof)], { type: 'application/json' })
       await keep(proofPath(id), text, await digest(text))
@@ -137,7 +144,7 @@ async function makeCopy(): Promise<SavedCopy> {
       }
     }
 
-    const manifest: Manifest = { cache: name, savedAt: new Date().toISOString(), dogs, files }
+    const manifest: Manifest = { cache: name, savedAt: new Date().toISOString(), pets, files }
     const current = await caches.open(CURRENT)
     // From here on this is the copy that counts.
     await current.put(ENTRY, Response.json(manifest))
@@ -188,7 +195,7 @@ async function run(): Promise<void> {
 }
 
 /**
- * Saves every dog's proof. It never rejects: how it went is in `useSavedProof`. Asked again while
+ * Saves every pet's proof. It never rejects: how it went is in `useSavedProof`. Asked again while
  * it is busy, it starts over afterwards, because it may have missed what just changed.
  */
 export function sync(): Promise<void> {

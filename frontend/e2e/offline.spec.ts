@@ -8,7 +8,7 @@ import type { APIRequestContext, BrowserContext, Page } from '@playwright/test'
 
 import {
   addDocument,
-  addDog,
+  addPet,
   addEvent,
   addItem,
   expect,
@@ -28,21 +28,21 @@ const NOTE = "You're offline, so nothing can be saved."
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const rabies = (page: Page) => page.getByRole('region', { name: 'Rabies' })
-const isFor = (page: Page, dog: string) =>
-  expect(page.getByRole('heading', { level: 1 })).toHaveText(`${dog}, vaccine proof`)
+const isFor = (page: Page, pet: string) =>
+  expect(page.getByRole('heading', { level: 1 })).toHaveText(`${pet}, vaccine proof`)
 const line = (page: Page) => page.locator('.saved-line')
 const tab = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name })
 const isSaved = (page: Page) => expect(line(page)).toContainText(/^Saved offline, updated \w+ \d+ at /)
 
-/** Two dogs, each with a rabies certificate. Takumi's is due in ten days. */
+/** Two pets, each with a rabies certificate. Takumi's is due in ten days. */
 async function seed(request: APIRequestContext) {
   const day = await today(request)
-  const dogs = []
+  const pets = []
   for (const [name, due] of [['Takumi', 10], ['Enzo', 500]] as const) {
-    const dog = await addDog(request, { name })
-    const item = await addItem(request, { dog_id: dog.id, name: 'Rabies', is_rabies: true })
-    const file = await addDocument(request, dog.id, `${name}.pdf`, pdf(2, name))
+    const pet = await addPet(request, { name })
+    const item = await addItem(request, { pet_id: pet.id, name: 'Rabies', is_rabies: true })
+    const file = await addDocument(request, pet.id, `${name}.pdf`, pdf(2, name))
     const event = await addEvent(request, {
       care_item_id: item.id,
       given_on: shift(day, -5),
@@ -50,9 +50,9 @@ async function seed(request: APIRequestContext) {
       tag_number: `T-${name}`,
       document_id: file.id,
     })
-    dogs.push({ dog, item, file, event })
+    pets.push({ pet, item, file, event })
   }
-  return { day, takumi: dogs[0], enzo: dogs[1] }
+  return { day, takumi: pets[0], enzo: pets[1] }
 }
 
 /** Opens proof, waits until it is saved, and cuts the connection. */
@@ -62,13 +62,13 @@ async function saveThenCut(page: Page, context: BrowserContext) {
   await context.setOffline(true)
 }
 
-test('proof, summary and certificate open offline, for both dogs', async ({ page, context, request }) => {
+test('proof, summary and certificate open offline, for both pets', async ({ page, context, request }) => {
   await seed(request)
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).not.toBeEmpty()
   await saveThenCut(page, context)
   for (const name of ['Enzo', 'Takumi']) {
-    await page.getByRole('navigation', { name: 'Choose a dog' }).getByRole('link', { name }).click()
+    await page.getByRole('navigation', { name: 'Choose a pet' }).getByRole('link', { name }).click()
     await isFor(page, name)
     await expect(rabies(page)).toContainText(`Tag numberT-${name}`)
     await isSaved(page)
@@ -199,7 +199,7 @@ test('a full phone says that it is not saved, and can try again', async ({ page,
 
 test('offline, nothing can be saved, and typing stays', async ({ page, context, request }) => {
   const { takumi } = await seed(request)
-  await page.goto(`/add?type=shot&dog=${takumi.dog.id}&item=${takumi.item.id}`)
+  await page.goto(`/add?type=shot&pet=${takumi.pet.id}&item=${takumi.item.id}`)
   await page.getByLabel('Tag number').fill('T-9')
   await expect(button(page, 'Save vaccine')).toBeEnabled()
   await context.setOffline(true)
@@ -220,7 +220,7 @@ test('it finds out by itself that the server is gone, and back', async ({ page, 
   await page.goto('/')
   await expect(page.getByText(NOTE)).toHaveCount(0)
   await page.route('**/api/**', (route) => route.abort())
-  await tab(page, 'Dogs').click()
+  await tab(page, 'Pets').click()
   await expect(page.getByText(NOTE)).toBeVisible()
   await page.unroute('**/api/**')
   await expect(page.getByText(NOTE)).toHaveCount(0, { timeout: 8000 })
@@ -233,7 +233,7 @@ test('Today and a profile say they need a connection, and lead to proof', async 
 }) => {
   await seed(request)
   await saveThenCut(page, context)
-  for (const name of ['Today', 'Dogs']) {
+  for (const name of ['Today', 'Pets']) {
     await tab(page, name).click()
     await expect(page.getByText('This screen needs a connection.')).toBeVisible()
     await expectAccessible(page)
@@ -288,7 +288,8 @@ test.describe('opened again with no connection', () => {
     // Only the server leads back to the app. The worker would have left the address as it was.
     await expect(page).toHaveURL('/')
     const missing = await page.goto('/api/no-such-thing')
-    expect(missing!.status()).toBe(404)
+    // Its own answer to a request that isn't the app's.
+    expect(missing!.status()).toBe(410)
   })
 
   test('a new version waits until the old one is closed', async ({ browser }) => {
@@ -352,7 +353,7 @@ test.describe('opened again with no connection', () => {
 
 test('a record left half filled can be continued after a restart', async ({ page, context, request }) => {
   const { takumi } = await seed(request)
-  await page.goto(`/add?type=shot&dog=${takumi.dog.id}&item=${takumi.item.id}`)
+  await page.goto(`/add?type=shot&pet=${takumi.pet.id}&item=${takumi.item.id}`)
   await page.getByLabel('Tag number').fill('T-9')
   await page
     .locator('input[type=file]')
@@ -381,7 +382,7 @@ test('a record left half filled can be continued after a restart', async ({ page
 
 test('a record left half filled can be discarded', async ({ page, request }) => {
   const { takumi } = await seed(request)
-  await page.goto(`/add?type=visit&dog=${takumi.dog.id}`)
+  await page.goto(`/add?type=visit&pet=${takumi.pet.id}`)
   await page.getByLabel('Reason').fill('Checkup')
   await page.goto('/')
   await button(page, 'Discard').click()
@@ -389,11 +390,11 @@ test('a record left half filled can be discarded', async ({ page, request }) => 
   await page.reload()
   await expect(heading(page)).not.toBeEmpty()
   await expect(button(page, 'Continue')).toHaveCount(0)
-  await page.goto(`/add?type=visit&dog=${takumi.dog.id}`)
+  await page.goto(`/add?type=visit&pet=${takumi.pet.id}`)
   await expect(page.getByLabel('Reason')).toHaveValue('')
 })
 
-test('a certificate opens offline with its dog', async ({ page, request }) => {
+test('a certificate opens offline with its pet', async ({ page, request }) => {
   const { takumi } = await seed(request)
   await page.goto('/proof')
   await isSaved(page)

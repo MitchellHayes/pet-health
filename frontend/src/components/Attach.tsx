@@ -32,13 +32,13 @@ type Upload = { file: File; part: number; error?: Error }
  * that saving stays fast and loading the page again doesn't lose it.
  */
 export function Attach({
-  dogId,
+  petId,
   value,
   onChange,
   onBusy,
   children,
 }: {
-  dogId: number
+  petId: number
   value: FileValues
   onChange(next: FileValues): void
   /** Hears when an upload starts and ends. Saving has to wait for it. */
@@ -63,7 +63,7 @@ export function Attach({
     change.current = onChange
   })
   const isUploading = current !== null && !current.error
-  const { data } = useLoad<DocumentInfo[]>(attached ? null : `/documents?dog_id=${dogId}`)
+  const { data } = useLoad<DocumentInfo[]>(attached ? null : `/documents?pet_id=${petId}`)
   const others = data ?? []
 
   useEffect(() => {
@@ -73,22 +73,22 @@ export function Attach({
     // `onBusy` may be a new function each time, which changes nothing.
   }, [isUploading])
 
-  // What is still on its way belongs to this dog and this form.
+  // What is still on its way belongs to this pet and this form.
   useEffect(() => {
     return () => {
       abort.current?.abort()
       setCurrent(null)
       setChoosing(false)
     }
-  }, [dogId])
+  }, [petId])
 
-  // One dog's paperwork must not be saved for the other. Before the screen is drawn, so that
+  // One pet's paperwork must not be saved for another. Before the screen is drawn, so that
   // nobody sees or saves it.
   useLayoutEffect(() => {
-    if (!attached || attached.dog_id === dogId) return
+    if (!attached || attached.pet_id === petId) return
     change.current({ document: null, uploaded: false })
-    message.show('The attached file was removed, because it belongs to the other dog.')
-  }, [attached, dogId, message])
+    message.show('The attached file was removed, because it belongs to another pet.')
+  }, [attached, petId, message])
 
   // What was pressed goes away when this changes, and focus would be lost with it.
   const view = attached ? 'attached' : isUploading ? 'uploading' : current ? 'failed' : 'empty'
@@ -109,7 +109,7 @@ export function Attach({
     try {
       const uploaded = await upload(
         file,
-        dogId,
+        petId,
         (part) => !controller.signal.aborted && setCurrent({ file, part }),
         controller.signal,
       )

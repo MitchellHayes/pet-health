@@ -1,9 +1,9 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 
-import type { Dog } from '../src/types.ts'
+import type { Pet } from '../src/types.ts'
 import {
   addDocument,
-  addDog,
+  addPet,
   addEvent,
   addItem,
   expect,
@@ -22,10 +22,10 @@ test.beforeEach(({ request }) => reset(request))
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const heading = (page: Page) => page.getByRole('heading', { level: 1 })
 const rabies = (page: Page) => page.getByRole('region', { name: 'Rabies' })
-const isFor = (page: Page, dog: string) => expect(heading(page)).toHaveText(`${dog}, vaccine proof`)
+const isFor = (page: Page, pet: string) => expect(heading(page)).toHaveText(`${pet}, vaccine proof`)
 /** When it was given and its tag number, for each record. */
 const record = (page: Page) => rabies(page).locator('dl')
-const others = (page: Page) => page.getByRole('navigation', { name: 'Choose a dog' })
+const others = (page: Page) => page.getByRole('navigation', { name: 'Choose a pet' })
 const header = (page: Page) => page.locator('.proof-header')
 const row = (page: Page, name: string) =>
   page.getByRole('region', { name: 'Other vaccines' }).getByRole('listitem').filter({ hasText: name })
@@ -45,10 +45,10 @@ const filled = (page: Page) =>
 type State = { given?: number; due?: number }
 
 /** A vaccine given and due so many days from today. */
-async function vaccine(request: APIRequestContext, dog: Dog, name: string, { given, due }: State) {
+async function vaccine(request: APIRequestContext, pet: Pet, name: string, { given, due }: State) {
   const day = await today(request)
   const next = due === undefined ? null : shift(day, due)
-  const fields = { dog_id: dog.id, name, is_rabies: name === 'Rabies' }
+  const fields = { pet_id: pet.id, name, is_rabies: name === 'Rabies' }
   if (given === undefined) return addItem(request, { ...fields, initial_next_due: next })
   const item = await addItem(request, fields)
   await addEvent(request, {
@@ -72,11 +72,11 @@ const STATES: [name: string, state: State, mark: string, words: (due: string) =>
 
 for (const [name, state, mark, words, other, isRed = false] of STATES) {
   test(`${name}, in words and with a mark`, async ({ page, request }) => {
-    const dog = await addDog(request)
-    await vaccine(request, dog, 'Rabies', state)
-    await vaccine(request, dog, 'Lyme', state)
+    const pet = await addPet(request)
+    await vaccine(request, pet, 'Rabies', state)
+    await vaccine(request, pet, 'Lyme', state)
     const due = said(shift(await today(request), state.due ?? 0))
-    await page.goto(`/proof/${dog.id}`)
+    await page.goto(`/proof/${pet.id}`)
 
     await expect(rabies(page).locator('.rabies p').first()).toHaveText(words(due))
     await expect(rabies(page).locator(`.status-mark.${mark}`)).toBeVisible()
@@ -95,8 +95,8 @@ for (const [name, state, mark, words, other, isRed = false] of STATES) {
 }
 
 test('with nothing tracked it says so', async ({ page, request }) => {
-  const dog = await addDog(request)
-  await page.goto(`/proof/${dog.id}`)
+  const pet = await addPet(request)
+  await page.goto(`/proof/${pet.id}`)
   await expect(rabies(page)).toContainText("Rabies isn't tracked")
   await expect(page.getByText('None are tracked')).toBeVisible()
   await expectAccessible(page)
@@ -104,11 +104,11 @@ test('with nothing tracked it says so', async ({ page, request }) => {
 
 test('two rabies events on one day show both tags and certificates', async ({ page, request }) => {
   const day = await today(request)
-  const dog = await addDog(request)
-  const { id: care_item_id } = await addItem(request, { dog_id: dog.id, name: 'Rabies', is_rabies: true })
+  const pet = await addPet(request)
+  const { id: care_item_id } = await addItem(request, { pet_id: pet.id, name: 'Rabies', is_rabies: true })
   const files = [
-    await addDocument(request, dog.id, 'first.pdf', pdf(1, 'First')),
-    await addDocument(request, dog.id, 'second.pdf', pdf(2, 'Second')),
+    await addDocument(request, pet.id, 'first.pdf', pdf(1, 'First')),
+    await addDocument(request, pet.id, 'second.pdf', pdf(2, 'Second')),
   ]
   for (const [index, tag_number] of ['T-1', 'T-2'].entries()) {
     const next_due_as_printed = shift(day, 700 + index)
@@ -116,7 +116,7 @@ test('two rabies events on one day show both tags and certificates', async ({ pa
     await addEvent(request, { care_item_id, given_on: day, tag_number, next_due_as_printed, document_id })
   }
   await addEvent(request, { care_item_id, given_on: day, tag_number: 'T-3' })
-  await page.goto(`/proof/${dog.id}`)
+  await page.goto(`/proof/${pet.id}`)
 
   // The earliest is the one to act on.
   await expect(rabies(page)).toContainText(said(shift(day, 700)))
@@ -137,13 +137,13 @@ test('two rabies events on one day show both tags and certificates', async ({ pa
 
 test('one certificate has the filled button, and a missing tag number is said', async ({ page, request }) => {
   const day = await today(request)
-  const dog = await addDog(request)
-  const { id: care_item_id } = await addItem(request, { dog_id: dog.id, name: 'Rabies', is_rabies: true })
-  const old = await addDocument(request, dog.id, 'old.pdf', pdf(1, 'Old'))
+  const pet = await addPet(request)
+  const { id: care_item_id } = await addItem(request, { pet_id: pet.id, name: 'Rabies', is_rabies: true })
+  const old = await addDocument(request, pet.id, 'old.pdf', pdf(1, 'Old'))
   await addEvent(request, { care_item_id, given_on: shift(day, -400), tag_number: 'T-OLD', document_id: old.id })
-  const file = await addDocument(request, dog.id)
+  const file = await addDocument(request, pet.id)
   await addEvent(request, { care_item_id, given_on: day, document_id: file.id })
-  await page.goto(`/proof/${dog.id}`)
+  await page.goto(`/proof/${pet.id}`)
   await expect(page.getByText(/^Saved offline/)).toBeVisible()
   // The one before it is history.
   await expect(record(page)).toHaveText([`Given${said(day)}Tag numberNone`])
@@ -155,11 +155,11 @@ const WIDTHS = [320, 344, 360, 375, 390, 402, 412, 430, 440]
 
 test('the rabies date stays on one line, however large the text', async ({ page, request }) => {
   const day = await today(request)
-  const dog = await addDog(request)
-  const { id: care_item_id } = await addItem(request, { dog_id: dog.id, name: 'Rabies', is_rabies: true })
+  const pet = await addPet(request)
+  const { id: care_item_id } = await addItem(request, { pet_id: pet.id, name: 'Rabies', is_rabies: true })
   for (const [index, due] of ['11-28', '09-30', '05-28'].map((end) => `${Number(day.slice(0, 4)) + 3}-${end}`).entries()) {
     await addEvent(request, { care_item_id, given_on: shift(day, index - 5), next_due_as_printed: due })
-    await page.goto(`/proof/${dog.id}`)
+    await page.goto(`/proof/${pet.id}`)
     const date = rabies(page).locator('.rabies-main')
     await expect(date).toHaveText(said(due))
     for (const [width, text] of WIDTHS.flatMap((each) => [100, 130, 200].map((size) => [each, size]))) {
@@ -176,12 +176,12 @@ test('the rabies date stays on one line, however large the text', async ({ page,
 })
 
 test('the other vaccines are rows on the page itself, with their paperwork', async ({ page, request }) => {
-  const dog = await addDog(request)
-  const { id: care_item_id } = await vaccine(request, dog, 'Lyme', { given: -90, due: 200 })
-  await vaccine(request, dog, 'DHPP', { given: -5, due: 300 })
-  const file = await addDocument(request, dog.id, 'lyme.pdf')
+  const pet = await addPet(request)
+  const { id: care_item_id } = await vaccine(request, pet, 'Lyme', { given: -90, due: 200 })
+  await vaccine(request, pet, 'DHPP', { given: -5, due: 300 })
+  const file = await addDocument(request, pet.id, 'lyme.pdf')
   await addEvent(request, { care_item_id, given_on: await today(request), document_id: file.id })
-  await page.goto(`/proof/${dog.id}`)
+  await page.goto(`/proof/${pet.id}`)
   for (const name of ['Lyme', 'DHPP']) {
     expect((await row(page, name).boundingBox())!.height).toBeGreaterThanOrEqual(62)
   }
@@ -191,9 +191,9 @@ test('the other vaccines are rows on the page itself, with their paperwork', asy
 })
 
 test('a summary that did not load can be tried again, without a filled button', async ({ page, request }) => {
-  const dog = await addDog(request)
+  const pet = await addPet(request)
   await page.route('**/vaccine-summary.pdf', (route) => route.abort())
-  await page.goto(`/proof/${dog.id}`)
+  await page.goto(`/proof/${pet.id}`)
   const problem = page.locator('.card', { has: page.getByRole('alert') })
   await expect(problem).toContainText("Couldn't load the summary.")
   await expect(problem.getByRole('button', { name: 'Try again' })).toHaveClass(/secondary/)
@@ -201,9 +201,9 @@ test('a summary that did not load can be tried again, without a filled button', 
 })
 
 test('a missing certificate can be added from here', async ({ page, request }) => {
-  const dog = await addDog(request)
-  await vaccine(request, dog, 'Rabies', { given: -5, due: 300 })
-  await page.goto(`/proof/${dog.id}`)
+  const pet = await addPet(request)
+  await vaccine(request, pet, 'Rabies', { given: -5, due: 300 })
+  await page.goto(`/proof/${pet.id}`)
   await expect(page.getByText('No certificate attached')).toBeVisible()
   await expect(button(page, 'Show rabies certificate')).toHaveCount(0)
   await page.getByRole('link', { name: 'Add it' }).click()
@@ -221,7 +221,7 @@ for (const [theme, page_, bar, chosen, header_, text] of [
   ['dark', 'rgb(0, 0, 0)', 'rgb(17, 23, 22)', 'rgb(35, 45, 43)', 'rgb(74, 49, 21)', 'rgb(240, 244, 242)'],
 ] as const) {
   test(`it is ${theme} when the app is`, async ({ page, request }) => {
-    await addDog(request)
+    await addPet(request)
     // The choice in the app wins over the phone's.
     await page.emulateMedia({ colorScheme: theme === 'light' ? 'dark' : 'light' })
     await page.addInitScript((value) => localStorage.setItem('theme', value), theme)
@@ -235,9 +235,9 @@ for (const [theme, page_, bar, chosen, header_, text] of [
   })
 }
 
-test('it opens on the dog that was shown last', async ({ page, request }) => {
-  await addDog(request)
-  const enzo = await addDog(request, { name: 'Enzo' })
+test('it opens on the pet that was shown last', async ({ page, request }) => {
+  await addPet(request)
+  const enzo = await addPet(request, { name: 'Enzo' })
   await page.goto('/proof')
   await isFor(page, 'Takumi')
   await others(page).getByRole('link', { name: 'Switch to Enzo' }).click()
@@ -247,9 +247,9 @@ test('it opens on the dog that was shown last', async ({ page, request }) => {
   await expect(page).toHaveURL(`/proof/${enzo.id}`)
 })
 
-test('the name of the other dog leads to it, and Back leaves proof', async ({ page, request }) => {
-  await addDog(request)
-  await addDog(request, { name: 'Enzo' })
+test('the name of the other pet leads to it, and Back leaves proof', async ({ page, request }) => {
+  await addPet(request)
+  await addPet(request, { name: 'Enzo' })
   await page.goto('/')
   await page.getByRole('link', { name: 'Proof' }).click()
   await isFor(page, 'Takumi')
@@ -262,46 +262,46 @@ test('the name of the other dog leads to it, and Back leaves proof', async ({ pa
   await expect(page).toHaveURL('/')
 })
 
-test('with one dog there is nothing to choose', async ({ page, request }) => {
-  await addDog(request)
+test('with one pet there is nothing to choose', async ({ page, request }) => {
+  await addPet(request)
   await page.goto('/proof')
   await isFor(page, 'Takumi')
   await expect(others(page)).toHaveCount(0)
 })
 
-test("the header is in the dog's color, up to the edges", async ({ page, request }) => {
+test("the header is in the pet's color, up to the edges", async ({ page, request }) => {
   for (const [name, color] of [
     ['Takumi', 'rgb(255, 179, 107)'],
     ['Enzo', 'rgb(217, 181, 162)'],
     ['Momo', 'rgb(213, 235, 231)'],
   ]) {
-    const dog = await addDog(request, { name })
-    await page.goto(`/proof/${dog.id}`)
+    const pet = await addPet(request, { name })
+    await page.goto(`/proof/${pet.id}`)
     await isFor(page, name)
     await expect(header(page)).toHaveCSS('background-color', color)
     await expect(header(page)).toContainText('Mixed, male')
     const box = (await header(page).boundingBox())!
     expect(box).toMatchObject({ x: 0, y: 0, width: 390 })
     // The face stays inside it.
-    const face = (await header(page).locator('.dog-face').boundingBox())!
+    const face = (await header(page).locator('.pet-face').boundingBox())!
     expect(face.y + face.height).toBeLessThanOrEqual(box.y + box.height)
     await expectAccessible(page)
   }
 })
 
-test("a dog whose proof is still loading never shows another dog's", async ({ page, request }) => {
-  const dog = await addDog(request)
-  const enzo = await addDog(request, { name: 'Enzo' })
-  await vaccine(request, dog, 'Lyme', { given: -5, due: 200 })
+test("a pet whose proof is still loading never shows another pet's", async ({ page, request }) => {
+  const pet = await addPet(request)
+  const enzo = await addPet(request, { name: 'Enzo' })
+  await vaccine(request, pet, 'Lyme', { given: -5, due: 200 })
   // Nothing is saved on the phone, so the answer is all there is.
   await page.route('**/vaccine-summary.pdf', (route) => route.abort())
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
-  await page.route(`**/dogs/${enzo.id}/vaccine-proof`, async (route) => {
+  await page.route(`**/pets/${enzo.id}/vaccine-proof`, async (route) => {
     await held
     await route.continue()
   })
-  await page.goto(`/proof/${dog.id}`)
+  await page.goto(`/proof/${pet.id}`)
   await expect(row(page, 'Lyme')).toBeVisible()
   await others(page).getByRole('link', { name: 'Switch to Enzo' }).click()
   await isFor(page, 'Enzo')
@@ -312,7 +312,7 @@ test("a dog whose proof is still loading never shows another dog's", async ({ pa
 })
 
 test('that it is saved is announced, in the element that was there before', async ({ page, request }) => {
-  await addDog(request)
+  await addPet(request)
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
   await page.route('**/vaccine-summary.pdf', async (route) => {
@@ -329,9 +329,9 @@ test('that it is saved is announced, in the element that was there before', asyn
 })
 
 test('an error stands out from the white page', async ({ page, request }) => {
-  const dog = await addDog(request)
+  const pet = await addPet(request)
   await page.route('**/vaccine-proof', (route) => route.abort())
-  await page.goto(`/proof/${dog.id}`)
+  await page.goto(`/proof/${pet.id}`)
   await isFor(page, 'Takumi')
   await expect(page.locator('.card', { has: page.getByRole('alert') })).toHaveCSS(
     'background-color',
@@ -343,8 +343,8 @@ test('an error stands out from the white page', async ({ page, request }) => {
 
 test('the summary is shared, or downloaded', async ({ page, request }) => {
   const day = await today(request)
-  const dog = await addDog(request)
-  await page.goto(`/proof/${dog.id}`)
+  const pet = await addPet(request)
+  await page.goto(`/proof/${pet.id}`)
   // Once a new copy is saved, the summary is read again. A click in that moment would be lost.
   await page.waitForLoadState('networkidle')
   const download = page.waitForEvent('download')
@@ -352,10 +352,10 @@ test('the summary is shared, or downloaded', async ({ page, request }) => {
   expect((await download).suggestedFilename()).toBe(`Takumi vaccine summary ${day}.pdf`)
 })
 
-test('a dog that is gone says so, and with no dogs there is setup', async ({ page, request }) => {
-  await addDog(request)
+test('a pet that is gone says so, and with no pets there is setup', async ({ page, request }) => {
+  await addPet(request)
   await page.goto('/proof/999999')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('That dog no longer exists')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('That pet no longer exists')
   await reset(request)
   await page.goto('/proof')
   await expect(page).toHaveURL('/setup')
@@ -363,24 +363,24 @@ test('a dog that is gone says so, and with no dogs there is setup', async ({ pag
 
 test('it is well built, with the longest names and with the usual ones', async ({ page, request }) => {
   const long = await seedLong(request)
-  await page.goto(`/proof/${long.dog.id}`)
+  await page.goto(`/proof/${long.pet.id}`)
   await expect(button(page, 'Share vaccine summary')).toBeEnabled()
   await expectAccessible(page)
   await expectWellBuilt(page)
 
   await reset(request)
-  const dog = await addDog(request)
-  await addDog(request, { name: 'Enzo' })
-  const item = await vaccine(request, dog, 'Rabies', { given: -5, due: 900 })
-  const file = await addDocument(request, dog.id)
+  const pet = await addPet(request)
+  await addPet(request, { name: 'Enzo' })
+  const item = await vaccine(request, pet, 'Rabies', { given: -5, due: 900 })
+  const file = await addDocument(request, pet.id)
   const given_on = await today(request)
   const next_due_as_printed = shift(given_on, 900)
   await addEvent(request, { care_item_id: item.id, given_on, next_due_as_printed, tag_number: '00-000', document_id: file.id })
-  await vaccine(request, dog, 'DHPP', { given: -5, due: 300 })
-  const bordetella = await vaccine(request, dog, 'Bordetella', { given: -400, due: -6 })
+  await vaccine(request, pet, 'DHPP', { given: -5, due: 300 })
+  const bordetella = await vaccine(request, pet, 'Bordetella', { given: -400, due: -6 })
   await addEvent(request, { care_item_id: bordetella.id, given_on: shift(given_on, -380), next_due_as_printed: shift(given_on, -6), document_id: file.id })
-  await vaccine(request, dog, 'Leptospirosis', {})
-  await page.goto(`/proof/${dog.id}`)
+  await vaccine(request, pet, 'Leptospirosis', {})
+  await page.goto(`/proof/${pet.id}`)
   await expect(button(page, 'Share vaccine summary')).toBeEnabled()
   await page.setViewportSize({ width: 390, height: 1000 })
   await page.screenshot({ path: test.info().outputPath('proof.png') })

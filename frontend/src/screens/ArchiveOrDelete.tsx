@@ -6,21 +6,21 @@ import { LoadError } from '../components/LoadError'
 import { Modal } from '../components/Modal'
 import { deleteOnce } from '../forms/deleteOnce'
 import { FormProblem, type Submit, useSubmit } from '../forms/useSubmit'
-import type { CareEvent, CareItem, DocumentInfo, Dog, Visit, Weight } from '../types'
+import type { CareEvent, CareItem, DocumentInfo, Pet, Visit, Weight } from '../types'
 import { useLoad } from '../useLoad'
 import { count, join } from '../words'
 
-/** Puts a dog in the archive, or takes it out. Nothing else about it changes. */
+/** Puts a pet in the archive, or takes it out. Nothing else about it changes. */
 export const setArchived = (id: number, archived: boolean) =>
-  send<Dog>('PUT', `/dogs/${id}/archived`, { archived })
+  send<Pet>('PUT', `/pets/${id}/archived`, { archived })
 
-type Props = { dog: Dog; reload(): Promise<unknown>; onDone(text: string): void }
+type Props = { pet: Pet; reload(): Promise<unknown>; onDone(text: string): void }
 
-/** Under a dog's form. A dog is archived first, and only from there can it be deleted. */
+/** Under a pet's form. A pet is archived first, and only from there can it be deleted. */
 export function ArchiveOrDelete(props: Props) {
   // Here, because a refusal can swap one button for the other and still has to be explained.
   const submit = useSubmit()
-  const Choice = props.dog.archived ? DeleteDog : ArchiveDog
+  const Choice = props.pet.archived ? DeletePet : ArchivePet
   return (
     <div ref={submit.ref} className="form delete-record">
       <FormProblem submit={submit} />
@@ -29,26 +29,26 @@ export function ArchiveOrDelete(props: Props) {
   )
 }
 
-function ArchiveDog({ dog, submit, onDone }: Props & { submit: Submit }) {
+function ArchivePet({ pet, submit, onDone }: Props & { submit: Submit }) {
   const [asking, setAsking] = useState(false)
 
   function archive() {
     setAsking(false)
     void submit.run(
-      () => setArchived(dog.id, true),
-      () => onDone(`Archived ${dog.name}`),
+      () => setArchived(pet.id, true),
+      () => onDone(`Archived ${pet.name}`),
     )
   }
 
   return (
     <>
       <button type="button" className="button quiet" disabled={submit.blocked} onClick={() => setAsking(true)}>
-        Archive {dog.name}
+        Archive {pet.name}
       </button>
       {asking && (
         <ConfirmDialog
-          title={`Archive ${dog.name}?`}
-          text="You will no longer see this dog or its reminders, and its proof is no longer saved offline. Nothing is deleted, and you can restore it in Settings."
+          title={`Archive ${pet.name}?`}
+          text="You will no longer see this pet or its reminders, and its proof is no longer saved offline. Nothing is deleted, and you can restore it in Settings."
           confirmLabel="Archive"
           isSafe
           onConfirm={archive}
@@ -59,14 +59,14 @@ function ArchiveDog({ dog, submit, onDone }: Props & { submit: Submit }) {
   )
 }
 
-function DeleteDog({ dog, submit, reload, onDone }: Props & { submit: Submit }) {
+function DeletePet({ pet, submit, reload, onDone }: Props & { submit: Submit }) {
   const [asking, setAsking] = useState(false)
-  const ofDog = `?dog_id=${dog.id}`
-  const items = useLoad<CareItem[]>(`/care-items${ofDog}`)
-  const events = useLoad<CareEvent[]>(`/care-events${ofDog}`)
-  const visits = useLoad<Visit[]>(`/visits${ofDog}`)
-  const weights = useLoad<Weight[]>(`/weights${ofDog}`)
-  const files = useLoad<DocumentInfo[]>(`/documents${ofDog}`)
+  const ofPet = `?pet_id=${pet.id}`
+  const items = useLoad<CareItem[]>(`/care-items${ofPet}`)
+  const events = useLoad<CareEvent[]>(`/care-events${ofPet}`)
+  const visits = useLoad<Visit[]>(`/visits${ofPet}`)
+  const weights = useLoad<Weight[]>(`/weights${ofPet}`)
+  const files = useLoad<DocumentInfo[]>(`/documents${ofPet}`)
 
   const failed = [items, events, visits, weights, files].find((each) => each.error)
   if (failed) return <LoadError error={failed.error!} reload={failed.reload} />
@@ -91,26 +91,26 @@ function DeleteDog({ dog, submit, reload, onDone }: Props & { submit: Submit }) 
     void submit.run(
       async () => {
         try {
-          await deleteOnce(`/dogs/${dog.id}`)
+          await deleteOnce(`/pets/${pet.id}`)
         } catch (error) {
           // It has been restored since. Reloading offers to archive it instead.
           if (isConflict(error)) await reload()
           throw error
         }
       },
-      () => onDone(`Deleted ${dog.name}`),
+      () => onDone(`Deleted ${pet.name}`),
     )
   }
 
   return (
     <>
       <button type="button" className="button danger" disabled={submit.blocked} onClick={() => setAsking(true)}>
-        Delete {dog.name}
+        Delete {pet.name}
       </button>
       {asking && (
         <TypeName
-          name={dog.name}
-          text={`${total === 0 ? 'Nothing was logged for this dog.' : `${what} ${total === 1 ? 'goes' : 'go'} too.`} This can't be undone.`}
+          name={pet.name}
+          text={`${total === 0 ? 'Nothing was logged for this pet.' : `${what} ${total === 1 ? 'goes' : 'go'} too.`} This can't be undone.`}
           onConfirm={remove}
           onCancel={() => setAsking(false)}
         />
@@ -125,7 +125,7 @@ const isSame = (typed: string, name: string) => {
   return plain(typed) === plain(name)
 }
 
-/** Asks for the dog's name, because a stray tap must not be enough. */
+/** Asks for the pet's name, because a stray tap must not be enough. */
 function TypeName({
   name,
   text,

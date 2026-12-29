@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError, apiFetch, send, SessionExpiredError, UnreachableError } from './api'
+import { VERSION } from './version'
 
 function stubFetch(response: Response) {
   const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(response)
@@ -34,7 +35,7 @@ describe('apiFetch', () => {
 
     await expect(apiFetch('/me')).resolves.toEqual({ email: 'a@example.com' })
 
-    expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/me', { redirect: 'manual' })
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/me', { headers: VERSION, redirect: 'manual' })
   })
 
   it('treats a redirect as an expired session', async () => {
@@ -108,7 +109,7 @@ describe('apiFetch', () => {
     ]
     stubFetch(Response.json({ detail }, { status: 422 }))
 
-    const error = await failure('/dogs')
+    const error = await failure('/pets')
 
     expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({
@@ -118,10 +119,10 @@ describe('apiFetch', () => {
   })
 
   it('has no field errors when the detail is one message', async () => {
-    stubFetch(Response.json({ detail: 'That dog no longer exists' }, { status: 404 }))
+    stubFetch(Response.json({ detail: 'That pet no longer exists' }, { status: 404 }))
 
-    expect(await failure('/dogs/1')).toMatchObject({
-      message: 'That dog no longer exists',
+    expect(await failure('/pets/1')).toMatchObject({
+      message: 'That pet no longer exists',
       fields: {},
     })
   })
@@ -140,11 +141,11 @@ describe('send', () => {
   it('sends the body as JSON', async () => {
     const fetch = stubFetch(Response.json({ id: 1 }, { status: 201 }))
 
-    await expect(send('POST', '/dogs', { name: 'Rex' })).resolves.toEqual({ id: 1 })
+    await expect(send('POST', '/pets', { name: 'Rex' })).resolves.toEqual({ id: 1 })
 
-    expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/dogs', {
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/pets', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...VERSION, 'Content-Type': 'application/json' },
       body: '{"name":"Rex"}',
       redirect: 'manual',
     })
@@ -153,10 +154,11 @@ describe('send', () => {
   it('sends no body when there is none', async () => {
     const fetch = stubFetch(new Response(null, { status: 204 }))
 
-    await send('DELETE', '/dogs/1')
+    await send('DELETE', '/pets/1')
 
-    expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/dogs/1', {
+    expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/pets/1', {
       method: 'DELETE',
+      headers: VERSION,
       redirect: 'manual',
     })
   })

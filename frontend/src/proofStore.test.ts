@@ -64,7 +64,7 @@ let store: Store
 
 const file = (id: number, content: string): DocumentInfo => ({
   id,
-  dog_id: 1,
+  pet_id: 1,
   original_name: `${id}.pdf`,
   mime_type: 'application/pdf',
   size: content.length,
@@ -76,10 +76,19 @@ const file = (id: number, content: string): DocumentInfo => ({
   created_at: '2026-12-01T00:00:00Z',
 })
 
-/** Puts a dog on the server, whose rabies certificate is `document`. */
+/** Puts a pet on the server, whose rabies certificate is `document`. */
 function serve(id: number, name: string, document: DocumentInfo, content: string) {
   const proof: Proof = {
-    dog: { id, name, sex: 'male', breed: 'Mixed', birth_date: null, birth_date_is_estimate: false },
+    pet: {
+      id,
+      name,
+      species: 'dog',
+      color: 'gray',
+      sex: 'male',
+      breed: 'Mixed',
+      birth_date: null,
+      birth_date_is_estimate: false,
+    },
     tz: 'America/New_York',
     today: '2026-12-28',
     vaccines: [
@@ -96,8 +105,8 @@ function serve(id: number, name: string, document: DocumentInfo, content: string
     ],
   }
   Object.assign(server, {
-    [`/dogs/${id}/vaccine-proof`]: proof,
-    [`/dogs/${id}/vaccine-summary.pdf`]: `summary of ${name} with ${document.id}`,
+    [`/pets/${id}/vaccine-proof`]: proof,
+    [`/pets/${id}/vaccine-summary.pdf`]: `summary of ${name} with ${document.id}`,
     [`/documents/${document.id}/file`]: content,
     [`/documents/${document.id}/pages/1`]: `${content}, page 1`,
     [`/documents/${document.id}/pages/2`]: `${content}, page 2`,
@@ -113,7 +122,7 @@ async function restart() {
 beforeEach(async () => {
   phone = new FakeCaches()
   asked = []
-  server = { '/dogs': [{ id: 1, name: 'Takumi' }, { id: 2, name: 'Enzo' }] }
+  server = { '/pets': [{ id: 1, name: 'Takumi' }, { id: 2, name: 'Enzo' }] }
   serve(1, 'Takumi', file(10, 'old'), 'old')
   serve(2, 'Enzo', file(20, 'enzo'), 'enzo')
   vi.stubGlobal('caches', phone)
@@ -135,9 +144,9 @@ async function offline() {
   const text = async (path: string) => (await store.savedFile(path))?.text()
   const certificate = copy?.proofs[1].vaccines[0].events[0].document?.id
   return {
-    dogs: copy?.dogs.map((each) => each.name),
+    pets: copy?.pets.map((each) => each.name),
     certificate,
-    summary: await text('/dogs/1/vaccine-summary.pdf'),
+    summary: await text('/pets/1/vaccine-summary.pdf'),
     original: await text(`/documents/${certificate}/file`),
     pages: [
       await text(`/documents/${certificate}/pages/1`),
@@ -159,21 +168,21 @@ async function look() {
 }
 
 const OLD = {
-  dogs: ['Takumi', 'Enzo'],
+  pets: ['Takumi', 'Enzo'],
   certificate: 10,
   summary: 'summary of Takumi with 10',
   original: 'old',
   pages: ['old, page 1', 'old, page 2'],
 }
 const NEW = {
-  dogs: ['Takumi', 'Enzo'],
+  pets: ['Takumi', 'Enzo'],
   certificate: 11,
   summary: 'summary of Takumi with 11',
   original: 'new',
   pages: ['new, page 1', 'new, page 2'],
 }
 
-test('everything for every dog opens without a connection', async () => {
+test('everything for every pet opens without a connection', async () => {
   await store.sync()
   expect(store.savedProof()).toMatchObject({ saving: false, problem: null })
   expect(await offline()).toMatchObject(OLD)
@@ -259,13 +268,13 @@ test('a replaced certificate is gone from the phone', async () => {
   expect(await offline()).toMatchObject(NEW)
 })
 
-test('a dog goes only once the server says it is gone', async () => {
+test('a pet goes only once the server says it is gone', async () => {
   await store.sync()
-  const dogs = server['/dogs'] as object[]
-  server['/dogs'] = new TypeError('offline')
+  const pets = server['/pets'] as object[]
+  server['/pets'] = new TypeError('offline')
   await store.sync()
   expect(Object.keys(store.savedProof().copy!.proofs)).toEqual(['1', '2'])
-  server['/dogs'] = dogs.slice(0, 1)
+  server['/pets'] = pets.slice(0, 1)
   await store.sync()
   expect(Object.keys(store.savedProof().copy!.proofs)).toEqual(['1'])
 })
@@ -332,4 +341,69 @@ test('a change during a save is saved after it', async () => {
   serve(1, 'Takumi', file(11, 'new'), 'new')
   await Promise.all([first, store.sync()])
   expect(await offline()).toMatchObject(NEW)
+})
+
+/** Turns the saved copy into what the app saved when there were only dogs. */
+function makeOlder() {
+  const [name] = phone.copies()
+  const parse = (body: Uint8Array) => JSON.parse(new TextDecoder().decode(body))
+  const write = (value: unknown) => new TextEncoder().encode(JSON.stringify(value))
+  const dogOf = ({ species: _, color: _color, ...dog }: Record<string, unknown>) => dog
+  const current = phone.all.get('proof-current')!
+  const entry = current.get('/current')!
+  const { pets, files, ...list } = parse(entry.body)
+  const old = (path: string) => path.replace('/pets/', '/dogs/')
+  current.set('/current', {
+    ...entry,
+    body: write({
+      ...list,
+      dogs: pets.map(dogOf),
+      files: Object.fromEntries(Object.entries(files).map(([path, sum]) => [old(path), sum])),
+    }),
+  })
+  const copy = phone.all.get(name)!
+  for (const [path, file] of [...copy]) {
+    copy.delete(path)
+    let { body } = file
+    if (path.endsWith('/vaccine-proof')) {
+      const { pet, ...proof } = parse(body)
+      for (const { events } of proof.vaccines) {
+        for (const event of events) {
+          const { pet_id, ...document } = event.document
+          event.document = { ...document, dog_id: pet_id }
+        }
+      }
+      body = write({ ...proof, dog: dogOf(pet) })
+    }
+    copy.set(old(path), { ...file, body })
+  }
+}
+
+test('a copy from when there were only dogs is read, and stays until a new one is whole', async () => {
+  await store.sync()
+  const before = store.savedProof().copy!
+  makeOlder()
+  await restart()
+  // Neither the server nor the phone lets it save a new one.
+  server['/pets'] = new TypeError('offline')
+  await store.sync()
+
+  const { copy, problem } = store.savedProof()
+  expect(problem).not.toBeNull()
+  expect(copy!.savedAt).toBe(before.savedAt)
+  expect(copy!.pets).toEqual([
+    { id: 1, name: 'Takumi', species: 'dog', color: 'orange' },
+    { id: 2, name: 'Enzo', species: 'dog', color: 'tan' },
+  ])
+  expect(copy!.proofs[1].pet).toMatchObject({ name: 'Takumi', species: 'dog', color: 'orange' })
+  expect(copy!.proofs[1].vaccines).toEqual(before.proofs[1].vaccines)
+  expect(await (await store.savedFile('/documents/10/file'))!.text()).toBe('old')
+
+  // Back online, it is replaced as any other copy, without asking again for what never changes.
+  server['/pets'] = [{ id: 1, name: 'Takumi', species: 'dog', color: 'blue' }]
+  asked = []
+  await store.sync()
+  expect(store.savedProof().copy!.pets).toEqual(server['/pets'])
+  expect(asked.filter((path) => path.startsWith('/documents'))).toEqual([])
+  expect(phone.copies()).toHaveLength(1)
 })

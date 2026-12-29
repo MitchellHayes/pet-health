@@ -14,7 +14,7 @@ from pet_health.rules import Status
 
 if TYPE_CHECKING:
     # The endpoint imports this module, so importing it back for real would go in a circle.
-    from pet_health.api.proof import ProofDogOut, ProofEventOut, ProofOut, VaccineOut
+    from pet_health.api.proof import ProofPetOut, ProofEventOut, ProofOut, VaccineOut
 
 FONTS = Path(__file__).with_name("fonts")
 # In points, on US Letter.
@@ -67,15 +67,15 @@ def summary_pdf(proof: ProofOut, made_at: datetime) -> bytes:
 
 def _draw(proof: ProofOut, made_at: datetime, size: float) -> _Page:
     page = _Page()
-    page.set_title(f"Owner's record of vaccines for {_one_line(proof.dog.name)}")
+    page.set_title(f"Owner's record of vaccines for {_one_line(proof.pet.name)}")
     page.set_lang("en-US")
     page.set_creation_date(made_at)
     page.add_page()
     page.write_line("Owner's record", 22, bold=True)
     page.write_line(f"Made on {_day(proof.today)}", 10, gray=MUTED)
     page.ln(10)
-    page.write_line(f"Vaccines for {proof.dog.name}", 15, bold=True)
-    page.write_line(_about(proof.dog), 10, gray=MUTED)
+    page.write_line(f"Vaccines for {proof.pet.name}", 15, bold=True)
+    page.write_line(_about(proof.pet), 10, gray=MUTED)
     page.ln(8)
 
     page.set_font("Figtree", "", 9)
@@ -149,11 +149,11 @@ def _status(vaccine: VaccineOut, today: date) -> str:
     return f"Until {_day(vaccine.next_due)}"
 
 
-def _about(dog: ProofDogOut) -> str:
-    facts = [dog.breed, dog.sex]
-    if dog.birth_date:
-        about = "about " if dog.birth_date_is_estimate else ""
-        facts.append(f"born {about}{_day(dog.birth_date)}")
+def _about(pet: ProofPetOut) -> str:
+    facts = [pet.breed or pet.species.capitalize(), pet.sex]
+    if pet.birth_date:
+        about = "about " if pet.birth_date_is_estimate else ""
+        facts.append(f"born {about}{_day(pet.birth_date)}")
     return ", ".join(facts)
 
 

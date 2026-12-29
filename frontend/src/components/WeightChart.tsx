@@ -11,7 +11,7 @@ const MOST_DOTS = 12
 const down = (y: number) => BOTTOM - y * (BOTTOM - TOP)
 
 /**
- * The weights as a line in the dog's color, for weights from two days or more. The labels are not in the drawing, so that they follow
+ * The weights as a line in the pet's color, for weights from two days or more. The labels are not in the drawing, so that they follow
  * the reader's text size. The line is stretched to fit, and the rest is placed in percent to keep
  * its shape.
  */
@@ -28,7 +28,7 @@ export function WeightChart({ name, weights }: { name: string; weights: Weight[]
   const isAbove = points[1].y >= first.y
 
   return (
-    <div role="img" aria-label={summary(name, weights)} className="chart" data-dog={name}>
+    <div role="img" aria-label={summary(name, weights)} className="chart" data-pet={name}>
       <div className={isAbove ? 'chart-plot label-above' : 'chart-plot'}>
         <div className="chart-lines">
           <svg width="100%" height="100%" aria-hidden="true">

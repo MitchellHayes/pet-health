@@ -4,6 +4,7 @@ import { ApiError, apiBlob, apiError, apiFetch, SessionExpiredError, Unreachable
 import { savedFile } from './proofStore'
 import { useSession } from './session'
 import type { DocumentInfo } from './types'
+import { VERSION } from './version'
 
 /** The largest file the server takes, in bytes. */
 export const MAX_SIZE = 25 * 1024 * 1024
@@ -11,12 +12,12 @@ export const MAX_SIZE = 25 * 1024 * 1024
 export const TOO_BIG = 'Files can be up to 25 MB'
 
 /**
- * Uploads a file for a dog. `onProgress` hears how much of it has been sent, from 0 to 1.
+ * Uploads a file for a pet. `onProgress` hears how much of it has been sent, from 0 to 1.
  * It isn't a `fetch`, which can't say that.
  */
 export async function upload(
   file: File,
-  dogId: number,
+  petId: number,
   onProgress: (part: number) => void,
   signal: AbortSignal,
 ): Promise<DocumentInfo> {
@@ -25,7 +26,8 @@ export async function upload(
   const name = file.name.trim().slice(-255) || 'File'
   const answer = await new Promise<Response | null>((resolve, reject) => {
     const request = new XMLHttpRequest()
-    request.open('POST', `/api/documents?${new URLSearchParams({ dog_id: String(dogId), name })}`)
+    request.open('POST', `/api/documents?${new URLSearchParams({ pet_id: String(petId), name })}`)
+    for (const [name, value] of Object.entries(VERSION)) request.setRequestHeader(name, value)
     request.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress(event.loaded / event.total)
     }

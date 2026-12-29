@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { Chevron } from '../components/Chevron'
-import { DogFace } from '../components/DogFace'
+import { PetFace } from '../components/PetFace'
 import { focusHeading, Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
 import { MarkButton } from '../components/MarkButton'
@@ -14,7 +14,7 @@ import { continueUnfinished, findUnfinished } from '../forms/useDraft'
 import { unfinished } from '../storage'
 import type { Entry, Today as Answer } from '../types'
 import { useLoad } from '../useLoad'
-import { canMark, entryKey, isGiven, type Marking, repeats, useMarkGiven, whom } from '../useMarkGiven'
+import { canMark, type Counted, entryKey, isGiven, type Marking, repeats, useMarkGiven, whom } from '../useMarkGiven'
 import { capital, currentText, inDays } from '../words'
 
 export function Today() {
@@ -27,7 +27,7 @@ export function Today() {
       <EntryRow
         key={entryKey(entry)}
         entry={entry}
-        dogs={data!.dogs.length}
+        pets={data!.pets}
         marking={marking}
       />
     ))
@@ -50,7 +50,7 @@ export function Today() {
           <LeadActions
             key={entryKey(lead)}
             entry={lead}
-            dogs={data!.dogs.length}
+            pets={data!.pets}
             marking={marking}
           />
         )}
@@ -76,23 +76,23 @@ export function Today() {
               <ul>{rows(data.upcoming)}</ul>
             </section>
           )}
-          <section className="dog-tiles" aria-label="Vaccines up to date">
-            {data.dogs.map((dog) => {
-              const count = currentText(dog.shots_ok, dog.shots_total)
+          <section className="pet-tiles" aria-label="Vaccines up to date">
+            {data.pets.map((pet) => {
+              const count = currentText(pet.shots_ok, pet.shots_total)
               return (
                 <Link
-                  key={dog.id}
-                  to={`/dogs/${dog.id}`}
-                  className="card dog-tile"
-                  aria-label={`${dog.name}, ${count}`}
+                  key={pet.id}
+                  to={`/pets/${pet.id}`}
+                  className="card pet-tile"
+                  aria-label={`${pet.name}, ${count}`}
                 >
-                  <span className="dog-tile-top">
-                    <DogFace name={dog.name} size={40} />
-                    <span className="dog-tile-words">
-                      <strong>{dog.name}</strong> <span className="muted">{count}</span>
+                  <span className="pet-tile-top">
+                    <PetFace name={pet.name} size={40} />
+                    <span className="pet-tile-words">
+                      <strong>{pet.name}</strong> <span className="muted">{count}</span>
                     </span>
                   </span>
-                  <VaccineBar vaccines={dog.vaccines} />
+                  <VaccineBar vaccines={pet.vaccines} />
                 </Link>
               )
             })}
@@ -105,17 +105,17 @@ export function Today() {
 
 /** The headline, with what belongs to it above, below and beside it. */
 function Lead({ data }: { data?: Answer }) {
-  const dogs = data?.dogs ?? []
+  const pets = data?.pets ?? []
   const overdue = data?.overdue ?? []
   const { headline, headline_late: late, headline_next: next } = data ?? {}
   const [first, ...others] = overdue.length === 1 ? overdue[0].items : []
   return (
     <div className="lead">
       <div className="lead-words">
-        {next && dogs.length < 3 && (
+        {next && pets.length < 3 && (
           <div className="lead-faces">
-            {dogs.map((dog) => (
-              <DogFace key={dog.id} name={dog.name} size={96} />
+            {pets.map((pet) => (
+              <PetFace key={pet.id} name={pet.name} size={96} />
             ))}
           </div>
         )}
@@ -137,26 +137,26 @@ function Lead({ data }: { data?: Answer }) {
         </Heading>
         {next && <p className="lead-next">{next}</p>}
       </div>
-      {first && others.length === 0 && <DogFace name={first.dog_name} size={92} />}
+      {first && others.length === 0 && <PetFace name={first.pet_name} size={92} />}
     </div>
   )
 }
 
-type RowProps = { entry: Entry; dogs: number; marking: Marking }
+type RowProps = { entry: Entry; pets: Counted[]; marking: Marking }
 
 /** The one main button, for the one thing that is overdue. */
-function LeadActions({ entry, dogs, marking }: RowProps) {
+function LeadActions({ entry, pets, marking }: RowProps) {
   const { items, kind, name } = entry
   if (canMark(entry)) {
-    return <MarkButton {...{ entry, dogs, marking }} className="button" />
+    return <MarkButton {...{ entry, pets, marking }} className="button" />
   }
   const what = kind === 'shot' ? 'Log the vaccine' : 'Log the med'
   const several = items.length > 1
-  // A link can only name one item, so each dog gets its own, and none of them is the main one.
+  // A link can only name one item, so each pet gets its own, and none of them is the main one.
   return items.map((item) => (
     <Link key={item.id} to={logLink(entry, item)} className={several ? 'button secondary' : 'button'}>
-      {several ? `${what} for ${item.dog_name}` : what}
-      <span className="visually-hidden"> {several ? name : `${name} for ${item.dog_name}`}</span>
+      {several ? `${what} for ${item.pet_name}` : what}
+      <span className="visually-hidden"> {several ? name : `${name} for ${item.pet_name}`}</span>
     </Link>
   ))
 }
@@ -198,10 +198,10 @@ function Unfinished() {
 }
 
 /** One thing to do, as a row in its list. */
-function EntryRow({ entry, dogs, marking }: RowProps) {
+function EntryRow({ entry, pets, marking }: RowProps) {
   const { days, due, kind, name } = entry
   const given = isGiven(entry)
-  const forWhom = whom(entry, dogs)
+  const forWhom = whom(entry, pets)
   const needsDate = due === null
   const several = entry.items.length > 1
   // With no next date and no repeat, it may just be over. Until it is stopped it stays here.
@@ -240,7 +240,7 @@ function EntryRow({ entry, dogs, marking }: RowProps) {
         <Link to={logLink(entry, only)} className="entry">
           {what}
           <span className="entry-end">
-            <DogFace name={only.dog_name} size={32} />
+            <PetFace name={only.pet_name} size={32} />
             <Chevron />
           </span>
           <span className="visually-hidden">. Log it</span>
@@ -260,10 +260,10 @@ function EntryRow({ entry, dogs, marking }: RowProps) {
               {...dueDateLink(item.id, item.latest_event_id)}
               className="button secondary"
             >
-              {several ? `Add due date for ${item.dog_name}` : 'Add due date'}
+              {several ? `Add due date for ${item.pet_name}` : 'Add due date'}
               <span className="visually-hidden">
                 {' '}
-                {several ? name : `${name} for ${item.dog_name}`}
+                {several ? name : `${name} for ${item.pet_name}`}
               </span>
             </Link>
           ))}
@@ -277,17 +277,17 @@ function EntryRow({ entry, dogs, marking }: RowProps) {
           // Mark given offers Undo only at first. The record is where it can be deleted later on.
           entry.items.map((item) => (
             <Link key={item.id} to={`/events/${item.latest_event_id}`} className="button secondary">
-              {several ? `Undo or change for ${item.dog_name}` : 'Undo or change'}
+              {several ? `Undo or change for ${item.pet_name}` : 'Undo or change'}
               <span className="visually-hidden">
                 {' '}
-                {several ? name : `${name} for ${item.dog_name}`}
+                {several ? name : `${name} for ${item.pet_name}`}
               </span>
             </Link>
           ))}
         {canMark(entry) ? (
-          <MarkButton {...{ entry, dogs, marking }} className="button secondary" />
+          <MarkButton {...{ entry, pets, marking }} className="button secondary" />
         ) : (
-          // A link can only name one item, so each dog gets its own.
+          // A link can only name one item, so each pet gets its own.
           entry.items.map((item) => (
             <Link
               key={item.id}
@@ -295,10 +295,10 @@ function EntryRow({ entry, dogs, marking }: RowProps) {
               // Logging it again is not what a missing date asks for, so there it is quieter.
               className={needsDate ? 'button quiet' : 'button secondary'}
             >
-              {several ? `Log it for ${item.dog_name}` : 'Log it'}
+              {several ? `Log it for ${item.pet_name}` : 'Log it'}
               <span className="visually-hidden">
                 {' '}
-                {several ? name : `${name} for ${item.dog_name}`}
+                {several ? name : `${name} for ${item.pet_name}`}
               </span>
             </Link>
           ))
@@ -306,17 +306,17 @@ function EntryRow({ entry, dogs, marking }: RowProps) {
       </div>
       {finished.map((item) => (
         <Link key={item.id} to={`/settings/items/${item.id}`} className="finished">
-          Finished? You can stop tracking it{several && ` for ${item.dog_name}`}
-          <span className="visually-hidden"> {several ? name : `${name} for ${item.dog_name}`}</span>
+          Finished? You can stop tracking it{several && ` for ${item.pet_name}`}
+          <span className="visually-hidden"> {several ? name : `${name} for ${item.pet_name}`}</span>
         </Link>
       ))}
     </li>
   )
 }
 
-/** Where to log it, with the dog and the item chosen. */
+/** Where to log it, with the pet and the item chosen. */
 function logLink(entry: Entry, item: Entry['items'][number]): string {
-  return `/add?type=${entry.kind}&dog=${item.dog_id}&item=${item.id}`
+  return `/add?type=${entry.kind}&pet=${item.pet_id}&item=${item.id}`
 }
 
 function lowerFirst(text: string): string {

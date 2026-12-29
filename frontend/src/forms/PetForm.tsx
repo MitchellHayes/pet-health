@@ -3,22 +3,24 @@ import type { FormEvent } from 'react'
 import { Field } from '../components/Field'
 import { Rows } from '../components/Rows'
 import { useMessage } from '../components/Message'
-import type { Dog } from '../types'
+import type { Pet } from '../types'
 import { addOnce, isUnresolved } from './addOnce'
 import { saveOver, useEdits } from './edits'
 import { CancelButton, FormProblem, sayAdded, useSubmit } from './useSubmit'
 
-const FIELDS = ['name', 'sex', 'breed', 'birth_date', 'birth_date_is_estimate']
+const FIELDS = ['name', 'species', 'color', 'sex', 'breed', 'birth_date', 'birth_date_is_estimate']
 
-/** What a new dog's form is drafted under. */
-export const NEW_DOG = 'dog:new'
+/** What a new pet's form is drafted under. */
+export const NEW_PET = 'pet:new'
 
-const valuesOf = (dog?: Dog) => ({
-  name: dog?.name ?? '',
-  sex: dog?.sex ?? '',
-  breed: dog?.breed ?? '',
-  birth_date: dog?.birth_date ?? '',
-  birth_date_is_estimate: dog?.birth_date_is_estimate ?? false,
+const valuesOf = (pet?: Pet) => ({
+  name: pet?.name ?? '',
+  species: pet?.species ?? 'dog',
+  color: pet?.color ?? 'gray',
+  sex: pet?.sex ?? '',
+  breed: pet?.breed ?? '',
+  birth_date: pet?.birth_date ?? '',
+  birth_date_is_estimate: pet?.birth_date_is_estimate ?? false,
 })
 
 const toBody = (values: ReturnType<typeof valuesOf>) => ({
@@ -26,22 +28,22 @@ const toBody = (values: ReturnType<typeof valuesOf>) => ({
   birth_date: values.birth_date || null,
 })
 
-/** Adds a dog, or changes the one given. With `onCancel` there is a Cancel button too. */
-export function DogForm({
-  dog,
+/** Adds a pet, or changes the one given. With `onCancel` there is a Cancel button too. */
+export function PetForm({
+  pet,
   inSettings = false,
   onSaved,
   onCancel,
 }: {
-  dog?: Dog
-  /** Whether it is on the Settings screen, below the dogs there are. */
+  pet?: Pet
+  /** Whether it is on the Settings screen, below the pets there are. */
   inSettings?: boolean
-  onSaved(dog: Dog): void
+  onSaved(pet: Pet): void
   onCancel?(): void
 }) {
   const { values, over, change, draft } = useEdits(
-    dog ? `dog:${dog.id}` : NEW_DOG,
-    valuesOf(dog),
+    pet ? `pet:${pet.id}` : NEW_PET,
+    valuesOf(pet),
     [['birth_date', 'birth_date_is_estimate']],
   )
   const submit = useSubmit()
@@ -53,19 +55,19 @@ export function DogForm({
     const body = toBody(values)
     void submit.run(
       async () => {
-        const saved = await (dog
-          ? saveOver<Dog>(`/dogs/${dog.id}`, (now) => toBody(over(valuesOf(now))))
-          : addOnce<Dog>('/dogs', body, draft, taken))
+        const saved = await (pet
+          ? saveOver<Pet>(`/pets/${pet.id}`, (now) => toBody(over(valuesOf(now))))
+          : addOnce<Pet>('/pets', body, draft, taken))
         draft.clear()
         return saved
       },
       onSaved,
-      dog ? {} : { gone: (error) => message.show(sayAdded(body.name, error, isUnresolved(draft, body.name))) },
+      pet ? {} : { gone: (error) => message.show(sayAdded(body.name, error, isUnresolved(draft, body.name))) },
     )
   }
 
-  /** What to do when a dog by that name is there already. */
-  function taken({ name }: Dog): string {
+  /** What to do when a pet by that name is there already. */
+  function taken({ name }: Pet): string {
     return `${name} has already been added. ${
       inSettings
         ? 'Edit it above, or use another name.'
@@ -92,7 +94,7 @@ export function DogForm({
             <option value="male">Male</option>
           </select>
         </Field>
-        <Field label="Breed" name="breed" error={errors.breed}>
+        <Field label="Breed (optional)" name="breed" error={errors.breed}>
           <input autoComplete="off" value={values.breed} onChange={(e) => change({ breed: e.target.value })} />
         </Field>
         <Field label="Birth date (if known)" name="birth_date" error={errors.birth_date}>
@@ -115,7 +117,7 @@ export function DogForm({
         </Field>
       </Rows>
       <button type="submit" className="button" disabled={submit.blocked}>
-        {dog ? 'Save' : 'Add dog'}
+        {pet ? 'Save' : 'Add pet'}
       </button>
       {onCancel && <CancelButton submit={submit} onCancel={cancel} />}
     </form>

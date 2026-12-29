@@ -1,4 +1,4 @@
-"""What each dog weighed, and when."""
+"""What each pet weighed, and when."""
 
 from datetime import date
 from typing import Annotated
@@ -18,7 +18,7 @@ from pet_health.api.common import (
     Today,
     check_past,
     find,
-    find_dog,
+    find_pet,
 )
 from pet_health.db import reading, writing
 from pet_health.models import Weight
@@ -37,14 +37,14 @@ class WeightChange(Input):
 
 
 class WeightIn(WeightChange):
-    """A new weight. Its dog is set once and can't be changed."""
+    """A new weight. Its pet is set once and can't be changed."""
 
-    dog_id: Id
+    pet_id: Id
 
 
 class WeightOut(Output):
     id: int
-    dog_id: int
+    pet_id: int
     weighed_on: date
     weight_lb: float
 
@@ -52,12 +52,12 @@ class WeightOut(Output):
 @router.get("")
 def list_weights(
     sessions: Sessions,
-    dog_id: FilterId = None,
+    pet_id: FilterId = None,
 ) -> list[WeightOut]:
     """Newest first."""
     query = select(Weight).order_by(Weight.weighed_on.desc(), Weight.id.desc())
-    if dog_id is not None:
-        query = query.where(Weight.dog_id == dog_id)
+    if pet_id is not None:
+        query = query.where(Weight.pet_id == pet_id)
     with reading(sessions) as session:
         return [WeightOut.model_validate(weight) for weight in session.scalars(query)]
 
@@ -66,7 +66,7 @@ def list_weights(
 def add_weight(body: WeightIn, sessions: Sessions, today: Today) -> WeightOut:
     check_past("weighed_on", body.weighed_on, today)
     with writing(sessions) as session:
-        find_dog(session, body.dog_id)
+        find_pet(session, body.pet_id)
         weight = Weight(**body.model_dump())
         session.add(weight)
         session.flush()

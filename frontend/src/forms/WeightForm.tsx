@@ -11,18 +11,18 @@ const FIELDS = ['weight_lb', 'weighed_on']
 
 /** Adds a weight, or changes the one given. */
 export function WeightForm({
-  dogId,
+  petId,
   weight,
   today,
   onSaved,
-  dogName,
+  petName,
   onSaving,
 }: {
-  dogId: number
+  petId: number
   weight?: Weight
   today: string
   onSaved(weight: Weight): void
-  dogName?: string
+  petName?: string
   onSaving?(saving: boolean): void
 }) {
   const form = useRecordForm<Weight, { weight_lb: string }>({
@@ -31,8 +31,8 @@ export function WeightForm({
     valuesOf: (from) => ({ weight_lb: String(from?.weight_lb ?? '') }),
     path: '/weights',
     today,
-    what: { name: 'Weight', dogName },
-    list: `/weights?dog_id=${dogId}`,
+    what: { name: 'Weight', petName },
+    list: `/weights?pet_id=${petId}`,
     dayOf: (each) => each.weighed_on,
     onSaving,
   })
@@ -46,7 +46,7 @@ export function WeightForm({
       (values, day, now) => ({
         weighed_on: day,
         weight_lb: numberOrText(values.weight_lb),
-        ...(now ? {} : { dog_id: dogId }),
+        ...(now ? {} : { pet_id: petId }),
       }),
       onSaved,
     )

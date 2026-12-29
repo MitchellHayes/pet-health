@@ -30,7 +30,7 @@ from pet_health.models import (
     CalendarFeed,
     CareEvent,
     CareItem,
-    Dog,
+    Pet,
     Document,
     Visit,
     Weight,
@@ -39,20 +39,20 @@ from pet_health.models import (
 CREATED_AT = datetime(2030, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
 A_DAY = date(2030, 1, 2)
 
-# One valid row for each table. Ids 1 of dogs, care_items and documents are made by `session`.
+# One valid row for each table. Ids 1 of pets, care_items and documents are made by `session`.
 ROWS = {
-    Dog: {"name": "Testdog", "sex": "female", "breed": "Mutt"},
-    CareItem: {"dog_id": 1, "kind": "med", "name": "Test med"},
+    Pet: {"name": "Testpet", "sex": "female", "breed": "Mutt"},
+    CareItem: {"pet_id": 1, "kind": "med", "name": "Test med"},
     CareEvent: {
         "care_item_id": 1,
         "given_on": A_DAY,
         "created_by": "tester@example.com",
         "created_at": CREATED_AT,
     },
-    Visit: {"dog_id": 1, "visited_on": A_DAY},
-    Weight: {"dog_id": 1, "weighed_on": A_DAY, "weight_lb": 10.5},
+    Visit: {"pet_id": 1, "visited_on": A_DAY},
+    Weight: {"pet_id": 1, "weighed_on": A_DAY, "weight_lb": 10.5},
     Document: {
-        "dog_id": 1,
+        "pet_id": 1,
         "original_name": "paper.pdf",
         "stored_name": "stored-1",
         "mime_type": "application/pdf",
@@ -74,9 +74,9 @@ def add(session, model, **changes) -> int:
 
 @pytest.fixture
 def session(engine):
-    """A database holding one dog, one med and one document, each with id 1."""
+    """A database holding one pet, one med and one document, each with id 1."""
     with Session(engine) as session:
-        add(session, Dog)
+        add(session, Pet)
         add(session, CareItem)
         add(session, Document, stored_name="existing")
         yield session
@@ -105,23 +105,23 @@ def test_writing_saves_nothing_after_an_error(engine):
 
     with pytest.raises(RuntimeError, match="broke"):
         with writing(sessions) as session:
-            session.add(Dog(**ROWS[Dog]))
+            session.add(Pet(**ROWS[Pet]))
             session.flush()
             raise RuntimeError("broke")
 
     with sessions() as session:
-        assert session.scalars(select(Dog)).all() == []
+        assert session.scalars(select(Pet)).all() == []
 
 
 def test_reading_sees_one_moment(engine):
     sessions = sessionmaker(engine)
-    count = select(func.count(Dog.id))
+    count = select(func.count(Pet.id))
 
     with reading(sessions) as session:
         assert session.scalar(count) == 0
         # Someone else can still save meanwhile: a reader doesn't hold up a writer.
         with writing(sessions) as other:
-            other.add(Dog(**ROWS[Dog]))
+            other.add(Pet(**ROWS[Pet]))
         assert session.scalar(count) == 0
 
     with reading(sessions) as session:
@@ -132,11 +132,11 @@ def test_reading_saves_nothing(engine):
     sessions = sessionmaker(engine)
 
     with reading(sessions) as session:
-        session.add(Dog(**ROWS[Dog]))
+        session.add(Pet(**ROWS[Pet]))
         session.flush()
 
     with reading(sessions) as session:
-        assert session.scalars(select(Dog)).all() == []
+        assert session.scalars(select(Pet)).all() == []
 
 
 def test_migration_matches_models(engine):
@@ -198,10 +198,10 @@ def test_naive_datetime_is_refused(session):
 
 
 def test_defaults(session):
-    dog = session.get(Dog, 1)
+    pet = session.get(Pet, 1)
     item = session.get(CareItem, 1)
 
-    assert dog.birth_date_is_estimate is False
+    assert pet.birth_date_is_estimate is False
     assert item.active is True
     assert item.is_rabies is False
 
@@ -212,8 +212,11 @@ REPEAT = {"repeat_every": 1, "repeat_unit": "month"}
 @pytest.mark.parametrize(
     ("model", "valid", "broken", "message"),
     [
-        pytest.param(Dog, {"sex": "male"}, {"sex": "other"}, "ck_dogs_sex", id="sex"),
-        pytest.param(Dog, {}, {"name": None}, "dogs.name", id="dog-name"),
+        pytest.param(Pet, {"sex": "male"}, {"sex": "other"}, "ck_dogs_sex", id="sex"),
+        pytest.param(
+            Pet, {"species": "cat"}, {"species": "bird"}, "ck_pets_species", id="species"
+        ),
+        pytest.param(Pet, {}, {"name": None}, "pets.name", id="pet-name"),
         pytest.param(CareItem, {"kind": "shot"}, {"kind": "food"}, "ck_care_items_kind", id="kind"),
         pytest.param(
             CareItem, REPEAT, {"repeat_unit": "hour"}, "ck_care_items_repeat_unit", id="unit"
@@ -266,12 +269,12 @@ def test_item_can_be_due_before_any_event(session):
 
 
 @pytest.mark.parametrize("record", [CareItem, Visit, Weight, Document])
-def test_deleting_dog_with_records_is_refused(session, record):
-    dog_id = add(session, Dog)
-    add(session, record, dog_id=dog_id)
+def test_deleting_pet_with_records_is_refused(session, record):
+    pet_id = add(session, Pet)
+    add(session, record, pet_id=pet_id)
 
     with pytest.raises(IntegrityError, match="FOREIGN KEY"):
-        session.execute(delete(Dog).where(Dog.id == dog_id))
+        session.execute(delete(Pet).where(Pet.id == pet_id))
 
 
 def test_deleting_care_item_with_events_is_refused(session):
@@ -282,15 +285,15 @@ def test_deleting_care_item_with_events_is_refused(session):
 
 
 def test_deleting_document_clears_links(session):
-    dog = session.get(Dog, 1)
-    dog.photo_document_id = 1
+    pet = session.get(Pet, 1)
+    pet.photo_document_id = 1
     event_id = add(session, CareEvent, document_id=1)
     visit_id = add(session, Visit, document_id=1)
 
     session.execute(delete(Document).where(Document.id == 1))
     session.commit()
 
-    assert dog.photo_document_id is None
+    assert pet.photo_document_id is None
     assert session.get(CareEvent, event_id).document_id is None
     assert session.get(Visit, visit_id).document_id is None
 
@@ -350,7 +353,7 @@ def test_page_counts_are_added_in_place(tmp_path):
         config = db._alembic_config()
         config.attributes["connection"] = c
         command.upgrade(config, "0001")
-        c.exec_driver_sql("INSERT INTO dogs (name, sex, breed) VALUES ('Testdog', 'male', 'Mutt')")
+        c.exec_driver_sql("INSERT INTO dogs (name, sex, breed) VALUES ('Testpet', 'male', 'Mutt')")
         for name in ("stays", "goes"):
             c.exec_driver_sql(
                 "INSERT INTO documents"
@@ -386,46 +389,103 @@ def test_archived_is_added_in_place(tmp_path):
     migrate(engine)
 
     with Session(engine) as session:
-        dog = session.scalars(select(Dog)).one()
-        assert (dog.id, dog.name, dog.archived) == (1, "Stays", False)
+        pet = session.scalars(select(Pet)).one()
+        assert (pet.id, pet.name, pet.archived) == (1, "Stays", False)
         # 2 was given out before, so it must not come back.
-        assert add(session, Dog) == 3
+        assert add(session, Pet) == 3
+    engine.dispose()
+
+
+def test_dogs_become_pets_with_nothing_lost(tmp_path):
+    """On a database with some of everything, also a dog that is archived and one that is gone."""
+    engine = make_engine(tmp_path)
+    records = ("care_items", "care_events", "visits", "weights", "documents", "calendar_feed")
+    moment = "'2030-01-02 03:04:05'"
+
+    def rows(c, table: str) -> list[tuple]:
+        return [tuple(row) for row in c.exec_driver_sql(f"SELECT * FROM {table} ORDER BY id")]
+
+    def counters(c) -> dict[str, int]:
+        return dict(c.exec_driver_sql("SELECT name, seq FROM sqlite_sequence").all())
+
+    with engine.begin() as c:
+        config = db._alembic_config()
+        config.attributes["connection"] = c
+        command.upgrade(config, "0003")
+        for name in ("Takumi", "Enzo", "Rex", "Goes"):
+            c.exec_driver_sql(
+                "INSERT INTO dogs (name, sex, breed, birth_date) VALUES (?, 'male', 'Mutt', ?)",
+                (name, "2029-01-02"),
+            )
+        c.exec_driver_sql("DELETE FROM dogs WHERE name = 'Goes'")
+        c.exec_driver_sql("UPDATE dogs SET archived = 1 WHERE name = 'Rex'")
+        for dog in (1, 2, 3):
+            for statement in (
+                "INSERT INTO documents (dog_id, original_name, stored_name, mime_type, size,"
+                f" sha256, created_at) VALUES ({dog}, 'a.pdf', 'file-{dog}', 'x', 1, '0', {moment})",
+                f"INSERT INTO care_items (dog_id, kind, name) VALUES ({dog}, 'shot', 'Rabies')",
+                "INSERT INTO care_events (care_item_id, given_on, document_id, created_by,"
+                f" created_at) VALUES ({dog}, '2030-01-02', {dog}, 'sam', {moment})",
+                f"INSERT INTO visits (dog_id, visited_on) VALUES ({dog}, '2030-01-02')",
+                f"INSERT INTO weights (dog_id, weighed_on, weight_lb) VALUES ({dog}, '2030-01-02', 9)",
+            ):
+                c.exec_driver_sql(statement)
+        c.exec_driver_sql("UPDATE dogs SET photo_document_id = 1 WHERE id = 1")
+        c.exec_driver_sql("DELETE FROM weights WHERE id = 3")
+        c.exec_driver_sql(f"INSERT INTO calendar_feed VALUES (1, 'secret', {moment})")
+        before = {table: rows(c, table) for table in records}
+        dogs, counted = rows(c, "dogs"), counters(c)
+
+    migrate(engine)
+    migrate(engine)
+
+    with engine.connect() as c:
+        assert {table: rows(c, table) for table in records} == before
+        colors = [("dog", "orange"), ("dog", "tan"), ("dog", "gray")]
+        assert rows(c, "pets") == [dog + added for dog, added in zip(dogs, colors, strict=True)]
+        assert counters(c) == {("pets" if k == "dogs" else k): v for k, v in counted.items()}
+        assert "dogs" not in inspect(c).get_table_names()
+    with Session(engine) as session:
+        # 4 was given out before, so it must not come back.
+        assert add(session, Pet) == 5
+        with pytest.raises(IntegrityError, match="FOREIGN KEY"):
+            session.execute(delete(Pet).where(Pet.id == 1))
     engine.dispose()
 
 
 def test_rebuilding_documents_keeps_links(engine, session, add_revision):
-    session.execute(update(Dog).values(photo_document_id=1))
+    session.execute(update(Pet).values(photo_document_id=1))
     event_id = add(session, CareEvent, document_id=1)
     visit_id = add(session, Visit, document_id=1)
     session.close()
-    add_revision("0004", "0003", *rebuild("documents"))
+    add_revision("0005", "0004", *rebuild("documents"))
 
     migrate(engine)
 
-    assert revision_of(engine) == "0004"
-    assert session.get(Dog, 1).photo_document_id == 1
+    assert revision_of(engine) == "0005"
+    assert session.get(Pet, 1).photo_document_id == 1
     assert session.get(CareEvent, event_id).document_id == 1
     assert session.get(Visit, visit_id).document_id == 1
     assert_ordinary_connections(engine)
 
 
-def test_rebuilding_dogs_with_records_works(engine, session, add_revision):
+def test_rebuilding_pets_with_records_works(engine, session, add_revision):
     weight_id = add(session, Weight)
     session.close()
-    add_revision("0004", "0003", *rebuild("dogs"))
+    add_revision("0005", "0004", *rebuild("pets"))
 
     migrate(engine)
 
-    assert revision_of(engine) == "0004"
-    assert session.get(Weight, weight_id).dog_id == 1
-    assert session.get(CareItem, 1).dog_id == 1
+    assert revision_of(engine) == "0005"
+    assert session.get(Weight, weight_id).pet_id == 1
+    assert session.get(CareItem, 1).pet_id == 1
 
 
 def test_failed_upgrade_changes_nothing(engine, add_revision):
-    add_revision("0004", "0003", "op.create_table('first', sa.Column('id', sa.Integer()))")
+    add_revision("0005", "0004", "op.create_table('first', sa.Column('id', sa.Integer()))")
     failing = add_revision(
+        "0006",
         "0005",
-        "0004",
         "op.create_table('second', sa.Column('id', sa.Integer()))",
         "raise RuntimeError('migration broke')",
     )
@@ -434,22 +494,22 @@ def test_failed_upgrade_changes_nothing(engine, add_revision):
         migrate(engine)
 
     assert {"first", "second"}.isdisjoint(inspect(engine).get_table_names())
-    assert revision_of(engine) == "0003"
+    assert revision_of(engine) == "0004"
     assert_ordinary_connections(engine)
 
     failing.unlink()
     migrate(engine)
 
     assert "first" in inspect(engine).get_table_names()
-    assert revision_of(engine) == "0004"
+    assert revision_of(engine) == "0005"
 
 
 def test_dangling_reference_is_rolled_back(engine, add_revision):
     add_revision(
+        "0005",
         "0004",
-        "0003",
         "op.create_table('first', sa.Column('id', sa.Integer()))",
-        'op.execute("INSERT INTO weights (dog_id, weighed_on, weight_lb) '
+        'op.execute("INSERT INTO weights (pet_id, weighed_on, weight_lb) '
         "VALUES (999, '2030-01-02', 1)\")",
     )
 
@@ -460,11 +520,11 @@ def test_dangling_reference_is_rolled_back(engine, add_revision):
     assert "first" not in inspect(engine).get_table_names()
     with engine.connect() as c:
         assert c.exec_driver_sql("SELECT count(*) FROM weights").scalar() == 0
-    assert revision_of(engine) == "0003"
+    assert revision_of(engine) == "0004"
     assert_ordinary_connections(engine)
 
 
-@pytest.mark.parametrize("model", [Dog, CareItem, CareEvent, Visit, Weight, Document])
+@pytest.mark.parametrize("model", [Pet, CareItem, CareEvent, Visit, Weight, Document])
 def test_record_ids_are_never_reused(session, model):
     first = add(session, model)
     session.execute(delete(model).where(model.id == first))

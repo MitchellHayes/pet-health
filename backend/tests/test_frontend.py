@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from pet_health.access.middleware import API_VERSION, VERSION_HEADER
 from pet_health.app import create_app
 
 PAGE = "<!doctype html><title>Pet health</title>"
@@ -25,7 +26,7 @@ def signed_in(client, make_token) -> TestClient:
     return client
 
 
-@pytest.mark.parametrize("path", ["/", "/index.html", "/dogs/1", "/assets-guide"])
+@pytest.mark.parametrize("path", ["/", "/index.html", "/pets/1", "/assets-guide"])
 def test_page_paths_get_the_page_and_are_revalidated(signed_in, path):
     response = signed_in.get(path)
 
@@ -35,23 +36,23 @@ def test_page_paths_get_the_page_and_are_revalidated(signed_in, path):
 
 
 def test_head_of_a_page_path(signed_in):
-    response = signed_in.head("/dogs/1")
+    response = signed_in.head("/pets/1")
 
     assert response.status_code == 200
     assert response.headers["Cache-Control"] == "no-cache"
 
 
 def test_unchanged_page_is_still_revalidated(signed_in):
-    etag = signed_in.get("/dogs/1").headers["ETag"]
+    etag = signed_in.get("/pets/1").headers["ETag"]
 
-    response = signed_in.get("/dogs/1", headers={"If-None-Match": etag})
+    response = signed_in.get("/pets/1", headers={"If-None-Match": etag})
 
     assert response.status_code == 304
     assert response.headers["Cache-Control"] == "no-cache"
 
 
 def test_other_methods_never_get_the_page(signed_in, settings):
-    response = signed_in.post("/dogs/1", headers={"Origin": settings.app_origin})
+    response = signed_in.post("/pets/1", headers={"Origin": settings.app_origin})
 
     assert response.status_code == 404
     assert response.json() == {"detail": "Not Found"}
@@ -127,7 +128,7 @@ def test_frontend_needs_sign_in(client, path):
 def test_app_starts_without_a_build(settings, fake_keys, make_token, tmp_path):
     settings.frontend_dir = tmp_path / "not-built"
     app = create_app(settings, fetch=fake_keys)
-    client = TestClient(app, headers={"cf-access-jwt-assertion": make_token()})
+    client = TestClient(app, headers={"cf-access-jwt-assertion": make_token(), VERSION_HEADER: API_VERSION})
 
     assert client.get("/healthz").text == "ok"
     response = client.get("/api/nope")
@@ -141,7 +142,7 @@ def test_no_slash_redirects(settings, fake_keys, make_token, tmp_path, built):
     if not built:
         settings.frontend_dir = tmp_path / "not-built"
     app = create_app(settings, fetch=fake_keys)
-    client = TestClient(app, headers={"cf-access-jwt-assertion": make_token()})
+    client = TestClient(app, headers={"cf-access-jwt-assertion": make_token(), VERSION_HEADER: API_VERSION})
 
     response = client.get("/api/me/", follow_redirects=False)
 

@@ -82,7 +82,7 @@ type Point = { x: number; y: number }
 
 /**
  * The path of a smooth line through the points, which are in order of `x`. Between two of them it
- * never goes above the higher or below the lower one, so it shows no weight the dog never had.
+ * never goes above the higher or below the lower one, so it shows no weight the pet never had.
  */
 export function curve(points: Point[]): string {
   if (points.length === 0) return ''

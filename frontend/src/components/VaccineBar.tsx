@@ -4,7 +4,7 @@ import type { Standing } from '../types'
 const MOST = 8
 
 /**
- * A dog's vaccines, one part for each: current, overdue, or with no record or date. It is
+ * A pet's vaccines, one part for each: current, overdue, or with no record or date. It is
  * decoration, so the link or heading around it says the numbers.
  */
 export function VaccineBar({ vaccines }: { vaccines: Standing[] }) {

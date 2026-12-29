@@ -4,10 +4,16 @@ export type Kind = 'shot' | 'med'
 export type Unit = 'day' | 'week' | 'month' | 'year'
 export type Status = 'overdue' | 'due_soon' | 'current' | 'date_needed' | 'not_given'
 
-export type Dog = {
+export type Species = 'dog' | 'cat'
+
+export type Pet = {
   id: number
   name: string
+  species: Species
+  /** The name of a color. */
+  color: string
   sex: 'female' | 'male'
+  /** Empty if there is none. */
   breed: string
   birth_date: string | null
   birth_date_is_estimate: boolean
@@ -35,7 +41,7 @@ export type CareEvent = {
 
 export type CareItem = {
   id: number
-  dog_id: number
+  pet_id: number
   kind: Kind
   name: string
   initial_next_due: string | null
@@ -51,7 +57,7 @@ export type CareItem = {
 
 export type Visit = {
   id: number
-  dog_id: number
+  pet_id: number
   visited_on: string
   clinic: string | null
   reason: string | null
@@ -62,13 +68,15 @@ export type Visit = {
 
 export type Weight = {
   id: number
-  dog_id: number
+  pet_id: number
   weighed_on: string
   weight_lb: number
 }
 
-/** One row on Today. A med that several dogs share has one row with an item for each. */
+/** One row on Today. A med that several pets share has one row with an item for each. */
 export type Entry = {
+  /** Of all its pets: a dog and a cat never share a row. */
+  species: Species
   kind: Kind
   name: string
   due: string | null
@@ -76,8 +84,8 @@ export type Entry = {
   days: number | null
   items: {
     id: number
-    dog_id: number
-    dog_name: string
+    pet_id: number
+    pet_name: string
     suggested_next_due: string | null
     /** Whether there is already an event dated today. All of an entry's items agree. */
     given_today: boolean
@@ -86,7 +94,7 @@ export type Entry = {
   }[]
 }
 
-/** How a vaccine shows on its dog's tile. `missing` is one with no record or no due date. */
+/** How a vaccine shows on its pet's tile. `missing` is one with no record or no due date. */
 export type Standing = 'current' | 'overdue' | 'missing'
 
 export type Today = {
@@ -96,9 +104,11 @@ export type Today = {
   headline_late: string | null
   /** The line under the headline, if nothing needs doing yet. */
   headline_next: string | null
-  dogs: {
+  pets: {
     id: number
     name: string
+    species: Species
+    color: string
     breed: string
     shots_ok: number
     shots_total: number
@@ -125,8 +135,8 @@ export type ProofVaccine = {
 }
 
 export type Proof = {
-  dog: Omit<Dog, 'photo_document_id' | 'archived'>
-  /** The time zone the dogs live in, and the day it was there when the server answered. */
+  pet: Omit<Pet, 'photo_document_id' | 'archived'>
+  /** The time zone the pets live in, and the day it was there when the server answered. */
   tz: string
   today: string
   /** Rabies first. */
@@ -136,7 +146,7 @@ export type Proof = {
 /** An uploaded photo or PDF. Several records may share one. */
 export type DocumentInfo = {
   id: number
-  dog_id: number
+  pet_id: number
   original_name: string
   mime_type: string
   size: number

@@ -9,7 +9,7 @@ Use the prompt in `PROMPT.md`, with `Stage: R9` as its last line.
 **The plan.** List every place that stores or sends the word "dog": tables, API, addresses, saved data on the phone and the summary. Say for each what happens to what is already there.
 
 **Two parts,** each with all tests passing. Stop for review between them.
-- **A.** Rename dogs to pets everywhere, and add the kind of pet and its color. Nothing else on the screen changes except words.
+- **A.** *Built on 2026-12-29.* Rename dogs to pets everywhere, and add the kind of pet and its color. Nothing else on the screen changes except words.
 - **B.** The new screens for three or more pets, the faces and the colors.
 
 **Before migrating real data,** stop the app and copy the whole `DATA_DIR`. Until step 6 there is no other backup.

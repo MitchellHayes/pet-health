@@ -78,7 +78,7 @@ it('keeps a message that its action shows', async () => {
 
 it('goes away when the screen changes', async () => {
   await act(async () => message.show('Saved'))
-  await act(async () => navigate('/dogs/1'))
+  await act(async () => navigate('/pets/1'))
 
   expect(region().textContent).toBe('')
 })
@@ -88,19 +88,19 @@ it.each([
     'before',
     () => {
       message.show('Saved')
-      void navigate('/dogs/1')
+      void navigate('/pets/1')
     },
   ],
   [
     'after',
     () => {
-      void navigate('/dogs/1')
+      void navigate('/pets/1')
       message.show('Saved')
     },
   ],
 ])('survives the navigation it was shown just %s, but not the next', async (_, save) => {
   await act(async () => save())
-  expect(window.location.pathname).toBe('/dogs/1')
+  expect(window.location.pathname).toBe('/pets/1')
   expect(region().textContent).toBe('Saved')
 
   await act(async () => navigate('/'))

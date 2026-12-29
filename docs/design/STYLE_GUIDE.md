@@ -88,7 +88,7 @@ Weight 700 is not used for headings. Size and space do that job.
 - *Text:* `--accent`, no background, still 44px high.
 - *Delete:* red text on the screen. It is filled red only inside the dialog that confirms it.
 
-**Tab bar.** A floating rounded bar with Today, Dogs and Proof, and a separate round `+` beside it. The chosen tab is `--raised` with a 1.5px ring in `--muted`, because `--raised` and `--card` are too much alike to show it. Content fades out above it. Only the part that can still be seen takes taps. Leave enough space under the page that nothing stays covered. Forms have no tab bar: they have a close or back button.
+**Tab bar.** A floating rounded bar with Today, Pets and Proof, and a separate round `+` beside it. The chosen tab is `--raised` with a 1.5px ring in `--muted`, because `--raised` and `--card` are too much alike to show it. Content fades out above it. Only the part that can still be seen takes taps. Leave enough space under the page that nothing stays covered. Forms have no tab bar: they have a close or back button.
 
 **Form rows.** One card, with the label on the left, the value on the right and a chevron. Each row is a real `<label>` with its native control, styled to look like plain text, so the phone's own pickers still open. An empty value reads `Add date` or `Add`. An error goes under its row in red, with the warning mark, and is announced as before.
 - A date is drawn in words, `Today, Dec 28` or `Oct 14, 2026`, under its native control. The control is see-through until it has focus, and takes the taps. A screen reader hears only the control.
@@ -137,7 +137,7 @@ On the profile, a current vaccine's bar is its mark, so it needs no icon.
 
 **Today**
 - With one overdue item, the headline names it: `Takumi's Bordetella is 6 days late`. The last part is red, and the dog's face sits beside it. The main button is `Log the vaccine`, or `Mark given` for a med that repeats. It is `Log the med` for one that doesn't, or a second-style button for each dog that shares it.
-- A med that several dogs share is one thing: `Both dogs' Chew is 2 days late`. Headlines count rows, not dogs.
+- A med that several pets of one species share is one thing: `Both dogs' Chew is 2 days late`, or `All 3 cats'`. A dog and a cat never share a row. Headlines count rows, not pets.
 - With several overdue, the headline counts them: `Two vaccines are overdue`. Each is a row below it with its own button in the second style, and there is no main button.
 - With nothing late: `Nothing due until Friday`, and what is due then. Use the weekday within 6 days, otherwise the date, with its year if it is over 30 days ahead and in another year. Up to two things are named below it, and more are counted. One or two dogs' faces sit above.
 - `Takumi's Rabies is due today` comes before a missing date, and `One vaccine needs a due date` comes before `Nothing due until`. Neither has red text or a main button.
@@ -152,7 +152,7 @@ On the profile, a current vaccine's bar is its mark, so it needs no icon.
 - A vaccine's row opens the form to log it. `Date needed` opens the form where the date goes. `Vaccine proof` is a row under the vaccines.
 - Late vaccines come first, then those without a date, then whatever runs out soonest.
 - `All weights` opens with the same chevron as `More details`, not the browser's triangle.
-- The line under the name is `Shiba Inu, female, about 1.5 years`, without `old`.
+- The line under the name is `Shiba Inu, female, about 1.5 years`, without `old`. With no breed it starts with `Dog` or `Cat`.
 - `Expired` is only for a vaccine that was given. One that never was has nothing to expire.
 - `+` in the tab bar opens the form with the dog on the page chosen.
 - A med has `Mark given` when it would on Today, but it logs only the dog on the page. The words of a med open the full history at its doses, once it has any.

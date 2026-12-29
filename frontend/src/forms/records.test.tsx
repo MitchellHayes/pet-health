@@ -12,7 +12,7 @@ import { WeightForm } from './WeightForm'
 
 const item: CareItem = {
   id: 3,
-  dog_id: 1,
+  pet_id: 1,
   kind: 'med',
   name: 'Chew',
   initial_next_due: null,
@@ -26,7 +26,7 @@ const item: CareItem = {
 }
 const document7: DocumentInfo = {
   id: 7,
-  dog_id: 1,
+  pet_id: 1,
   original_name: 'rabies.pdf',
   mime_type: 'application/pdf',
   size: 10,
@@ -55,7 +55,7 @@ const event: CareEvent = {
 }
 const visit: Visit = {
   id: 4,
-  dog_id: 1,
+  pet_id: 1,
   visited_on: '2027-01-02',
   clinic: 'Elm Street',
   reason: 'Checkup',
@@ -63,7 +63,7 @@ const visit: Visit = {
   document_id: 8,
   document: { ...document7, id: 8 },
 }
-const weight: Weight = { id: 5, dog_id: 1, weighed_on: '2027-01-02', weight_lb: 18.4 }
+const weight: Weight = { id: 5, pet_id: 1, weighed_on: '2027-01-02', weight_lb: 18.4 }
 
 let requests: { method: string; url: string; body: unknown }[]
 let respond: () => Response
@@ -185,7 +185,7 @@ test('a dose that had no next due date can be changed without being asked', asyn
 
 test('changing a visit replaces the whole record', async () => {
   const onSaved = vi.fn()
-  await show(<VisitForm dogId={1} visit={visit} today="2027-02-01" onSaved={onSaved} />)
+  await show(<VisitForm petId={1} visit={visit} today="2027-02-01" onSaved={onSaved} />)
   await type('Reason', 'Limping')
   await save()
   expect(requests).toEqual([
@@ -206,7 +206,7 @@ test('changing a visit replaces the whole record', async () => {
 })
 
 test('changing a weight replaces the whole record', async () => {
-  await show(<WeightForm dogId={1} weight={weight} today="2027-02-01" onSaved={() => {}} />)
+  await show(<WeightForm petId={1} weight={weight} today="2027-02-01" onSaved={() => {}} />)
   expect(control('Weight in pounds').value).toBe('18.4')
   await type('Weight in pounds', '18.6')
   await save()
@@ -219,7 +219,7 @@ test('changing a weight replaces the whole record', async () => {
 test('a change with no clear answer does not say it failed', async () => {
   const onSaved = vi.fn()
   respond = () => new Response('', { status: 502 })
-  await show(<WeightForm dogId={1} weight={weight} today="2027-02-01" onSaved={onSaved} />)
+  await show(<WeightForm petId={1} weight={weight} today="2027-02-01" onSaved={onSaved} />)
   await type('Weight in pounds', '18.6')
   await save()
   expect(document.querySelector('[data-problem]')!.textContent).toBe(

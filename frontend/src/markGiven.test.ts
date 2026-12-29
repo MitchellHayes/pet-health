@@ -5,13 +5,14 @@ import { markGiven } from './markGiven'
 import type { CareEvent, Entry, Today } from './types'
 
 const entry: Entry = {
+  species: 'dog',
   kind: 'med',
   name: 'Chew',
   due: '2030-03-05',
   days: 4,
   items: [
-    { id: 11, dog_id: 1, dog_name: 'Takumi', suggested_next_due: '2030-04-01', given_today: false, latest_event_id: null },
-    { id: 12, dog_id: 2, dog_name: 'Enzo', suggested_next_due: '2030-04-01', given_today: false, latest_event_id: null },
+    { id: 11, pet_id: 1, pet_name: 'Takumi', suggested_next_due: '2030-04-01', given_today: false, latest_event_id: null },
+    { id: 12, pet_id: 2, pet_name: 'Enzo', suggested_next_due: '2030-04-01', given_today: false, latest_event_id: null },
   ],
 }
 
@@ -34,7 +35,7 @@ const broken = () => new Response(null, { status: 502 })
 const conflict = () => Response.json({ detail: 'Already' }, { status: 409 })
 const rejected = () => Response.json({ detail: 'No' }, { status: 422 })
 
-/** An event the server already has, for the second dog. */
+/** An event the server already has, for the second pet. */
 function held(change: Partial<CareEvent> = {}): Partial<CareEvent> {
   return { id: 500, care_item_id: 12, given_on: '2030-03-01', created_by: ME, ...change }
 }
@@ -45,7 +46,7 @@ function answer(change: Partial<Today> = {}): Today {
     headline: '',
     headline_late: null,
     headline_next: null,
-    dogs: [],
+    pets: [],
     overdue: [],
     needs_date: [],
     upcoming: [entry],
@@ -79,7 +80,7 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('logs one event for each dog, dated by the server', async () => {
+it('logs one event for each pet, dated by the server', async () => {
   const outcome = await markGiven(entry)
 
   expect(outcome.result).toBe('logged')
@@ -111,7 +112,7 @@ it('finds the entry among the overdue ones too', async () => {
 
 it.each<[string, Partial<Entry>]>([
   ['its due date moved', { due: '2030-04-05' }],
-  ['one dog was logged', { items: [entry.items[1]] }],
+  ['one pet was logged', { items: [entry.items[1]] }],
   ['it was renamed', { name: 'Tablet' }],
   [
     'it no longer repeats',
@@ -121,7 +122,7 @@ it.each<[string, Partial<Entry>]>([
     'it was given today, though its due date has not moved',
     { items: entry.items.map((item) => ({ ...item, given_today: true })) },
   ],
-  ['one dog was given it today', { items: [{ ...entry.items[0], given_today: true }, entry.items[1]] }],
+  ['one pet was given it today', { items: [{ ...entry.items[0], given_today: true }, entry.items[1]] }],
 ])('logs nothing when %s', async (_, change) => {
   fresh = answer({ upcoming: [{ ...entry, ...change }] })
 
@@ -131,7 +132,7 @@ it.each<[string, Partial<Entry>]>([
   expect(posted).toEqual([])
 })
 
-it('keeps what was saved when the second dog fails', async () => {
+it('keeps what was saved when the second pet fails', async () => {
   refused.set(12, offline)
 
   const outcome = await markGiven(entry)
@@ -142,7 +143,7 @@ it('keeps what was saved when the second dog fails', async () => {
   expect(outcome.error).toBeInstanceOf(UnreachableError)
 })
 
-it('still tries the second dog when the first fails', async () => {
+it('still tries the second pet when the first fails', async () => {
   refused.set(11, offline)
 
   const outcome = await markGiven(entry)
@@ -264,13 +265,13 @@ it('counts as already updated when the other person logged every dose in the sam
   expect(await markGiven(entry)).toMatchObject({ result: 'changed', events: [], failed: [] })
 })
 
-it('logs only the dog that was asked for, if the entry is a part of what is shared', async () => {
+it('logs only the pet that was asked for, if the entry is a part of what is shared', async () => {
   const [takumi, enzo] = entry.items
   const outcome = await markGiven({ ...entry, items: [enzo] }, true)
   expect(outcome).toMatchObject({ result: 'logged', failed: [] })
   expect(posted).toMatchObject([{ care_item_id: enzo.id }])
 
-  // Without that, a dog more means that the screen is out of date.
+  // Without that, a pet more means that the screen is out of date.
   posted = []
   expect((await markGiven({ ...entry, items: [takumi] })).result).toBe('changed')
   expect(posted).toEqual([])
@@ -280,7 +281,7 @@ it.each([
   ['was given it today', { items: [entry.items[0], { ...entry.items[1], given_today: true }] }],
   ['is no longer in it', { items: [entry.items[0]] }],
   ['has another due date', { due: '2030-03-06' }],
-])('logs nothing for one dog that %s', async (_, change) => {
+])('logs nothing for one pet that %s', async (_, change) => {
   fresh = answer({ upcoming: [{ ...entry, ...change }] })
   const outcome = await markGiven({ ...entry, items: [entry.items[1]] }, true)
   expect(outcome.result).toBe('changed')

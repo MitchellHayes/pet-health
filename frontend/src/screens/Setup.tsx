@@ -2,58 +2,59 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { DogFace } from '../components/DogFace'
+import { PetFace } from '../components/PetFace'
 import { NewHeader } from '../components/FormHeader'
 import { focusHeading, Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
 import { useMessage } from '../components/Message'
 import { longDay } from '../dates'
-import { DogForm } from '../forms/DogForm'
+import { PetForm } from '../forms/PetForm'
 import { ItemForm, type ItemFormHandle } from '../forms/ItemForm'
-import type { CareItem, Dog } from '../types'
+import { petIn } from '../paths'
+import type { CareItem, Pet } from '../types'
 import { useLoad } from '../useLoad'
 
 /**
- * First run: a dog, then its shots and meds. The dog being set up is in the address, so that
+ * First run: a pet, then its shots and meds. The pet being set up is in the address, so that
  * a reload or signing in again comes back to the same step.
  */
 export function Setup() {
   const [params, setParams] = useSearchParams()
-  const dogId = Number(params.get('dog')) || null
-  const shown = useRef(dogId)
+  const petId = Number(petIn(params)) || null
+  const shown = useRef(petId)
 
   // The address changes but the screen doesn't, so the heading has to be focused from here.
   useEffect(() => {
-    if (shown.current === dogId) return
-    shown.current = dogId
+    if (shown.current === petId) return
+    shown.current = petId
     window.scrollTo(0, 0)
     focusHeading()
-  }, [dogId])
+  }, [petId])
 
-  // Replaced, so that Back can't return to an empty form and add the same dog twice.
+  // Replaced, so that Back can't return to an empty form and add the same pet twice.
   const show = (search: Record<string, string>) => setParams(search, { replace: true })
 
-  if (dogId === null) {
-    return <NewDog onSaved={(dog) => show({ dog: String(dog.id) })} />
+  if (petId === null) {
+    return <NewPet onSaved={(pet) => show({ pet: String(pet.id) })} />
   }
-  return <ShotsAndMeds key={dogId} dogId={dogId} onAnotherDog={() => show({})} />
+  return <ShotsAndMeds key={petId} petId={petId} onAnotherPet={() => show({})} />
 }
 
-/** Without a dog every screen leads here, so there is nothing to close it for. */
-function NewDog({ onSaved }: { onSaved(dog: Dog): void }) {
-  const { data, error } = useLoad<Dog[]>('/dogs')
+/** Without a pet every screen leads here, so there is nothing to close it for. */
+function NewPet({ onSaved }: { onSaved(pet: Pet): void }) {
+  const { data, error } = useLoad<Pet[]>('/pets')
   const canClose = error !== undefined || (data !== undefined && data.length > 0)
   return (
     <>
-      <NewHeader title="Add a dog" closeTo={canClose ? '/' : undefined} />
-      <DogForm onSaved={onSaved} />
+      <NewHeader title="Add a pet" closeTo={canClose ? '/' : undefined} />
+      <PetForm onSaved={onSaved} />
     </>
   )
 }
 
-function ShotsAndMeds({ dogId, onAnotherDog }: { dogId: number; onAnotherDog(): void }) {
-  const dog = useLoad<Dog>(`/dogs/${dogId}`)
-  const items = useLoad<CareItem[]>(`/care-items?dog_id=${dogId}`)
+function ShotsAndMeds({ petId, onAnotherPet }: { petId: number; onAnotherPet(): void }) {
+  const pet = useLoad<Pet>(`/pets/${petId}`)
+  const items = useLoad<CareItem[]>(`/care-items?pet_id=${petId}`)
   const navigate = useNavigate()
   const message = useMessage()
   const [added, setAdded] = useState(0)
@@ -74,18 +75,18 @@ function ShotsAndMeds({ dogId, onAnotherDog }: { dogId: number; onAnotherDog(): 
     if (added > 0) next.current?.focus()
   }, [added])
 
-  const error = dog.error ?? items.error
+  const error = pet.error ?? items.error
   return (
     <>
       <div className="setup-header">
         <div className="lead">
           <div className="lead-words">
-            <Heading title={dog.data ? `Vaccines and meds for ${dog.data.name}` : 'Vaccines and meds'} />
+            <Heading title={pet.data ? `Vaccines and meds for ${pet.data.name}` : 'Vaccines and meds'} />
           </div>
-          {dog.data && <DogFace name={dog.data.name} size={72} />}
+          {pet.data && <PetFace name={pet.data.name} size={72} />}
         </div>
       </div>
-      {error && <LoadError error={error} reload={dog.error ? dog.reload : items.reload} />}
+      {error && <LoadError error={error} reload={pet.error ? pet.reload : items.reload} />}
       {items.data && items.data.length > 0 && (
         <section className="settings-part">
           <h2 id="added">Added so far</h2>
@@ -108,7 +109,7 @@ function ShotsAndMeds({ dogId, onAnotherDog }: { dogId: number; onAnotherDog(): 
         <ItemForm
           ref={form}
           key={added}
-          dogId={dogId}
+          petId={petId}
           onSaving={setSaving}
           onSaved={(item) => {
             message.show(`Added ${item.name}`)
@@ -122,9 +123,9 @@ function ShotsAndMeds({ dogId, onAnotherDog }: { dogId: number; onAnotherDog(): 
           type="button"
           className="button secondary"
           disabled={saving}
-          onClick={() => leave(onAnotherDog)}
+          onClick={() => leave(onAnotherPet)}
         >
-          Add another dog
+          Add another pet
         </button>
         <button
           type="button"

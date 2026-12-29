@@ -4,29 +4,29 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { isConflict } from '../api'
 import { Chevron } from '../components/Chevron'
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { DogFace } from '../components/DogFace'
+import { PetFace } from '../components/PetFace'
 import { EditHeader } from '../components/FormHeader'
 import { LoadError } from '../components/LoadError'
 import { useMessage } from '../components/Message'
-import { DogForm, NEW_DOG } from '../forms/DogForm'
+import { PetForm, NEW_PET } from '../forms/PetForm'
 import { deleteOnce } from '../forms/deleteOnce'
 import { saveOver } from '../forms/edits'
 import { itemBody, ItemForm, type ItemFormHandle, newItemKey } from '../forms/ItemForm'
 import { hasDraft } from '../forms/useDraft'
 import { FormProblem, useSubmit } from '../forms/useSubmit'
 import { type Theme, theme } from '../theme'
-import type { CareEvent, CareItem, DocumentInfo, Dog } from '../types'
+import type { CareEvent, CareItem, DocumentInfo, Pet } from '../types'
 import { reloadShown, useLoad } from '../useLoad'
-import { count, repeatText } from '../words'
+import { breedOf, count, repeatText } from '../words'
 import { ArchiveOrDelete, setArchived } from './ArchiveOrDelete'
 
 export function Settings() {
-  const dogs = useLoad<Dog[]>('/dogs')
+  const pets = useLoad<Pet[]>('/pets')
   const items = useLoad<CareItem[]>('/care-items')
-  const archived = useLoad<Dog[]>('/dogs?archived=true')
+  const archived = useLoad<Pet[]>('/pets?archived=true')
   const message = useMessage()
-  const failed = [dogs, items, archived].find((each) => each.error)
-  const loaded = dogs.data && items.data && archived.data
+  const failed = [pets, items, archived].find((each) => each.error)
+  const loaded = pets.data && items.data && archived.data
 
   return (
     <>
@@ -35,34 +35,34 @@ export function Settings() {
         {failed && <LoadError error={failed.error!} reload={failed.reload} />}
         {loaded && (
           <>
-            {dogs.data!.map((dog) => (
-              <DogItems
-                key={dog.id}
-                dog={dog}
-                items={items.data!.filter((item) => item.dog_id === dog.id && item.active)}
+            {pets.data!.map((pet) => (
+              <PetItems
+                key={pet.id}
+                pet={pet}
+                items={items.data!.filter((item) => item.pet_id === pet.id && item.active)}
                 onAdded={(item) => {
                   message.show(`Added ${item.name}`)
                   void items.reload()
                 }}
               />
             ))}
-            <Reveal label="Add a dog" draftKey={NEW_DOG}>
+            <Reveal label="Add a pet" draftKey={NEW_PET}>
               {(close) => (
-                <DogForm
+                <PetForm
                   inSettings
                   onCancel={close}
-                  onSaved={(dog) => {
-                    message.show(`Added ${dog.name}`)
+                  onSaved={(pet) => {
+                    message.show(`Added ${pet.name}`)
                     // Closed before the reload, so that there is no form left to send twice.
                     close()
-                    // All of it: until now there may have been only archived dogs.
+                    // All of it: until now there may have been only archived pets.
                     void reloadShown()
                   }}
                 />
               )}
             </Reveal>
-            <NotTracked dogs={dogs.data!} items={items.data!} reload={items.reload} />
-            <Archived dogs={archived.data!} />
+            <NotTracked pets={pets.data!} items={items.data!} reload={items.reload} />
+            <Archived pets={archived.data!} />
           </>
         )}
         <ThemeChoice />
@@ -71,7 +71,7 @@ export function Settings() {
   )
 }
 
-/** What an item is, for its row in the dog's list. Most are vaccines, so those say nothing. */
+/** What an item is, for its row in the pet's list. Most are vaccines, so those say nothing. */
 function about({ kind, repeat_every: every, repeat_unit: unit }: CareItem): string | null {
   if (kind === 'shot') return null
   return every && unit ? repeatText(every, unit) : 'Med'
@@ -88,31 +88,31 @@ function ItemLink({ item, children }: { item: CareItem; children: ReactNode }) {
   )
 }
 
-function DogItems({
-  dog,
+function PetItems({
+  pet,
   items,
   onAdded,
 }: {
-  dog: Dog
+  pet: Pet
   items: CareItem[]
   onAdded(item: CareItem): void
 }) {
   return (
-    <section className="settings-part" aria-labelledby={`dog-${dog.id}`}>
-      <div className="dog-title">
-        <DogFace name={dog.name} size={44} />
-        <h2 id={`dog-${dog.id}`}>{dog.name}</h2>
-        <Link to={`/settings/dogs/${dog.id}`}>
-          Edit <span className="visually-hidden">{dog.name}</span>
+    <section className="settings-part" aria-labelledby={`pet-${pet.id}`}>
+      <div className="pet-title">
+        <PetFace name={pet.name} size={44} />
+        <h2 id={`pet-${pet.id}`}>{pet.name}</h2>
+        <Link to={`/settings/pets/${pet.id}`}>
+          Edit <span className="visually-hidden">{pet.name}</span>
         </Link>
       </div>
       <Reveal
         label={
           <>
-            Add a vaccine or med <span className="visually-hidden">for {dog.name}</span>
+            Add a vaccine or med <span className="visually-hidden">for {pet.name}</span>
           </>
         }
-        draftKey={newItemKey(dog.id)}
+        draftKey={newItemKey(pet.id)}
         rows={items.map((item) => (
           <li key={item.id}>
             <ItemLink item={item}>{about(item)}</ItemLink>
@@ -121,7 +121,7 @@ function DogItems({
       >
         {(close) => (
           <ItemForm
-            dogId={dog.id}
+            petId={pet.id}
             inSettings
             onCancel={close}
             onSaved={(item) => {
@@ -194,11 +194,11 @@ function Reveal({
 }
 
 function NotTracked({
-  dogs,
+  pets,
   items,
   reload,
 }: {
-  dogs: Dog[]
+  pets: Pet[]
   items: CareItem[]
   reload(): Promise<unknown>
 }) {
@@ -207,7 +207,7 @@ function NotTracked({
   const [restored, setRestored] = useState<number | null>(null)
   const inactive = items.filter((item) => !item.active)
 
-  // Its button goes with its row, so focus follows it back to the dog's list.
+  // Its button goes with its row, so focus follows it back to the pet's list.
   useEffect(() => {
     if (restored !== null) document.querySelector<HTMLElement>(`[data-item="${restored}"]`)?.focus()
   }, [restored])
@@ -233,7 +233,7 @@ function NotTracked({
       <ul className="rows row-card">
         {inactive.map((item) => (
           <li key={item.id} className="with-button">
-            <ItemLink item={item}>For {dogs.find((dog) => dog.id === item.dog_id)?.name}</ItemLink>
+            <ItemLink item={item}>For {pets.find((pet) => pet.id === item.pet_id)?.name}</ItemLink>
             <button
               type="button"
               className="button secondary"
@@ -253,19 +253,19 @@ function NotTracked({
   )
 }
 
-/** The dogs that are out of sight. Opening one leads to deleting it. */
-function Archived({ dogs }: { dogs: Dog[] }) {
+/** The pets that are out of sight. Opening one leads to deleting it. */
+function Archived({ pets }: { pets: Pet[] }) {
   const message = useMessage()
   const submit = useSubmit()
   const [restored, setRestored] = useState<number | null>(null)
 
-  // Its button goes with its row, so focus follows the dog to where it is now.
+  // Its button goes with its row, so focus follows the pet to where it is now.
   useEffect(() => {
     if (restored === null) return
-    document.querySelector<HTMLElement>(`a[href="/settings/dogs/${restored}"]`)?.focus()
+    document.querySelector<HTMLElement>(`a[href="/settings/pets/${restored}"]`)?.focus()
   }, [restored])
 
-  function restore({ id, name }: Dog) {
+  function restore({ id, name }: Pet) {
     void submit.run(
       async () => {
         await setArchived(id, false)
@@ -278,31 +278,31 @@ function Archived({ dogs }: { dogs: Dog[] }) {
     )
   }
 
-  if (dogs.length === 0) return null
+  if (pets.length === 0) return null
   return (
     <section ref={submit.ref} className="settings-part" aria-labelledby="archived">
       <h2 id="archived">Archived</h2>
       <FormProblem submit={submit} />
       <ul className="rows row-card">
-        {dogs.map((dog) => (
-          <li key={dog.id} className="with-button">
-            <Link to={`/settings/dogs/${dog.id}`} className="row-link item-link">
+        {pets.map((pet) => (
+          <li key={pet.id} className="with-button">
+            <Link to={`/settings/pets/${pet.id}`} className="row-link item-link">
               <span className="name-and-status">
-                <strong>{dog.name}</strong> <span className="muted">{dog.breed}</span>
+                <strong>{pet.name}</strong> <span className="muted">{breedOf(pet)}</span>
               </span>
               <Chevron />
             </Link>
             <button
               type="button"
               className="button secondary"
-              aria-describedby={`archived-${dog.id}`}
+              aria-describedby={`archived-${pet.id}`}
               disabled={submit.blocked}
-              onClick={() => restore(dog)}
+              onClick={() => restore(pet)}
             >
               Restore
             </button>
-            <span id={`archived-${dog.id}`} hidden>
-              {dog.name}
+            <span id={`archived-${pet.id}`} hidden>
+              {pet.name}
             </span>
           </li>
         ))}
@@ -346,23 +346,23 @@ function ThemeChoice() {
   )
 }
 
-export function EditDog() {
+export function EditPet() {
   const { id } = useParams()
-  const { data, error, reload } = useLoad<Dog>(`/dogs/${id}`)
+  const { data, error, reload } = useLoad<Pet>(`/pets/${id}`)
   const navigate = useNavigate()
   const message = useMessage()
 
   function leave(text: string) {
     message.show(text)
     navigate('/settings')
-    // Which dogs there are decides whether the other screens can be opened.
+    // Which pets there are decides whether the other screens can be opened.
     void reloadShown()
   }
 
   return (
     <>
       <EditHeader
-        title={data ? `Edit ${data.name}` : 'Edit dog'}
+        title={data ? `Edit ${data.name}` : 'Edit pet'}
         note={data?.archived ? 'In the archive' : undefined}
         backTo="/settings"
         backLabel="Back to Settings"
@@ -370,8 +370,8 @@ export function EditDog() {
       {error && <LoadError error={error} reload={reload} />}
       {data && (
         <>
-          <DogForm key={data.id} dog={data} onSaved={(dog) => leave(`Saved ${dog.name}`)} />
-          <ArchiveOrDelete dog={data} reload={reload} onDone={leave} />
+          <PetForm key={data.id} pet={data} onSaved={(pet) => leave(`Saved ${pet.name}`)} />
+          <ArchiveOrDelete pet={data} reload={reload} onDone={leave} />
         </>
       )}
     </>
@@ -381,9 +381,9 @@ export function EditDog() {
 export function EditItem() {
   const { id } = useParams()
   const { data, error, reload } = useLoad<CareItem>(`/care-items/${id}`)
-  // Both dogs can have one by this name. The form works without knowing whose it is.
-  const dogs = useLoad<Dog[]>('/dogs')
-  const dog = dogs.data?.find((each) => each.id === data?.dog_id)
+  // Both pets can have one by this name. The form works without knowing whose it is.
+  const pets = useLoad<Pet[]>('/pets')
+  const pet = pets.data?.find((each) => each.id === data?.pet_id)
   const navigate = useNavigate()
   const message = useMessage()
   const form = useRef<ItemFormHandle>(null)
@@ -398,7 +398,7 @@ export function EditItem() {
     <>
       <EditHeader
         title={data ? `Edit ${data.name}` : 'Edit vaccine or med'}
-        note={dog && `For ${dog.name}`}
+        note={pet && `For ${pet.name}`}
         backTo="/settings"
         backLabel="Back to Settings"
       />
@@ -408,7 +408,7 @@ export function EditItem() {
           <ItemForm
             ref={form}
             key={data.id}
-            dogId={data.dog_id}
+            petId={data.pet_id}
             item={data}
             onSaving={setSaving}
             onSaved={(item) => leave(`Saved ${item.name}`)}

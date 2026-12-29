@@ -15,13 +15,13 @@ const DAYS = 3
  * after a few months they would be all there is. Items that are no longer tracked keep theirs.
  */
 export function RecentHistory({
-  dogId,
+  petId,
   items,
   events,
   visits,
   today,
 }: {
-  dogId: number
+  petId: number
   items: CareItem[]
   events: CareEvent[]
   visits: Visit[]
@@ -42,7 +42,7 @@ export function RecentHistory({
         />
       ))}
       {total > shown && (
-        <Link to={historyPath(dogId)} className="button secondary see-all">
+        <Link to={historyPath(petId)} className="button secondary see-all">
           See all {count(total, 'record')}
         </Link>
       )}

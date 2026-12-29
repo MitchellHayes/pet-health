@@ -1,14 +1,14 @@
 import type { Page } from '@playwright/test'
 
-import { addDog, addEvent, addItem, expect, expectAccessible, reset, shift, test, today } from './helpers.ts'
+import { addPet, addEvent, addItem, expect, expectAccessible, reset, shift, test, today } from './helpers.ts'
 
 const LIGHT = 'rgb(244, 246, 244)'
 const DARK = 'rgb(0, 0, 0)'
 
-// With no dogs, every screen leads to setup.
+// With no pets, every screen leads to setup.
 test.beforeEach(async ({ request }) => {
   await reset(request)
-  await addDog(request)
+  await addPet(request)
 })
 
 const tabs = (page: Page) => page.getByRole('navigation', { name: 'Main' }).getByRole('link')
@@ -18,7 +18,7 @@ test('the tab bar opens each screen and marks the current one', async ({ page })
   await expect(tabs(page)).toHaveCount(4)
   const [first, second, third, fourth] = await tabs(page).all()
   await expect(first).toHaveAccessibleName('Today')
-  await expect(second).toHaveAccessibleName('Dogs')
+  await expect(second).toHaveAccessibleName('Pets')
   await expect(third).toHaveAccessibleName('Proof')
   await expect(fourth).toHaveAccessibleName('Add a record')
 
@@ -29,7 +29,7 @@ test('the tab bar opens each screen and marks the current one', async ({ page })
   await page.getByRole('link', { name: 'Close' }).click()
 
   const screens = [
-    [second, /\/dogs\/\d+$/],
+    [second, /\/pets\/\d+$/],
     [third, /\/proof\/\d+$/],
     [first, '/'],
   ] as const
@@ -131,7 +131,7 @@ test('an expired session offers to sign in again', async ({ page }) => {
 })
 
 test('says when the server is out of reach, and tries again', async ({ page, context }) => {
-  await page.goto('/dogs')
+  await page.goto('/pets')
   await context.setOffline(true)
   await tabs(page).first().click()
 
@@ -151,7 +151,7 @@ test('says when the server is out of reach, and tries again', async ({ page, con
 })
 
 test('the empty shell is accessible', async ({ page }) => {
-  for (const path of ['/', '/add', '/dogs']) {
+  for (const path of ['/', '/add', '/pets']) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expectAccessible(page)
@@ -164,8 +164,8 @@ test('the helpers add and clear records', async ({ request }) => {
   expect(shift('2027-02-28', 1)).toBe('2027-03-01')
   expect(shift('2027-01-01', -1)).toBe('2026-12-31')
 
-  const dog = await addDog(request)
-  const item = await addItem(request, { dog_id: dog.id, name: 'Rabies', is_rabies: true })
+  const pet = await addPet(request)
+  const item = await addItem(request, { pet_id: pet.id, name: 'Rabies', is_rabies: true })
   await addEvent(request, {
     care_item_id: item.id,
     given_on: day,
@@ -175,5 +175,5 @@ test('the helpers add and clear records', async ({ request }) => {
   expect(await items.json()).toMatchObject([{ next_due: shift(day, 365), status: 'current' }])
 
   await reset(request)
-  expect(await (await request.get('/api/dogs')).json()).toEqual([])
+  expect(await (await request.get('/api/pets')).json()).toEqual([])
 })

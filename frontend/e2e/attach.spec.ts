@@ -3,7 +3,7 @@ import type { APIRequestContext, Locator, Page, Route } from '@playwright/test'
 import type { CareEvent, CareItem, DocumentInfo } from '../src/types.ts'
 import {
   addDocument,
-  addDog,
+  addPet,
   addEvent,
   addItem,
   addVisit,
@@ -29,15 +29,15 @@ const UPLOADS = '**/api/documents?*'
 
 async function seed(request: APIRequestContext) {
   const day = await today(request)
-  const takumi = await addDog(request)
-  const enzo = await addDog(request, { name: 'Enzo' })
-  const rabies = await addItem(request, { dog_id: takumi.id, name: 'Rabies', is_rabies: true })
-  const lyme = await addItem(request, { dog_id: takumi.id, name: 'Lyme' })
+  const takumi = await addPet(request)
+  const enzo = await addPet(request, { name: 'Enzo' })
+  const rabies = await addItem(request, { pet_id: takumi.id, name: 'Rabies', is_rabies: true })
+  const lyme = await addItem(request, { pet_id: takumi.id, name: 'Lyme' })
   return { day, takumi, enzo, rabies, lyme }
 }
 
 const open = (page: Page, item: CareItem) =>
-  page.goto(`/add?type=${item.kind}&dog=${item.dog_id}&item=${item.id}`)
+  page.goto(`/add?type=${item.kind}&pet=${item.pet_id}&item=${item.id}`)
 
 const pick = (page: Page, name = 'rabies.pdf', buffer = pdf(2)) =>
   page.locator('input[type=file]').setInputFiles({ name, mimeType: 'application/pdf', buffer })
@@ -78,13 +78,13 @@ test('a vaccine is saved with a PDF, which opens from the history', async ({ pag
   await expect(page.getByRole('img')).toHaveCount(2)
   const width = await page.getByAltText('Page 2 of rabies.pdf').evaluate((img: HTMLImageElement) => img.naturalWidth)
   expect(width).toBeGreaterThan(1000)
-  await page.getByRole('link', { name: 'Back to the dog' }).click()
-  await expect(page).toHaveURL(`/dogs/${takumi.id}`)
+  await page.getByRole('link', { name: 'Back to the pet' }).click()
+  await expect(page).toHaveURL(`/pets/${takumi.id}`)
 })
 
 test('a visit is saved with a file too', async ({ page, request }) => {
   const { takumi } = await seed(request)
-  await page.goto(`/add?type=visit&dog=${takumi.id}`)
+  await page.goto(`/add?type=visit&pet=${takumi.id}`)
   await pick(page, 'visit.pdf')
   await attached(page, 'visit.pdf')
   await button(page, 'Save visit').click()
@@ -162,7 +162,7 @@ test('an upload whose answer is lost can be tried again, and links one file', as
   await button(page, 'Save vaccine').click()
 
   await expect(message(page)).toHaveText('Rabies saved for Takumi')
-  expect(await list(request, `/documents?dog_id=${takumi.id}`)).toHaveLength(1)
+  expect(await list(request, `/documents?pet_id=${takumi.id}`)).toHaveLength(1)
 })
 
 test('a session that expires during an upload asks to sign in', async ({ page, request }) => {
@@ -221,7 +221,7 @@ test('a file that is refused, or too big to send', async ({ page, request }) => 
 test('an attached file is accessible, also while choosing another', async ({ page, request }) => {
   const { day, takumi, rabies } = await seed(request)
   const file = await addDocument(request, takumi.id, `${'long-name-'.repeat(20)}.pdf`)
-  await addVisit(request, { dog_id: takumi.id, visited_on: day, document_id: file.id })
+  await addVisit(request, { pet_id: takumi.id, visited_on: day, document_id: file.id })
   await open(page, rabies)
   await button(page, 'Use a file already uploaded').click()
   await expect(paperwork(page).getByRole('listitem')).toHaveCount(1)
@@ -275,7 +275,7 @@ test('Undo deletes a file that was uploaded with the record', async ({ page, req
   expect(await isThere(request, document!)).toBe(false)
 })
 
-test('switching dog takes the file off, and says so', async ({ page, request }) => {
+test('switching pet takes the file off, and says so', async ({ page, request }) => {
   const { rabies } = await seed(request)
   await open(page, rabies)
   await pick(page)
@@ -283,7 +283,7 @@ test('switching dog takes the file off, and says so', async ({ page, request }) 
   await button(page, 'Enzo').click()
 
   await expect(message(page)).toHaveText(
-    'The attached file was removed, because it belongs to the other dog.',
+    'The attached file was removed, because it belongs to another pet.',
   )
   await expect(button(page, 'Add the paperwork Photo, scan or PDF')).toBeVisible()
 })
@@ -413,7 +413,7 @@ test('saving is the only filled button, whatever state the file is in', async ({
 
   let lose = () => {}
   const held = new Promise<void>((resolve) => (lose = resolve))
-  await page.route('**/api/documents?dog_id=*&name=*', async (route) => {
+  await page.route('**/api/documents?pet_id=*&name=*', async (route) => {
     await held
     await route.abort()
   })
@@ -424,13 +424,13 @@ test('saving is the only filled button, whatever state the file is in', async ({
   await expect(button(page, 'Try again')).toBeVisible()
   expect(await filled()).toEqual(['Save vaccine'])
 
-  await page.unroute('**/api/documents?dog_id=*&name=*')
+  await page.unroute('**/api/documents?pet_id=*&name=*')
   await button(page, 'Try again').click()
   await attached(page, 'rabies.pdf')
   expect(await filled()).toEqual(['Save vaccine'])
 })
 
-test('a file opens under its name, with its dog and length, and no tab bar', async ({ page, request }) => {
+test('a file opens under its name, with its pet and length, and no tab bar', async ({ page, request }) => {
   const { takumi } = await seed(request)
   const one = await addDocument(request, takumi.id, 'one.pdf')
   const two = await addDocument(request, takumi.id, 'two.pdf', pdf(2, 'Vaccine history'))
@@ -440,13 +440,13 @@ test('a file opens under its name, with its dog and length, and no tab bar', asy
   await expect(tabs).toHaveCount(0)
   await page.goto(`/documents/${two.id}`)
   await expect(page.getByText('Takumi, 2 pages', { exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'Back to the dog' }).click()
-  await expect(page).toHaveURL(`/dogs/${takumi.id}`)
+  await page.getByRole('link', { name: 'Back to the pet' }).click()
+  await expect(page).toHaveURL(`/pets/${takumi.id}`)
   await expect(tabs).toBeVisible()
 
   // The name comes from elsewhere, and a file is worth showing without it.
   await page.route('**/api/today', (route) => route.fulfill({ status: 500, json: {} }))
-  await page.route('**/api/dogs', (route) => route.fulfill({ status: 500, json: {} }))
+  await page.route('**/api/pets', (route) => route.fulfill({ status: 500, json: {} }))
   await page.evaluate(() => caches.keys().then((all) => Promise.all(all.map((each) => caches.delete(each)))))
   await page.goto(`/documents/${two.id}`)
   await expect(page.getByText('2 pages', { exact: true })).toBeVisible()

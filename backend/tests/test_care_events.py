@@ -3,6 +3,8 @@ import threading
 import pytest
 from fastapi.testclient import TestClient
 
+from pet_health.access.middleware import API_VERSION, VERSION_HEADER
+
 GONE = {"detail": "That record no longer exists"}
 TOO_EARLY = "Must be after the date it was given"
 
@@ -82,8 +84,8 @@ def test_event_sets_the_due_date(api, shot):
     assert item["status"] == "current"
 
 
-def test_shot_without_a_printed_date(api, dog):
-    new = {"dog_id": dog["id"], "kind": "shot", "name": "Rabies"}
+def test_shot_without_a_printed_date(api, pet):
+    new = {"pet_id": pet["id"], "kind": "shot", "name": "Rabies"}
     shot = api.post("/api/care-items", json=new | {"initial_next_due": "2027-04-01"}).json()
     event = add_event(api, shot, duration_label="3 years")
     assert event["next_due_as_printed"] is None
@@ -147,8 +149,8 @@ def test_editing_dates_moves_the_due_date(api, shot):
     assert read_item(api, shot)["next_due"] == "2028-02-05"
 
 
-def test_undo_returns_to_the_first_due_date(api, dog):
-    new = {"dog_id": dog["id"], "kind": "shot", "name": "Rabies"}
+def test_undo_returns_to_the_first_due_date(api, pet):
+    new = {"pet_id": pet["id"], "kind": "shot", "name": "Rabies"}
     shot = api.post("/api/care-items", json=new | {"initial_next_due": "2027-04-01"}).json()
     event = add_event(api, shot, next_due_as_printed="2030-03-01")
     assert read_item(api, shot)["next_due"] == "2030-03-01"
@@ -254,10 +256,10 @@ def test_blank_optional_text_is_null(api, shot):
 
 
 def test_filters(api, shot):
-    other = api.post("/api/dogs", json={"name": "Bo", "sex": "female", "breed": "Mixed"}).json()
-    new = {"dog_id": other["id"], "kind": "shot", "name": "DHPP"}
+    other = api.post("/api/pets", json={"name": "Bo", "sex": "female", "breed": "Mixed"}).json()
+    new = {"pet_id": other["id"], "kind": "shot", "name": "DHPP"}
     others_shot = api.post("/api/care-items", json=new).json()
-    new = {"dog_id": shot["dog_id"], "kind": "shot", "name": "Rabies"}
+    new = {"pet_id": shot["pet_id"], "kind": "shot", "name": "Rabies"}
     second_shot = api.post("/api/care-items", json=new).json()
 
     newest = add_event(api, shot, "2027-03-01")
@@ -268,11 +270,11 @@ def test_filters(api, shot):
         return api.get("/api/care-events", params=params).json()
 
     assert listed() == [newest, theirs, oldest]
-    assert listed(dog_id=shot["dog_id"]) == [newest, oldest]
-    assert listed(dog_id=other["id"]) == [theirs]
+    assert listed(pet_id=shot["pet_id"]) == [newest, oldest]
+    assert listed(pet_id=other["id"]) == [theirs]
     assert listed(care_item_id=second_shot["id"]) == [oldest]
-    assert listed(dog_id=other["id"], care_item_id=shot["id"]) == []
-    for name in ("dog_id", "care_item_id"):
+    assert listed(pet_id=other["id"], care_item_id=shot["id"]) == []
+    for name in ("pet_id", "care_item_id"):
         assert_invalid(api.get("/api/care-events", params={name: 2**63}), name)
 
 
@@ -282,6 +284,7 @@ def test_two_people_at_once(app, api, med, make_token, settings_values):
     headers = {
         "Cf-Access-Jwt-Assertion": make_token(),
         "Origin": settings_values["app_origin"],
+        VERSION_HEADER: API_VERSION,
     }
     due_dates = [f"2027-04-0{day}" for day in range(1, 9)]
     barrier = threading.Barrier(len(due_dates), timeout=10)
@@ -359,3 +362,11 @@ def test_two_phones_at_once_log_one_dose(app, api, med):
 
     assert sorted(statuses) == [201] + [409] * (count - 1)
     assert len(api.get("/api/care-events").json()) == 1
+
+
+@pytest.mark.parametrize("path", ["care-items", "care-events", "visits", "weights", "documents"])
+def test_an_unknown_filter_is_refused(api, path):
+    """Ignored, it would answer with the records of every pet."""
+    assert api.get(f"/api/{path}", params={"pet_id": 1}).status_code == 200
+    for name in ("dog_id", "pet"):
+        assert_invalid(api.get(f"/api/{path}", params={name: 1}), name)

@@ -17,10 +17,10 @@ def message(response, field: str) -> str:
 @pytest.mark.parametrize(
     ("path", "body", "field", "expected"),
     [
-        ("dogs", {"sex": "male", "breed": "Mixed"}, "name", "Fill this in"),
-        ("dogs", REX | {"name": "   "}, "name", "Fill this in"),
-        ("dogs", REX | {"name": "x" * 101}, "name", "Use 100 characters or fewer"),
-        ("dogs", REX | {"sex": "other"}, "sex", "Choose one of the options"),
+        ("pets", {"sex": "male", "breed": "Mixed"}, "name", "Fill this in"),
+        ("pets", REX | {"name": "   "}, "name", "Fill this in"),
+        ("pets", REX | {"name": "x" * 101}, "name", "Use 100 characters or fewer"),
+        ("pets", REX | {"sex": "other"}, "sex", "Choose one of the options"),
         ("visits", {"visited_on": ""}, "visited_on", "Enter a date as YYYY-MM-DD"),
         ("visits", {"visited_on": "soon"}, "visited_on", "Enter a date as YYYY-MM-DD"),
         ("visits", {"visited_on": "2027-02-30"}, "visited_on", "That date doesn't exist"),
@@ -35,11 +35,11 @@ def message(response, field: str) -> str:
         ),
     ],
 )
-def test_messages(api, dog, path, body, field, expected):
+def test_messages(api, pet, path, body, field, expected):
     if path in ("visits", "care-items"):
-        body = {"dog_id": dog["id"]} | body
+        body = {"pet_id": pet["id"]} | body
     elif path == "weights":
-        body = {"dog_id": dog["id"], "weighed_on": "2027-03-01"} | body
+        body = {"pet_id": pet["id"], "weighed_on": "2027-03-01"} | body
     assert message(api.post(f"/api/{path}", json=body), field) == expected
 
 
@@ -49,5 +49,5 @@ def test_a_date_in_the_address_is_worded_the_same_way(api):
 
 
 def test_the_apps_own_messages_are_unchanged(api):
-    response = api.post("/api/visits", json={"dog_id": 99, "visited_on": "2027-03-01"})
-    assert message(response, "dog_id") == "That dog no longer exists"
+    response = api.post("/api/visits", json={"pet_id": 99, "visited_on": "2027-03-01"})
+    assert message(response, "pet_id") == "That pet no longer exists"
