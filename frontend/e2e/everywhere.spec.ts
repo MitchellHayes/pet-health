@@ -24,7 +24,21 @@ async function expectNoShot(page: Page): Promise<void> {
   expect.soft(found, 'says "shot"').toEqual([])
 }
 
-const openDetails = (page: Page) => page.getByText('More details').click()
+/** It comes once the dog's files have loaded. */
+const hasFiles = (page: Page) =>
+  expect(page.getByRole('button', { name: 'Use a file already uploaded' })).toBeVisible()
+
+/** The summary is there to share, and all of it is saved. */
+async function hasProof(page: Page) {
+  await expect(page.getByText(/^Saved offline/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Share vaccine summary' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Save a copy to Files' })).toBeEnabled()
+}
+
+async function openDetails(page: Page) {
+  await hasFiles(page)
+  await page.getByText('More details').click()
+}
 
 /** The address of each screen, and what tells that all of it is there. */
 const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) => Promise<unknown>][] = [
@@ -42,7 +56,7 @@ const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) 
   ['Add, opened from the tab bar', () => '/add', (page) => expect(page.getByLabel('Vaccine')).toBeVisible()],
   ['a new vaccine', ({ rabies }) => `/add?item=${rabies.id}`, openDetails],
   ['a new dose', ({ drops }) => `/add?item=${drops.id}`, openDetails],
-  ['a new visit', () => '/add?type=visit', (page) => expect(page.getByLabel('Reason')).toBeVisible()],
+  ['a new visit', () => '/add?type=visit', hasFiles],
   ['a new weight', () => '/add?type=weight', (page) => expect(page.getByLabel('Weight (lb)')).toBeVisible()],
   ['a dog with records', ({ dog }) => `/dogs/${dog.id}`, (page) => page.getByText('All weights').click()],
   [
@@ -62,7 +76,10 @@ const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) 
   [
     'a vaccine that was given',
     ({ event }) => `/events/${event.id}`,
-    (page) => expect(page.getByLabel('Lot number')).toBeVisible(),
+    async (page) => {
+      await expect(page.getByLabel('Lot number')).toBeVisible()
+      await hasFiles(page)
+    },
   ],
   ['a visit', ({ visit }) => `/visits/${visit.id}`, (page) => expect(page.getByLabel('Clinic')).toHaveValue(CLINIC)],
   ['a weight', ({ weight }) => `/weights/${weight.id}`, (page) => expect(page.getByLabel('Date')).toBeVisible()],
@@ -91,6 +108,39 @@ const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) 
     ({ dog }) => `/setup?dog=${dog.id}`,
     (page) => expect(page.getByRole('list', { name: 'Added so far' })).toBeVisible(),
   ],
+  [
+    'proof, opened from the tab bar',
+    () => '/proof',
+    hasProof,
+  ],
+  [
+    'proof for a dog without records',
+    ({ empty }) => `/proof/${empty.id}`,
+    async (page) => {
+      await expect(page.getByText("Rabies isn't tracked")).toBeVisible()
+      await hasProof(page)
+    },
+  ],
+  [
+    'a file',
+    ({ file }) => `/documents/${file.id}`,
+    async (page) => {
+      await expect(page.getByRole('img')).toHaveCount(10)
+      await expect(page.getByRole('button', { name: 'Share original' })).toBeEnabled()
+    },
+  ],
+  [
+    'logging vaccines from a file',
+    ({ file }) => `/documents/${file.id}/log`,
+    (page) => expect(page.getByRole('img')).toHaveCount(10),
+  ],
+  ['a file that is gone', () => '/documents/9999', (page) => expect(heading(page)).toHaveText(/no longer exists/)],
+  [
+    'logging from a file that is gone',
+    () => '/documents/9999/log',
+    (page) => expect(heading(page)).toHaveText(/no longer exists/),
+  ],
+  ['proof for a dog that is gone', () => '/proof/9999', (page) => expect(heading(page)).toHaveText(/no longer exists/)],
   ['a record that is gone', () => '/events/9999', (page) => expect(heading(page)).toHaveText(/no longer exists/)],
   ['a dog that is gone', () => '/dogs/9999', (page) => expect(heading(page)).toHaveText(/no longer exists/)],
   [

@@ -54,7 +54,11 @@ function measure(): string[] {
 
   const ancestors = (element: Element) => {
     const found: Element[] = []
-    for (let each: Element | null = element; each; each = each.parentElement) found.push(each)
+    for (let each: Element | null = element; each; each = each.parentElement) {
+      found.push(each)
+      // It is shown over the page, so what is around it there doesn't hold it in.
+      if (each.matches('dialog:modal')) break
+    }
     return found
   }
 

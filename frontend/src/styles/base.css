@@ -1365,6 +1365,7 @@ dialog.pages-dialog {
 }
 
 .pages-dialog h2 {
+  align-self: stretch;
   overflow-wrap: anywhere;
 }
 
@@ -1442,6 +1443,10 @@ fieldset.line {
 
 .proof h1 {
   font-size: 1.875rem;
+}
+
+.button.ink span {
+  overflow-wrap: anywhere;
 }
 
 .button.ink {

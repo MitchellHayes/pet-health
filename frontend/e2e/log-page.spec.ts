@@ -215,7 +215,7 @@ test('a new vaccine can be added in a row, and typing outlasts a reload', async 
   await page.goto(`/documents/${file.id}/log`)
   await fill(page, 1, { vaccine: 'Lyme', given: day, due: shift(day, 300) })
   await button(page, 'Add another').click()
-  await field(row(page, 2), 'Vaccine').selectOption('Add a new one…')
+  await field(row(page, 2), 'Vaccine').selectOption('Add new…')
   const adding = page.getByRole('group', { name: 'New vaccine' })
   await field(adding, 'Name').fill('Influenza')
   await button(adding, 'Add vaccine').click()

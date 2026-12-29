@@ -2,8 +2,20 @@ import type { Page } from '@playwright/test'
 
 import { longDay } from '../src/dates.ts'
 import type { Today } from '../src/types.ts'
-import { addDog, addItem, expect, list, reset, shift, test, today } from './helpers.ts'
-import { long, seedLong, wordy } from './longNames.ts'
+import {
+  addDocument,
+  addDog,
+  addEvent,
+  addItem,
+  expect,
+  list,
+  pdf,
+  reset,
+  shift,
+  test,
+  today,
+} from './helpers.ts'
+import { FILE, long, seedLong, wordy } from './longNames.ts'
 import { expectWellBuilt } from './measure.ts'
 
 // What only shows sometimes, with the longest names there can be. Each address on its own is in
@@ -312,4 +324,93 @@ test('the message after saving a record', async ({ page, request }) => {
 
   await expectWellBuilt(page)
   await dismiss(page)
+})
+
+const pick = (page: Page) =>
+  page.locator('input[type=file]').setInputFiles({ name: FILE, mimeType: 'application/pdf', buffer: pdf() })
+
+test('two certificates and a missing one', async ({ page, request }) => {
+  const { day, dog, rabies: item } = await seedLong(request)
+  const care_item_id = item.id
+  for (const name of [FILE, `second-${FILE}`.slice(-255)]) {
+    const file = await addDocument(request, dog.id, name)
+    await addEvent(request, { care_item_id, given_on: day, document_id: file.id })
+  }
+  await page.goto(`/proof/${dog.id}`)
+  await expect(page.getByRole('button', { name: /^Show rabies certificate for/ })).toHaveCount(2)
+  await expect(page.getByText(/^No certificate attached for tag/)).toBeVisible()
+  await expect(button(page, 'Save a copy to Files')).toBeEnabled()
+  await expectWellBuilt(page)
+
+  await page.getByRole('button', { name: /^Show rabies certificate for/ }).first().click()
+  await expect(page.getByRole('dialog').getByRole('img')).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Share original' })).toBeEnabled()
+  await expectWellBuilt(page)
+})
+
+test('proof that could not be saved, without its summary', async ({ page, request }) => {
+  const { dog } = await seedLong(request)
+  await page.route('**/vaccine-summary.pdf', (route) => route.abort())
+  await page.goto(`/proof/${dog.id}`)
+  await expect(page.getByText(/^Not saved offline\./)).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText("Couldn't load the summary.")
+  await expectWellBuilt(page)
+})
+
+test('proof that never loaded', async ({ page, request }) => {
+  const { dog } = await seedLong(request)
+  await page.route('**/api/**', (route) => route.abort())
+  await page.goto(`/proof/${dog.id}`)
+  await expect(button(page, 'Try again')).toBeVisible()
+  await expectWellBuilt(page)
+})
+
+test('a file on its way, one that failed, and the ones to choose from', async ({ page, request }) => {
+  const { rabies } = await seedLong(request)
+  await page.goto(`/add?item=${rabies.id}`)
+  await button(page, 'Use a file already uploaded').click()
+  await expect(page.getByRole('button', { name: FILE })).toBeVisible()
+  await expectWellBuilt(page)
+
+  let lose = () => {}
+  const held = new Promise<void>((resolve) => (lose = resolve))
+  await page.route('**/api/documents?dog_id=*&name=*', async (route) => {
+    await held
+    await route.abort()
+  })
+  await pick(page)
+  await expect(page.getByRole('progressbar')).toBeVisible()
+  await expectWellBuilt(page)
+  lose()
+  await expect(button(page, 'Choose another file')).toBeVisible()
+  await expectWellBuilt(page)
+})
+
+test('an attached file, with the way to log more from it', async ({ page, request }) => {
+  const { rabies } = await seedLong(request)
+  await page.goto(`/add?item=${rabies.id}`)
+  await pick(page)
+  await expect(page.getByRole('link', { name: 'Log more vaccines from this page' })).toBeVisible()
+  await expectWellBuilt(page)
+})
+
+test('the question about paperwork before deleting', async ({ page, request }) => {
+  const { visit } = await seedLong(request)
+  await page.goto(`/visits/${visit.id}`)
+  await button(page, 'Delete').click()
+  await expect(button(page, 'Keep the paperwork')).toBeVisible()
+  await expectWellBuilt(page)
+})
+
+test('several vaccines from a file, with errors and a new one', async ({ page, request }) => {
+  const { file, rabies } = await seedLong(request)
+  await page.goto(`/documents/${file.id}/log`)
+  await field(page, 'Vaccine').selectOption(String(rabies.id))
+  await expect(page.getByText(/^Already logged/)).toBeVisible()
+  await field(page, 'Date given').fill('')
+  await button(page, 'Add another').click()
+  await field(page, 'Vaccine').nth(1).selectOption('Add new…')
+  await button(page, 'Save 2 records').click()
+  await expect(page.getByText('Enter a date')).toHaveCount(2)
+  await expectWellBuilt(page)
 })

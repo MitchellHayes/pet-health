@@ -65,6 +65,21 @@ The server only listens on this computer, so a phone needs an HTTPS tunnel to po
   Saving at <http://localhost:5173> then stops working until you set it back.
 - Close the tunnel when you are done.
 
+### Try it offline on a phone
+
+`npm run dev` has no service worker, so only the built app opens without a connection.
+
+1. In `frontend/`, run `npm run build`.
+2. In `.env`, set `APP_ORIGIN` to the address of a private tunnel to port 8000, such as
+   `https://example-8000.devtunnels.ms`. The advice above about tunnels counts here too.
+3. From the top of the repo, run `backend/.venv/bin/pet-health migrate`, then
+   `backend/.venv/bin/pet-health serve`.
+4. Open the tunnel's address on the phone and add it to the Home Screen. Open Proof from there,
+   and wait until it says "Saved offline".
+5. Turn on airplane mode, close the app fully and open it again.
+
+After another build, the new version takes over once the app has been closed and opened again.
+
 ### Tests
 
 ```bash

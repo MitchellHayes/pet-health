@@ -1,6 +1,6 @@
 import type { APIRequestContext } from '@playwright/test'
 
-import { addDog, addEvent, addItem, addVisit, addWeight, reset, shift, today } from './helpers.ts'
+import { addDocument, addDog, addEvent, addItem, addVisit, addWeight, pdf, reset, shift, today } from './helpers.ts'
 
 /** The longest name the server takes, as one word. That is the hardest to fit. */
 export const long = (start: string) => start.padEnd(100, 'abcdefghij')
@@ -9,6 +9,8 @@ export const long = (start: string) => start.padEnd(100, 'abcdefghij')
 export const wordy = (start: string) => start.padEnd(100, ' and some more').trimEnd().padEnd(100, 's')
 
 export const CLINIC = long('Clinic')
+/** File names can be longer still. */
+export const FILE = `${'rabies-certificate'.padEnd(251, 'abcdefghij')}.pdf`
 
 /**
  * Every kind of record, all with names of 100 characters. Two dogs have records. The third has
@@ -57,16 +59,18 @@ export async function seedLong(request: APIRequestContext) {
     const pills = await addItem(request, { ...med, name: long('Pills') })
     await addEvent(request, { care_item_id: pills.id, given_on: shift(day, -10) })
   }
+  const file = await addDocument(request, dog.id, FILE, pdf(12))
   const visit = await addVisit(request, {
     dog_id: dog.id,
     visited_on: day,
     clinic: CLINIC,
     reason: long('Checkup'),
     notes: long('Notes'),
+    document_id: file.id,
   })
   await addWeight(request, { dog_id: dog.id, weighed_on: shift(day, -400), weight_lb: 98.25 })
   const weight = await addWeight(request, { dog_id: dog.id, weighed_on: day, weight_lb: 120.75 })
-  return { day, dog, second, empty, rabies, event, overdue, drops, visit, weight }
+  return { day, dog, second, empty, rabies, event, overdue, drops, visit, file, weight }
 }
 
 export type Long = Awaited<ReturnType<typeof seedLong>>

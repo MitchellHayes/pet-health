@@ -311,7 +311,7 @@ function LogForm({
                       {each.name}
                     </option>
                   ))}
-                  {(!adding || adding === line) && <option value={NEW}>Add a new one…</option>}
+                  {(!adding || adding === line) && <option value={NEW}>Add new…</option>}
                 </select>
               </Field>
               {line === adding && (

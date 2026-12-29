@@ -1,5 +1,7 @@
 # Step 3 handover
 
+Step 4 has been built since. [step-4-handover.md](step-4-handover.md) is newer than this file.
+
 Step 3 (Today, dog profile, Add, setup and settings) is built and reviewed. Written on
 2026-12-28, when work moved to another computer. The plan is in
 [plans/2026-12-28-step-3-screens.md](plans/2026-12-28-step-3-screens.md). Where this file
