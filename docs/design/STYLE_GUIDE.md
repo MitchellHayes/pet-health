@@ -25,7 +25,7 @@ Defined once in `frontend/src/styles/tokens.css` with `light-dark()`. Never writ
 | `--raised` | Selected segment, second button | `#E3E9E6` | `#232D2B` |
 | `--text` | Text and icons | `#14201E` | `#F0F4F2` |
 | `--muted` | Second line, labels | `#55625F` | `#9DABA7` |
-| `--faint` | Unselected dog name, 24px and up only | `#7B8884` | `#74827E` |
+| `--faint` | Unselected dog name, 24px and up only, and the ruler's ticks | `#7B8884` | `#74827E` |
 | `--divider` | Lines between rows | `#DDE4E1` | `#1F2826` |
 | `--track` | Empty part of a bar | `#D3DBD8` | `#28322F` |
 | `--accent` | Current status, text actions, focus | `#0B5B57` | `#5CC9BD` |
@@ -117,8 +117,10 @@ On the profile, a current vaccine's bar is its mark, so it needs no icon.
 - It draws printed dates only. It never works one out.
 
 **30-day ruler.** On Today, above the list. One tick a day, and a dot in the dog's color for each due date. Dots on the same day sit side by side. If nothing is due within 30 days, leave it out.
+- It runs from today, a taller tick, to the day 30 days ahead. A dog has one dot a day, also with two things due. A dog other than Takumi and Enzo gets `--muted`.
+- A screen reader hears one image that says the dates.
 
-**Dog tiles.** On Today: face, name, `3 of 4 current` and one segment per vaccine. Teal is current, red is overdue, gray is no record or no date. Above 8 vaccines, use one bar.
+**Dog tiles.** On Today: face, name, `3 of 4 current` and one segment per vaccine. Teal is current, red is overdue, gray is no record or no date. Above 8 vaccines, use one bar, split by how many there are of each. The parts are decoration for screen readers: the count says the same.
 
 **Weight chart.** One line in the dog's color on the page background, with no fill and no grid. Label the first value and the latest one. Keep the text summary and the list under `All weights`.
 
@@ -129,11 +131,15 @@ On the profile, a current vaccine's bar is its mark, so it needs no icon.
 ## Screens
 
 **Today**
-- With one overdue item, the headline names it: `Takumi's Bordetella is 6 days late`. The last part is red, and the dog's face sits beside it. The main button is `Log the vaccine`, or `Mark given` for a med that repeats.
+- With one overdue item, the headline names it: `Takumi's Bordetella is 6 days late`. The last part is red, and the dog's face sits beside it. The main button is `Log the vaccine`, or `Mark given` for a med that repeats. It is `Log the med` for one that doesn't, or a second-style button for each dog that shares it.
+- A med that several dogs share is one thing: `Both dogs' Chew is 2 days late`. Headlines count rows, not dogs.
 - With several overdue, the headline counts them: `Two vaccines are overdue`. Each is a row below it with its own button in the second style, and there is no main button.
-- With nothing late: `Nothing due until Friday`, and what is due then. Use the weekday within 6 days, otherwise the date.
+- With nothing late: `Nothing due until Friday`, and what is due then. Use the weekday within 6 days, otherwise the date, with its year if it is over 30 days ahead and in another year. Up to two things are named below it, and more are counted. One or two dogs' faces sit above.
+- `Takumi's Rabies is due today` comes before a missing date, and `One vaccine needs a due date` comes before `Nothing due until`. Neither has red text or a main button.
+- The headline is 38px. With large text it stops growing at 19% of its width, and the faces shrink or go.
 - The headline is made by the server, in `today.py`. It sends the parts, so the phone can color one of them.
-- In the list, only meds that repeat get a button. A vaccine that isn't due yet is a plain row that opens its form.
+- In the list, only meds that repeat get a button. A vaccine that isn't due yet is a plain row that opens its form. One due today has `Log it`.
+- A vaccine with no record says `no record yet`, not `first one`: an older dose may never have been entered.
 - `You have an unfinished record` is one slim row, under the headline.
 - Keep `Needs a due date`, `Given today` and `Finished?`. They aren't drawn: make them rows in the same style.
 

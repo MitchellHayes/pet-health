@@ -78,7 +78,7 @@ A care item can have a `next_due` before it has ever been given. That covers a p
 2. Saving an event updates its item's `next_due`. An event older than the latest one must not change it. Rule 7 covers two events on one day.
 3. **Never calculate a vaccine's next due date.** If the paperwork has none, leave it blank and show "date needed".
 4. Meds with a repeat may suggest a next date, which the user can change before saving. A monthly med given on Jan 31 is next due on the last day of February.
-5. The dog ring counts active vaccines that have been given and are not past their due date, out of all active vaccines. "Due soon" counts. "Overdue", "date needed" and never given do not.
+5. The dog's tile on Today counts active vaccines that have been given and are not past their due date, out of all active vaccines. "Due soon" counts. "Overdue", "date needed" and never given do not.
 6. Editing, deleting or undoing an event recalculates the item from its remaining events. If none remain, `next_due` goes back to `initial_next_due`. Confirm before deleting; Undo needs no confirmation.
 7. Two events for one item on the same day are both kept and both shown, each with its own details. Neither replaces the other. The item's `next_due` is the earliest date among them, ignoring any with no date, so a reminder can come early but never late.
 
@@ -88,7 +88,7 @@ All under `/api`, JSON, with an OpenAPI schema.
 
 - Create, read, update and delete for `dogs`, `care-items`, `care-events`, `visits`, `weights`
 - `POST /documents`, `GET /documents/{id}/file`, `DELETE /documents/{id}`
-- `GET /today`: status headline, dog rings, overdue items, upcoming items
+- `GET /today`: the headline and its parts, each dog's vaccines by status, overdue items, items with no date, upcoming items
 - `GET /dogs/{id}/vaccine-proof`: dog details, plus the latest event for every active vaccine (every event from the latest date, if there are several) with given date, next due, status and document ID. Rabies comes first and includes its tag number.
 - `GET /dogs/{id}/vaccine-summary.pdf`: the same facts as a one-page PDF to share
 - `GET /summary`: per dog, the next due item, days left, overdue flag and latest weight. No clinic, notes, tag numbers or documents.
