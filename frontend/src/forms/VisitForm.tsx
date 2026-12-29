@@ -2,6 +2,7 @@ import { type FormEvent, useState } from 'react'
 
 import { Attach, fileOf, type FileValues } from '../components/Attach'
 import { Field } from '../components/Field'
+import { Rows } from '../components/Rows'
 import { lastClinic } from '../storage'
 import type { Visit } from '../types'
 import { AlreadyLogged, missingDay, useRecordForm } from './useRecordForm'
@@ -72,28 +73,32 @@ export function VisitForm({
       onChange={submit.onChange}
     >
       <FormProblem submit={submit} fields={FIELDS} />
-      <Field label="Date" name="visited_on" error={errors.visited_on}>
-        <input type="date" value={day} onChange={(e) => form.setDay(e.target.value)} />
-      </Field>
+      <Rows>
+        <Field label="Date" name="visited_on" error={errors.visited_on} today={today}>
+          <input type="date" value={day} onChange={(e) => form.setDay(e.target.value)} />
+        </Field>
+        <Field label="Clinic" name="clinic" error={errors.clinic}>
+          <input
+            autoComplete="off"
+            value={values.clinic}
+            onChange={(e) => change({ clinic: e.target.value })}
+          />
+        </Field>
+        <Field label="Reason" name="reason" error={errors.reason}>
+          <input
+            autoComplete="off"
+            value={values.reason}
+            onChange={(e) => change({ reason: e.target.value })}
+          />
+        </Field>
+      </Rows>
       <AlreadyLogged day={day} count={form.sameDay.length} />
-      <Field label="Clinic" name="clinic" error={errors.clinic}>
-        <input
-          autoComplete="off"
-          value={values.clinic}
-          onChange={(e) => change({ clinic: e.target.value })}
-        />
-      </Field>
-      <Field label="Reason" name="reason" error={errors.reason}>
-        <input
-          autoComplete="off"
-          value={values.reason}
-          onChange={(e) => change({ reason: e.target.value })}
-        />
-      </Field>
       <Attach dogId={dogId} value={values} onChange={change} onBusy={setUploading} />
-      <Field label="Notes" name="notes" error={errors.notes}>
-        <textarea rows={3} value={values.notes} onChange={(e) => change({ notes: e.target.value })} />
-      </Field>
+      <Rows>
+        <Field label="Notes" name="notes" error={errors.notes}>
+          <textarea rows={3} value={values.notes} onChange={(e) => change({ notes: e.target.value })} />
+        </Field>
+      </Rows>
       <button type="submit" className="button" disabled={submit.blocked || uploading}>
         {visit ? 'Save' : 'Save visit'}
       </button>

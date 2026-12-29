@@ -1,6 +1,7 @@
 import type { FormEvent } from 'react'
 
 import { Field } from '../components/Field'
+import { Rows } from '../components/Rows'
 import type { Weight } from '../types'
 import { AlreadyLogged, missingDay, useRecordForm } from './useRecordForm'
 import { FormProblem, numberOrText } from './useSubmit'
@@ -59,7 +60,7 @@ export function WeightForm({
       onChange={submit.onChange}
     >
       <FormProblem submit={submit} fields={FIELDS} />
-      <div className="pair">
+      <Rows>
         <Field label="Weight (lb)" name="weight_lb" error={errors.weight_lb}>
           <input
             inputMode="decimal"
@@ -68,10 +69,10 @@ export function WeightForm({
             onChange={(e) => change({ weight_lb: e.target.value })}
           />
         </Field>
-        <Field label="Date" name="weighed_on" error={errors.weighed_on}>
+        <Field label="Date" name="weighed_on" error={errors.weighed_on} today={today}>
           <input type="date" value={day} onChange={(e) => form.setDay(e.target.value)} />
         </Field>
-      </div>
+      </Rows>
       <AlreadyLogged day={day} count={form.sameDay.length} />
       <button type="submit" className="button" disabled={submit.blocked}>
         {weight ? 'Save' : 'Save weight'}

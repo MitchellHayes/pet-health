@@ -12,6 +12,7 @@ import { Link } from 'react-router'
 import { Attach, fileOf, type FileValues } from '../components/Attach'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Field } from '../components/Field'
+import { Rows } from '../components/Rows'
 import type { LogStart } from '../screens/LogPage'
 import { lastClinic } from '../storage'
 import type { CareEvent, CareItem, Kind } from '../types'
@@ -218,9 +219,9 @@ export function EventForm({
       onChange={submit.onChange}
     >
       <FormProblem submit={submit} fields={onScreen} />
-      {picker?.(errors.care_item_id)}
-      <div className="pair">
-        <Field label="Date given" name="given_on" error={errors.given_on}>
+      <Rows>
+        {picker?.(errors.care_item_id)}
+        <Field label="Date given" name="given_on" error={errors.given_on} today={today}>
           <input type="date" value={day} onChange={(e) => form.setDay(e.target.value)} />
         </Field>
         <Field
@@ -228,6 +229,7 @@ export function EventForm({
           name="next_due_as_printed"
           error={errors.next_due_as_printed}
           describedBy={hint ? hintId : undefined}
+          today={today}
         >
           <input
             ref={dueField}
@@ -236,9 +238,19 @@ export function EventForm({
             onChange={(e) => change({ next_due: e.target.value, due_for: itemId ?? null })}
           />
         </Field>
-      </div>
+        {hasTag && (
+          <Field label="Tag number" name="tag_number" error={errors.tag_number}>
+            {input('tag_number')}
+          </Field>
+        )}
+        {kind === 'shot' && (
+          <Field label="Clinic" name="clinic" error={errors.clinic}>
+            {input('clinic')}
+          </Field>
+        )}
+      </Rows>
       {hint && (
-        <p id={hintId} className="hint under-pair">
+        <p id={hintId} className="hint under-rows">
           {hint}
         </p>
       )}
@@ -247,16 +259,6 @@ export function EventForm({
         count={form.sameDay.length}
         emails={form.sameDay.map((each) => each.created_by)}
       />
-      {hasTag && (
-        <Field label="Tag number" name="tag_number" error={errors.tag_number}>
-          {input('tag_number')}
-        </Field>
-      )}
-      {kind === 'shot' && (
-        <Field label="Clinic" name="clinic" error={errors.clinic}>
-          {input('clinic')}
-        </Field>
-      )}
       {fileDog !== undefined && (
         <Attach dogId={fileDog} value={values} onChange={change} onBusy={setUploading}>
           {picker && kind === 'shot' && (
@@ -268,7 +270,7 @@ export function EventForm({
       )}
       <details open={showDetails} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>More details</summary>
-        <div className="form">
+        <Rows>
           <Field label="Product" name="product" error={errors.product}>
             {input('product')}
           </Field>
@@ -285,7 +287,7 @@ export function EventForm({
           <Field label="Notes" name="notes" error={errors.notes}>
             <textarea rows={3} value={values.notes} onChange={(e) => change({ notes: e.target.value })} />
           </Field>
-        </div>
+        </Rows>
       </details>
       <button type="submit" className="button" disabled={submit.blocked || uploading}>
         {event ? 'Save' : kind === 'shot' ? 'Save vaccine' : 'Save dose'}

@@ -219,7 +219,7 @@ test('focus in what stays at the bottom does not move the page', async ({ page, 
   }
 })
 
-test('on a phone 360 wide, a repeat fits beside its unit in a card', async ({ page, request }) => {
+test('on a phone 360 wide, a repeat and its unit have a row each in a card', async ({ page, request }) => {
   const { dog } = await seedLong(request)
   await page.goto('/settings')
   await button(page, `Add a vaccine or med for ${dog.name}`).click()
@@ -229,7 +229,8 @@ test('on a phone 360 wide, a repeat fits beside its unit in a card', async ({ pa
     const [every, unit] = await Promise.all(
       ['Repeats every', 'Unit'].map((label) => field(page, label).boundingBox()),
     )
-    expect(unit!.y, `at ${width}px`).toBe(every!.y)
+    expect(unit!.y, `at ${width}px`).toBeGreaterThanOrEqual(every!.y + every!.height)
+    expect(unit!.x + unit!.width, `at ${width}px`).toBeCloseTo(every!.x + every!.width, 0)
   }
 })
 

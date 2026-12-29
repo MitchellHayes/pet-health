@@ -250,3 +250,17 @@ test('the screen is well built with one row and with ten', async ({ page, reques
   await expect(page.getByRole('dialog', { name: 'history.pdf' })).toBeVisible()
   await expectAccessible(page)
 })
+
+test('dates stay clear of the edge of their card', async ({ page, request }) => {
+  const { file } = await seed(request)
+  await page.goto(`/documents/${file.id}/log`)
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    for (const label of ['Date given', 'Next due']) {
+      const control = field(row(page, 1), label)
+      const card = control.locator('xpath=../..')
+      const [inner, outer] = [(await control.boundingBox())!, (await card.boundingBox())!]
+      expect(outer.x + outer.width - (inner.x + inner.width), `${label} at ${width}px`).toBeGreaterThanOrEqual(12)
+    }
+  }
+})

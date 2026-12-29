@@ -340,89 +340,201 @@ a.button {
   gap: 18px;
 }
 
-.field {
+/* A card of rows. Each row brings its own part of the card, so that a form for something new can
+   come between two of them and leave a card above it and one below. */
+.form-rows {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-self: stretch;
+}
+
+.field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
   min-width: 0;
+  min-height: 56px;
+  padding: 0 16px;
+  background: var(--card);
 }
 
-.field label,
-.choices legend {
-  font-size: 0.9375rem;
-  font-weight: 600;
+.form-rows > .field:first-child,
+.new-item + .field {
+  border-start-start-radius: 22px;
+  border-start-end-radius: 22px;
 }
 
-.field input:not([type='checkbox']),
-.field select,
-.field textarea {
+.form-rows > .field:last-child,
+.field:has(+ .new-item) {
+  border-end-start-radius: 22px;
+  border-end-end-radius: 22px;
+}
+
+.field + .field {
+  border-top: 1px solid var(--divider);
+}
+
+/* The rows of a form in a card line up with what else is in it. */
+.card .form-rows {
+  margin-inline: -16px;
+}
+
+.field label {
+  max-width: 100%;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* Beside the label, or under it when that leaves too little room. */
+.value {
+  position: relative;
+  display: flex;
+  flex: 1 1 8.5rem;
+  align-items: center;
+  min-width: 0;
+  min-height: 56px;
+}
+
+.value > input,
+.value > select {
   width: 100%;
   min-width: 0;
-  min-height: 52px;
-  padding: 0 14px;
-  border: 1.5px solid var(--input-border);
+  min-height: 56px;
+  margin: 0;
+  padding: 0 24px 0 0;
+  /* Left to itself, Safari on iPhone ignores the height of a date or list, and makes a date wider
+     than its column. This takes the browser's arrow away too. */
+  appearance: none;
+  border: 0;
   border-radius: 14px;
-  background: var(--card);
+  background: transparent;
   color: var(--text);
   font-size: 1rem;
-  font-weight: 500;
-}
-
-/* Left to itself, Safari on iPhone ignores the height of these, and makes a date wider than its
-   column. This takes the browser's arrow away too, so the two gradients draw one. */
-.field select,
-.field input[type='date'] {
-  appearance: none;
-}
-
-.field select {
-  padding-right: 24px;
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--text) 50%),
-    linear-gradient(-45deg, transparent 50%, var(--text) 50%);
-  background-position:
-    right 15px center,
-    right 9px center;
-  background-repeat: no-repeat;
-  background-size: 6px 6px;
+  font-weight: 600;
+  text-align: right;
+  text-align-last: right;
   text-overflow: ellipsis;
 }
 
-/* A date can't wrap or be scrolled. This only holds back large text on the narrowest phones. */
-.field input[type='date'] {
+.value > select option {
+  background: var(--card);
+}
+
+.value > input::placeholder,
+.pick:has(option[value='']:checked) {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.field :is(input, select, textarea):focus-visible {
+  outline-offset: -3px;
+}
+
+.chevron {
+  position: absolute;
+  top: calc(50% - 8px);
+  right: 0;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+/* Neither can wrap or be scrolled. This only holds back large text on the narrowest phones. */
+.value > :is(select, input[type='date']) {
+  font-size: min(1rem, 8.5vw);
+}
+
+.value > input[type='date'] {
   display: flex;
   align-items: center;
-  font-size: min(1rem, 8.5vw);
-  font-variant-numeric: normal;
 }
 
 /* Safari on iPhone centers it. */
-.field input::-webkit-date-and-time-value {
-  text-align: left;
+.value > input::-webkit-date-and-time-value {
+  text-align: right;
+}
+
+.value > input::-webkit-datetime-edit {
+  flex: none;
+  margin-left: auto;
+}
+
+/* Under the chevron, where a click opens the calendar on a computer. A phone needs no button. */
+.value > input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  right: 0;
+  width: 24px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+}
+
+/* The date in words, under the control, which takes the taps. It isn't read out twice. */
+.value[data-date] {
+  display: grid;
+}
+
+.value[data-date]::before {
+  content: attr(data-date) / '';
+  grid-area: 1 / 1;
+  padding-right: 24px;
+  color: var(--text);
+  font-weight: 600;
+  text-align: right;
+}
+
+.value[data-date='Add date']::before {
+  color: var(--accent);
+}
+
+.value[data-date] > input {
+  position: relative;
+  grid-area: 1 / 1;
+  align-self: stretch;
+}
+
+/* While it is typed, or left half typed, the control itself shows. */
+.value > input[type='date']:not(:focus, :invalid) {
+  opacity: 0;
+}
+
+.value:has(> input:is(:focus, :invalid))::before {
+  visibility: hidden;
+}
+
+.field:has(textarea) {
+  display: block;
+  padding-block: 14px;
 }
 
 .field textarea {
   display: block;
-  padding-block: 12px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 500;
   resize: vertical;
 }
 
-.field [aria-invalid='true'] {
-  border-color: var(--overdue-accent) !important;
-  border-width: 2px !important;
-}
-
-/* The box comes before its label, though not in the page. It lies on top of the label, which
-   takes up the whole row, so that a tap anywhere near it works. */
+/* The label takes up the whole row, with the box on top of it, so that a tap anywhere works. */
 .field:has(input[type='checkbox']) {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  column-gap: 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .field input[type='checkbox'] {
-  grid-area: 1 / 1;
+  grid-area: 1 / 2;
   width: 24px;
   height: 24px;
   margin: 0;
@@ -437,14 +549,29 @@ a.button {
   grid-area: 1 / 1 / 2 / 3;
   display: flex;
   align-items: center;
-  min-height: 44px;
-  padding-left: 34px;
+  min-height: 56px;
+  padding-right: 36px;
+}
+
+.field .hint,
+.field .error {
+  flex: 1 0 100%;
+  padding-bottom: 12px;
 }
 
 .hint,
 .muted {
   color: var(--muted);
   font-size: 0.875rem;
+}
+
+.error {
+  display: flex;
+  gap: 6px;
+}
+
+.error .status-mark {
+  margin-top: 0.1em;
 }
 
 .error,
@@ -466,18 +593,6 @@ a.button {
   flex-direction: column;
   gap: 6px;
   min-width: 0;
-}
-
-/* Side by side, or one above the other when large text leaves no room. */
-.pair {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
-  gap: 12px;
-}
-
-/* Any narrower, and the year is cut off. */
-.pair:has(input[type='date']) {
-  grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
 }
 
 .choices {
@@ -977,8 +1092,8 @@ main:has(> .screen-title) {
   border-color: var(--accent);
 }
 
-.under-pair {
-  margin-top: -10px;
+.under-rows {
+  margin: -8px 16px 0;
 }
 
 .already p {
@@ -995,9 +1110,7 @@ main:has(> .screen-title) {
 }
 
 .new-item {
-  padding: 16px;
-  border-radius: 20px;
-  box-shadow: inset 0 0 0 1.5px var(--input-border);
+  padding-block: 18px;
 }
 
 summary {
@@ -1471,8 +1584,10 @@ dialog.pages-dialog {
 }
 
 fieldset.line {
-  align-items: stretch;
+  display: flex;
+  flex-direction: column;
   gap: 14px;
+  padding: 0;
   min-width: 0;
   margin: 0;
   border: 0;

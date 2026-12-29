@@ -9,6 +9,7 @@ import {
 import { Link } from 'react-router'
 
 import { Field } from '../components/Field'
+import { Rows } from '../components/Rows'
 import { useMessage } from '../components/Message'
 import type { CareItem, Kind } from '../types'
 import { addOnce, isUnresolved } from './addOnce'
@@ -219,40 +220,40 @@ export function ItemForm({
           ))}
         </fieldset>
       )}
-      <Field label="Name" name="name" error={errors.name}>
-        <input autoComplete="off" value={name} onChange={(e) => change({ name: e.target.value })} />
-      </Field>
-      {kind === 'shot' ? (
-        <Field label="This is the rabies vaccine" name="is_rabies" error={errors.is_rabies}>
-          <input
-            type="checkbox"
-            checked={typed.isRabies}
-            onChange={(e) => change({ isRabies: e.target.checked })}
-          />
+      <Rows>
+        <Field label="Name" name="name" error={errors.name}>
+          <input autoComplete="off" value={name} onChange={(e) => change({ name: e.target.value })} />
         </Field>
-      ) : (
-        <div className="pair">
-          <Field label="Repeats every" name="repeat_every" error={errors.repeat_every}>
+        {kind === 'shot' ? (
+          <Field label="This is the rabies vaccine" name="is_rabies" error={errors.is_rabies}>
             <input
-              inputMode="numeric"
-              value={typed.every}
-              onChange={(e) => change({ every: e.target.value })}
+              type="checkbox"
+              checked={typed.isRabies}
+              onChange={(e) => change({ isRabies: e.target.checked })}
             />
           </Field>
-          <Field label="Unit" name="repeat_unit" error={errors.repeat_unit}>
-            <select value={typed.unit} onChange={(e) => change({ unit: e.target.value })}>
-              <option value="">No repeat</option>
-              <option value="day">Days</option>
-              <option value="week">Weeks</option>
-              <option value="month">Months</option>
-              <option value="year">Years</option>
-            </select>
-          </Field>
-        </div>
-      )}
-      {asksDue && (
-        <>
-          <div className="pair">
+        ) : (
+          <>
+            <Field label="Repeats every" name="repeat_every" error={errors.repeat_every}>
+              <input
+                inputMode="numeric"
+                value={typed.every}
+                onChange={(e) => change({ every: e.target.value })}
+              />
+            </Field>
+            <Field label="Unit" name="repeat_unit" error={errors.repeat_unit}>
+              <select value={typed.unit} onChange={(e) => change({ unit: e.target.value })}>
+                <option value="">No repeat</option>
+                <option value="day">Days</option>
+                <option value="week">Weeks</option>
+                <option value="month">Months</option>
+                <option value="year">Years</option>
+              </select>
+            </Field>
+          </>
+        )}
+        {asksDue && (
+          <>
             {asksGiven && (
               <Field
                 label="Last given"
@@ -280,16 +281,18 @@ export function ItemForm({
                 onChange={(e) => change({ due: e.target.value })}
               />
             </Field>
-          </div>
-          <div className="hint under-pair">
-            {asksGiven && <p id={givenHint}>Leave Last given blank if it was never given.</p>}
-            <p id={dueHint}>
-              {kind === 'shot'
-                ? 'Copy the due date from the paperwork. If none is printed, leave it blank and ask the vet.'
-                : "Leave Next due blank if you don't know it."}
-            </p>
-          </div>
-        </>
+          </>
+        )}
+      </Rows>
+      {asksDue && (
+        <div className="hint under-rows">
+          {asksGiven && <p id={givenHint}>Leave Last given blank if it was never given.</p>}
+          <p id={dueHint}>
+            {kind === 'shot'
+              ? 'Copy the due date from the paperwork. If none is printed, leave it blank and ask the vet.'
+              : "Leave Next due blank if you don't know it."}
+          </p>
+        </div>
       )}
       {!short && latest && (
         <p>

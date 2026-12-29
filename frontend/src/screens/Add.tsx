@@ -164,6 +164,7 @@ function Record({
       <Field label={isShot ? 'Vaccine' : 'Medicine'} name="care_item_id" error={problem}>
         <select
           ref={list}
+          className="pick"
           disabled={saving}
           value={item?.id ?? (isAdding ? NEW : '')}
           onChange={(event) => pick({ item: event.target.value })}

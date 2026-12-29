@@ -1,6 +1,7 @@
 import type { FormEvent } from 'react'
 
 import { Field } from '../components/Field'
+import { Rows } from '../components/Rows'
 import { useMessage } from '../components/Message'
 import type { Dog } from '../types'
 import { addOnce, isUnresolved } from './addOnce'
@@ -80,37 +81,39 @@ export function DogForm({
   return (
     <form ref={submit.ref} className="form" noValidate onSubmit={save} onChange={submit.onChange}>
       <FormProblem submit={submit} fields={FIELDS} />
-      <Field label="Name" name="name" error={errors.name}>
-        <input autoComplete="off" value={values.name} onChange={(e) => change({ name: e.target.value })} />
-      </Field>
-      <Field label="Sex" name="sex" error={errors.sex}>
-        <select value={values.sex} onChange={(e) => change({ sex: e.target.value })}>
-          <option value="">Choose one</option>
-          <option value="female">Female</option>
-          <option value="male">Male</option>
-        </select>
-      </Field>
-      <Field label="Breed" name="breed" error={errors.breed}>
-        <input autoComplete="off" value={values.breed} onChange={(e) => change({ breed: e.target.value })} />
-      </Field>
-      <Field label="Birth date (if known)" name="birth_date" error={errors.birth_date}>
-        <input
-          type="date"
-          value={values.birth_date}
-          onChange={(e) => change({ birth_date: e.target.value })}
-        />
-      </Field>
-      <Field
-        label="The birth date is a guess"
-        name="birth_date_is_estimate"
-        error={errors.birth_date_is_estimate}
-      >
-        <input
-          type="checkbox"
-          checked={values.birth_date_is_estimate}
-          onChange={(e) => change({ birth_date_is_estimate: e.target.checked })}
-        />
-      </Field>
+      <Rows>
+        <Field label="Name" name="name" error={errors.name}>
+          <input autoComplete="off" value={values.name} onChange={(e) => change({ name: e.target.value })} />
+        </Field>
+        <Field label="Sex" name="sex" error={errors.sex}>
+          <select className="pick" value={values.sex} onChange={(e) => change({ sex: e.target.value })}>
+            <option value="">Choose one</option>
+            <option value="female">Female</option>
+            <option value="male">Male</option>
+          </select>
+        </Field>
+        <Field label="Breed" name="breed" error={errors.breed}>
+          <input autoComplete="off" value={values.breed} onChange={(e) => change({ breed: e.target.value })} />
+        </Field>
+        <Field label="Birth date (if known)" name="birth_date" error={errors.birth_date}>
+          <input
+            type="date"
+            value={values.birth_date}
+            onChange={(e) => change({ birth_date: e.target.value })}
+          />
+        </Field>
+        <Field
+          label="The birth date is a guess"
+          name="birth_date_is_estimate"
+          error={errors.birth_date_is_estimate}
+        >
+          <input
+            type="checkbox"
+            checked={values.birth_date_is_estimate}
+            onChange={(e) => change({ birth_date_is_estimate: e.target.checked })}
+          />
+        </Field>
+      </Rows>
       <button type="submit" className="button" disabled={submit.blocked}>
         {dog ? 'Save' : 'Add dog'}
       </button>

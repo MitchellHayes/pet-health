@@ -1365,8 +1365,67 @@ test('dropdowns and dates are as tall as other fields, and stay in their columns
     await expect(control).toHaveCSS('appearance', 'none')
     expect((await control.boundingBox())!.height).toBe(clinic.height)
   }
+  // One row each, with the values lined up on the right.
   const given = (await field(page, 'Date given').boundingBox())!
   const due = (await field(page, 'Next due').boundingBox())!
-  expect(given.x + given.width).toBeLessThan(due.x)
-  expect(due.x + due.width).toBeLessThanOrEqual(clinic.x + clinic.width + 0.5)
+  expect(due.y).toBeGreaterThanOrEqual(given.y + given.height)
+  for (const { x, width } of [given, due]) expect(x + width).toBeCloseTo(clinic.x + clinic.width, 0)
+})
+
+test('a date is shown in words, and as it is typed', async ({ page, request }) => {
+  const { day } = await seed(request)
+  await page.goto('/add')
+  /** What is drawn in place of the control, or nothing while the control itself shows. */
+  const words = (label: string) =>
+    field(page, label).evaluate((input) => {
+      const { content, visibility } = getComputedStyle(input.parentElement!, '::before')
+      const isShown = visibility === 'visible' && getComputedStyle(input).opacity === '0'
+      return isShown ? content.split('"')[1] : null
+    })
+  await expect.poll(() => words('Date given')).toMatch(/^Today, [A-Z][a-z]{2} \d+$/)
+  expect(await words('Next due')).toBe('Add date')
+  await expect(field(page, 'Next due')).toHaveAccessibleName('Next due')
+
+  // A tap goes to the control, and the words make way for it.
+  await field(page, 'Next due').click()
+  await expect(field(page, 'Next due')).toBeFocused()
+  expect(await words('Next due')).toBeNull()
+  // Only a part of it is entered. Hiding that would look as if nothing was.
+  await page.keyboard.type('01')
+  await field(page, 'Clinic').focus()
+  expect(await words('Next due')).toBeNull()
+
+  await field(page, 'Next due').focus()
+  await page.keyboard.type('01022031')
+  await field(page, 'Clinic').focus()
+  await expect(field(page, 'Next due')).toHaveValue('2031-01-02')
+  expect(await words('Next due')).toBe('Jan 2, 2031')
+
+  await field(page, 'Next due').fill('')
+  await field(page, 'Clinic').focus()
+  expect(await words('Next due')).toBe('Add date')
+  await expect(field(page, 'Date given')).toHaveValue(day)
+})
+
+test('a date in words has room at every size', async ({ page, request }) => {
+  await seed(request)
+  await page.goto('/add')
+  await field(page, 'Next due').fill('2031-12-30')
+  await field(page, 'Clinic').focus()
+  for (const [width, size] of [[390, 100], [320, 100], [390, 200], [320, 200]]) {
+    await page.setViewportSize({ width, height: 844 })
+    const [needs, has] = await field(page, 'Next due').evaluate((input, size) => {
+      document.documentElement.style.fontSize = `${size}%`
+      const row = input.parentElement!
+      const copy = document.createElement('span')
+      copy.textContent = row.dataset.date!
+      copy.style.cssText = 'position: absolute; white-space: nowrap; font-weight: 600'
+      row.append(copy)
+      const { width } = copy.getBoundingClientRect()
+      copy.remove()
+      // The chevron takes 24px.
+      return [width + 24, row.getBoundingClientRect().width]
+    }, size)
+    expect(needs, `at ${width}px, ${size}%`).toBeLessThanOrEqual(has)
+  }
 })

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
 import { ApiError, isConflict, mayHaveHappened, send } from '../api'
 import { Field } from '../components/Field'
+import { Rows } from '../components/Rows'
 import { Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
 import { useMessage } from '../components/Message'
@@ -297,45 +298,46 @@ function LogForm({
           const item = itemOf(line)
           const logged = loggedFor(line)
           return (
-            <fieldset key={line.key} id={`line-${line.key}`} className="card line" disabled={submit.saving}>
+            <fieldset key={line.key} id={`line-${line.key}`} className="line" disabled={submit.saving}>
               <legend>Record {index + 1}</legend>
-              <Field label="Vaccine" name={name('care_item_id')} error={errors[name('care_item_id')]}>
-                <select
-                  disabled={savingItem}
-                  value={item || line.item === NEW ? line.item : ''}
-                  onChange={(event) => setLine(line.key, { item: event.target.value })}
-                >
-                  <option value="">Choose one</option>
-                  {vaccines.map((each) => (
-                    <option key={each.id} value={each.id}>
-                      {each.name}
-                    </option>
-                  ))}
-                  {(!adding || adding === line) && <option value={NEW}>Add new…</option>}
-                </select>
-              </Field>
-              {line === adding && (
-                <div role="group" aria-label="New vaccine" className="new-item">
-                  <ItemForm
-                    dogId={dog.id}
-                    kind="shot"
-                    short
-                    onSaving={setSavingItem}
-                    onSaved={(created) => {
-                      message.show(`Added ${created.name}`)
-                      setAdded((before) => [...before, created])
-                      setLine(line.key, { item: String(created.id) })
-                      submit.clear(name('care_item_id'))
-                      setTimeout(() =>
-                        document.getElementById(`line-${line.key}`)?.querySelector('select')?.focus(),
-                      )
-                      void reloadItems()
-                    }}
-                  />
-                </div>
-              )}
-              <div className="pair">
-                <Field label="Date given" name={name('given_on')} error={errors[name('given_on')]}>
+              <Rows>
+                <Field label="Vaccine" name={name('care_item_id')} error={errors[name('care_item_id')]}>
+                  <select
+                    className="pick"
+                    disabled={savingItem}
+                    value={item || line.item === NEW ? line.item : ''}
+                    onChange={(event) => setLine(line.key, { item: event.target.value })}
+                  >
+                    <option value="">Choose one</option>
+                    {vaccines.map((each) => (
+                      <option key={each.id} value={each.id}>
+                        {each.name}
+                      </option>
+                    ))}
+                    {(!adding || adding === line) && <option value={NEW}>Add new…</option>}
+                  </select>
+                </Field>
+                {line === adding && (
+                  <div role="group" aria-label="New vaccine" className="new-item">
+                    <ItemForm
+                      dogId={dog.id}
+                      kind="shot"
+                      short
+                      onSaving={setSavingItem}
+                      onSaved={(created) => {
+                        message.show(`Added ${created.name}`)
+                        setAdded((before) => [...before, created])
+                        setLine(line.key, { item: String(created.id) })
+                        submit.clear(name('care_item_id'))
+                        setTimeout(() =>
+                          document.getElementById(`line-${line.key}`)?.querySelector('select')?.focus(),
+                        )
+                        void reloadItems()
+                      }}
+                    />
+                  </div>
+                )}
+                <Field label="Date given" name={name('given_on')} error={errors[name('given_on')]} today={today}>
                   <input
                     type="date"
                     value={line.given}
@@ -346,6 +348,7 @@ function LogForm({
                   label="Next due"
                   name={name('next_due_as_printed')}
                   error={errors[name('next_due_as_printed')]}
+                  today={today}
                 >
                   <input
                     type="date"
@@ -353,16 +356,16 @@ function LogForm({
                     onChange={(event) => setLine(line.key, { due: event.target.value })}
                   />
                 </Field>
-              </div>
-              {item?.is_rabies && (
-                <Field label="Tag number" name={name('tag_number')} error={errors[name('tag_number')]}>
-                  <input
-                    autoComplete="off"
-                    value={line.tag}
-                    onChange={(event) => setLine(line.key, { tag: event.target.value })}
-                  />
-                </Field>
-              )}
+                {item?.is_rabies && (
+                  <Field label="Tag number" name={name('tag_number')} error={errors[name('tag_number')]}>
+                    <input
+                      autoComplete="off"
+                      value={line.tag}
+                      onChange={(event) => setLine(line.key, { tag: event.target.value })}
+                    />
+                  </Field>
+                )}
+              </Rows>
               <div className="already" aria-live="polite">
                 {logged.length > 0 && (
                   <p>
@@ -390,13 +393,15 @@ function LogForm({
             Add another
           </button>
         )}
-        <Field label="Clinic" name="clinic" hint="For all of them" error={errors.clinic}>
-          <input
-            autoComplete="off"
-            value={clinic}
-            onChange={(event) => setTyped({ ...typed, clinic: event.target.value })}
-          />
-        </Field>
+        <Rows>
+          <Field label="Clinic" name="clinic" hint="For all of them" error={errors.clinic}>
+            <input
+              autoComplete="off"
+              value={clinic}
+              onChange={(event) => setTyped({ ...typed, clinic: event.target.value })}
+            />
+          </Field>
+        </Rows>
         {undated.size > 0 && (
           <p className="hint">
             {undated.size === 1
