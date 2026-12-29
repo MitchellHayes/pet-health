@@ -33,6 +33,7 @@ Defined once in `frontend/src/styles/tokens.css` with `light-dark()`. Never writ
 | `--on-overdue-accent` | Text on the delete button | `#FFFFFF` | `#2B0A05` |
 | `--primary` | The one main button, and + | `#14201E` | `#F0F4F2` |
 | `--on-primary` | Text on the main button | `#FFFFFF` | `#0B1311` |
+| `--backdrop` | Over the page, behind a dialog | Black at 45% | Black at 72% |
 | `--takumi-line` | Takumi's weight line and ruler dot | `#C2660F` | `#FFB36B` |
 | `--enzo-line` | Enzo's weight line and ruler dot | `#9A6A52` | `#D9B5A2` |
 | `--takumi` | Takumi's header on Proof | `#FFB36B` | `#FFB36B` |
@@ -46,7 +47,7 @@ Defined once in `frontend/src/styles/tokens.css` with `light-dark()`. Never writ
 - `--faint` fails contrast below 24px. Use `--muted` for small text.
 - Charts and the ruler use `--takumi-line` and `--enzo-line`. The lighter `--takumi` and `--enzo` are only for large areas.
 - A dog that isn't Takumi or Enzo uses `--muted` for its line and `--any-dog` for its areas.
-- Remove a token once nothing uses it. Likely ones: `--card-outline`, `--overdue-card`, `--segment-track`, `--segment`, `--choice-outline`, `--chart-fill`.
+- Remove a token once nothing uses it. Likely ones: `--overdue-card`, `--choice-outline`, `--chart-fill` and the `--attach` ones.
 - Proof is always light, whatever the theme. Its page is `#FFFFFF`, and its tab bar is `--raised` with the chosen tab in `--card`.
 
 ## Type
@@ -85,11 +86,15 @@ Weight 700 is not used for headings. Size and space do that job.
 - *Text:* `--accent`, no background, still 44px high.
 - *Delete:* red text on the screen. It is filled red only inside the dialog that confirms it.
 
-**Tab bar.** A floating rounded bar with Today, Dogs and Proof, and a separate round `+` beside it. Content fades out behind it. Leave enough space under the page that nothing stays covered. Forms have no tab bar: they have a close or back button.
+**Tab bar.** A floating rounded bar with Today, Dogs and Proof, and a separate round `+` beside it. The chosen tab is `--raised` with a 1.5px ring in `--muted`, because `--raised` and `--card` are too much alike to show it. Content fades out above it. Only the part that can still be seen takes taps. Leave enough space under the page that nothing stays covered. Forms have no tab bar: they have a close or back button.
 
 **Form rows.** One card, with the label on the left, the value on the right and a chevron. Each row is a real `<label>` with its native control, styled to look like plain text, so the phone's own pickers still open. An empty value reads `Add date` or `Add`. An error goes under its row in red, with the warning mark, and is announced as before.
+- A date is drawn in words, `Today, Dec 28` or `Oct 14, 2026`, under its native control. The control is see-through until it has focus, and takes the taps. A screen reader hears only the control.
+- A list is the native control itself, so a very long name is cut off while it is closed.
+- Notes have their label above. A checkbox is on the right.
+- A form for something new, inside another form, splits the card in two and sits between.
 
-**Segments.** Used for the record type and the theme. The track is `--card` and the chosen part is `--raised`.
+**Segments.** Used for the record type and the theme. The track is `--card`, or `--background` inside a card. The chosen part is `--raised` with the same ring as the tab bar.
 
 **Choosing a dog.** On forms: two large faces, with the chosen one on its colored disc. On the profile and Proof: the names side by side in 40px, with the other one in `--faint`. The names wrap if they don't fit. With one dog, show no choice.
 

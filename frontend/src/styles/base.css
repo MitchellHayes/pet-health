@@ -428,7 +428,7 @@ a.button {
 }
 
 .field :is(input, select, textarea):focus-visible {
-  outline-offset: -3px;
+  outline-offset: 0;
 }
 
 .chevron {
@@ -1127,6 +1127,10 @@ main:has(> .screen-title) {
 
 .under-rows {
   margin: -8px 16px 0;
+}
+
+.card .under-rows {
+  margin-inline: 0;
 }
 
 .already p {
