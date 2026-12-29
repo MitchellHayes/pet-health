@@ -31,7 +31,7 @@ function Page({ document, number }: { document: Shown; number: number }) {
         <p role="alert">
           Couldn't show page {number}. {error.message}
         </p>
-        <button type="button" className="button" onClick={reload}>
+        <button type="button" className="button secondary" onClick={reload}>
           Try again
         </button>
       </div>

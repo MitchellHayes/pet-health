@@ -9,21 +9,25 @@ import { MessageRegion } from './Message'
 /** The forms for one record. They have a way out of their own, and no tab bar. */
 const RECORD_FORMS = [/^\/add\/?$/, /^\/(events|visits|weights)\/[^/]+\/?$/]
 
+/** A file, and logging from one. They have a way back, and messages stay at the bottom. */
+const PAPERWORK = /^\/documents\/[^/]+(\/log)?\/?$/
+
 /** What is around every screen. */
 export function Layout() {
   useForgetDrafts()
   const { pathname } = useLocation()
   const isForm = RECORD_FORMS.some((path) => path.test(pathname))
+  const isPaperwork = PAPERWORK.test(pathname)
   return (
     <div className="app">
       <main>
         <Outlet />
       </main>
       {/* The same elements everywhere, so that a message shown while leaving a form is announced. */}
-      <div className={isForm ? 'dock on-form' : 'dock'}>
+      <div className={isForm ? 'dock on-form' : isPaperwork ? 'dock no-tabs' : 'dock'}>
         <OfflineNote />
         <MessageRegion />
-        {!isForm && <TabBar />}
+        {!isForm && !isPaperwork && <TabBar />}
       </div>
     </div>
   )

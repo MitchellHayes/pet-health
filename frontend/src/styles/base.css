@@ -249,6 +249,37 @@ main {
   margin: 8px 20px 0;
 }
 
+/* Paperwork has no tab bar, and what is left at the bottom takes room only while it shows. */
+.dock.no-tabs:not(:has(.message button, .offline-note)) {
+  position: static;
+  padding-top: 0;
+}
+
+.dock.no-tabs:not(:has(.message button, .offline-note))::before {
+  content: none;
+}
+
+html:has(.dock.no-tabs) {
+  --under: 2rem;
+  scroll-padding-bottom: var(--under);
+}
+
+html:has(.no-tabs .offline-note) {
+  --under: 8rem;
+}
+
+html:has(.no-tabs .message button) {
+  --under: calc(25dvh + 9rem);
+}
+
+html:has(.no-tabs .offline-note):has(.message button) {
+  --under: calc(25dvh + 15rem);
+}
+
+html:has(.dock.no-tabs) .dock * {
+  scroll-margin-bottom: calc(-1 * var(--under));
+}
+
 .tab-bar {
   display: flex;
   align-items: center;
@@ -2178,12 +2209,24 @@ progress {
   overflow-wrap: anywhere;
 }
 
+.pages {
+  gap: 18px;
+}
+
 /* A page is white whatever the theme, so it needs an edge. */
 .pages img {
   display: block;
   width: 100%;
-  border-radius: 8px;
-  box-shadow: 0 0 0 1px var(--input-border);
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px var(--divider);
+}
+
+/* At the bottom of the screen when the pages are short. */
+.file-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: auto;
 }
 
 .page-waiting {
@@ -2210,8 +2253,18 @@ dialog.pages-dialog {
   flex: none;
 }
 
+/* A page is as wide as the sheet, so that small print is as large as it can be before a pinch. */
 .pages-dialog .pages {
   align-self: stretch;
+  margin-inline: -20px;
+}
+
+.pages-dialog .pages > :not(img) {
+  margin-inline: 20px;
+}
+
+.pages-dialog .pages img {
+  border-radius: 0;
 }
 
 /* Logging several vaccines from one page */

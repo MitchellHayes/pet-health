@@ -429,3 +429,59 @@ test('saving is the only filled button, whatever state the file is in', async ({
   await attached(page, 'rabies.pdf')
   expect(await filled()).toEqual(['Save vaccine'])
 })
+
+test('a file opens under its name, with its dog and length, and no tab bar', async ({ page, request }) => {
+  const { takumi } = await seed(request)
+  const one = await addDocument(request, takumi.id, 'one.pdf')
+  const two = await addDocument(request, takumi.id, 'two.pdf', pdf(2, 'Vaccine history'))
+  const tabs = page.getByRole('navigation', { name: 'Main' })
+  await page.goto(`/documents/${one.id}`)
+  await expect(page.getByText('Takumi, 1 page', { exact: true })).toBeVisible()
+  await expect(tabs).toHaveCount(0)
+  await page.goto(`/documents/${two.id}`)
+  await expect(page.getByText('Takumi, 2 pages', { exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Back to the dog' }).click()
+  await expect(page).toHaveURL(`/dogs/${takumi.id}`)
+  await expect(tabs).toBeVisible()
+
+  // The name comes from elsewhere, and a file is worth showing without it.
+  await page.route('**/api/today', (route) => route.fulfill({ status: 500, json: {} }))
+  await page.route('**/api/dogs', (route) => route.fulfill({ status: 500, json: {} }))
+  await page.evaluate(() => caches.keys().then((all) => Promise.all(all.map((each) => caches.delete(each)))))
+  await page.goto(`/documents/${two.id}`)
+  await expect(page.getByText('2 pages', { exact: true })).toBeVisible()
+})
+
+test('logging from a file is its only filled button, also when parts of it do not load', async ({ page, request }) => {
+  const { takumi } = await seed(request)
+  const file = await addDocument(request, takumi.id)
+  await page.route('**/pages/1', (route) => route.abort())
+  await page.route('**/file', (route) => route.abort())
+  await page.goto(`/documents/${file.id}`)
+  await expect(page.getByRole('alert')).toHaveCount(2)
+  const filled = await page.locator('main :is(button, a)').evaluateAll((all) => {
+    const color = getComputedStyle(all.find((each) => each.textContent!.startsWith('Log vaccines'))!).backgroundColor
+    return all.filter((each) => getComputedStyle(each).backgroundColor === color).map((each) => each.textContent)
+  })
+  expect(filled).toEqual(['Log vaccines from this page'])
+  await expectAccessible(page)
+  await expectWellBuilt(page)
+})
+
+test('the larger page fills the width of its sheet, with Close in reach', async ({ page, request }) => {
+  const { rabies } = await seed(request)
+  await open(page, rabies)
+  await pick(page, 'rabies.pdf')
+  await attached(page, 'rabies.pdf')
+  await button(page, 'View').click()
+  const sheet = page.getByRole('dialog', { name: 'rabies.pdf' })
+  const picture = (await sheet.getByRole('img').first().boundingBox())!
+  const around = (await sheet.boundingBox())!
+  expect(picture.width).toBeCloseTo(around.width, 0)
+  // Wider than the page is on a screen of its own, with 20px on each side.
+  expect(picture.width).toBeGreaterThan(350)
+  await sheet.evaluate((element) => (element.scrollTop = element.scrollHeight))
+  await button(sheet, 'Close').click({ trial: true })
+  await expectAccessible(page)
+  await expectWellBuilt(page)
+})
