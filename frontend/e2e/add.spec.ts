@@ -6,6 +6,7 @@ import {
   addDog,
   addEvent,
   addItem,
+  addWeight,
   expect,
   expectAccessible,
   list,
@@ -387,12 +388,12 @@ test('a visit and a weight are saved', async ({ page, request }) => {
   ])
 
   await page.goto(`/add?type=weight&dog=${takumi.id}`)
-  await expect(field(page, 'Weight (lb)')).toHaveAttribute('inputmode', 'decimal')
-  await field(page, 'Weight (lb)').fill('0')
+  await expect(field(page, 'Weight in pounds')).toHaveAttribute('inputmode', 'decimal')
+  await field(page, 'Weight in pounds').fill('0')
   await button(page, 'Save weight').click()
-  await expect(field(page, 'Weight (lb)')).toHaveAccessibleDescription('Must be more than 0')
-  await expect(field(page, 'Weight (lb)')).toBeFocused()
-  await field(page, 'Weight (lb)').fill('18.4')
+  await expect(field(page, 'Weight in pounds')).toHaveAccessibleDescription('Must be more than 0')
+  await expect(field(page, 'Weight in pounds')).toBeFocused()
+  await field(page, 'Weight in pounds').fill('18.4')
   await button(page, 'Save weight').click()
   await expect(page).toHaveURL(`/dogs/${takumi.id}`)
   await expect(message(page)).toHaveText('Weight saved for Takumi')
@@ -598,7 +599,7 @@ test('after losing the connection, a retry first shows what was logged', async (
   expect(await events(request)).toHaveLength(2)
 })
 
-for (const [type, path, label] of [['visit', 'visits', 'Reason'], ['weight', 'weights', 'Weight (lb)']]) {
+for (const [type, path, label] of [['visit', 'visits', 'Reason'], ['weight', 'weights', 'Weight in pounds']]) {
   test(`a lost answer for a ${type} shows what was logged`, async ({ page, request }) => {
     const { day } = await seed(request)
     await loseAnswer(page, path)
@@ -950,7 +951,7 @@ test('each tab is accessible, also with errors', async ({ page, request }) => {
     await expectAccessible(page)
   }
   await button(page, 'Save weight').click()
-  await expect(field(page, 'Weight (lb)')).toHaveAttribute('aria-invalid', 'true')
+  await expect(field(page, 'Weight in pounds')).toHaveAttribute('aria-invalid', 'true')
   await expectAccessible(page)
 
   await button(page, 'Vaccine').click()
@@ -1000,14 +1001,14 @@ test('there is no + during a save, and the saved date stays behind', async ({ pa
   const { day } = await seed(request)
   const server = await control(page, 'weights')
   await page.goto('/add?type=weight')
-  await field(page, 'Weight (lb)').fill('20')
+  await field(page, 'Weight in pounds').fill('20')
   await field(page, 'Date').fill(shift(day, -40))
   await page.waitForLoadState('networkidle')
   server.mode = 'hold'
   await button(page, 'Save weight').click()
   await expect(button(page, 'Save weight')).toBeDisabled()
   await expect(plus(page)).toHaveCount(0)
-  await expect(field(page, 'Weight (lb)')).toHaveValue('20')
+  await expect(field(page, 'Weight in pounds')).toHaveValue('20')
   server.release()
   await expect(message(page)).toHaveText('Weight saved for Takumi')
 
@@ -1049,14 +1050,14 @@ test('going back during a save leaves nothing of it in the form gone back to', a
   await expect(page).toHaveURL('/')
   await page.goBack()
   await expect(field(page, 'Date')).toHaveValue(day)
-  await field(page, 'Weight (lb)').fill('20')
+  await field(page, 'Weight in pounds').fill('20')
   release()
   await expect(message(page)).toHaveText('Bordetella saved for Takumi')
   await expect(field(page, 'Date')).toHaveValue(day)
   await button(page, 'Vaccine').click()
   await expect(field(page, 'Given')).toHaveValue(day)
   await button(page, 'Weight').click()
-  await expect(field(page, 'Weight (lb)')).toHaveValue('20')
+  await expect(field(page, 'Weight in pounds')).toHaveValue('20')
   await button(page, 'Save weight').click()
   await expect(message(page)).toHaveText('Weight saved for Takumi')
   expect(await list<Weight>(request, '/weights')).toMatchObject([{ weighed_on: day, weight_lb: 20 }])
@@ -1348,7 +1349,7 @@ test('a visit and a weight can be undone', async ({ page, request }) => {
   await seed(request)
   for (const [type, label, value, save, path] of [
     ['visit', 'Reason', 'Checkup', 'Save visit', '/visits'],
-    ['weight', 'Weight (lb)', '20', 'Save weight', '/weights'],
+    ['weight', 'Weight in pounds', '20', 'Save weight', '/weights'],
   ]) {
     await page.goto(`/add?type=${type}`)
     await field(page, label).fill(value)
@@ -1514,4 +1515,26 @@ test('a visit asks for its notes before its paperwork', async ({ page, request }
   expect(notes.y).toBeGreaterThan(reason.y)
   expect(notes.y).toBeLessThan(paperwork.y)
   await expect(page.getByText('More details')).toHaveCount(0)
+})
+
+test('a new weight shows the last one, for the dog that is picked', async ({ page, request }) => {
+  const { day, takumi, enzo } = await seed(request)
+  await addWeight(request, { dog_id: takumi.id, weighed_on: shift(day, -9), weight_lb: 18.2 })
+  await addWeight(request, { dog_id: takumi.id, weighed_on: shift(day, -9), weight_lb: 18.4 })
+  const older = await addWeight(request, { dog_id: takumi.id, weighed_on: shift(day, -40), weight_lb: 17 })
+  await page.goto('/add?type=weight')
+  await expect(page.getByText(/^Last time: 18\.4 lb on /)).toBeVisible()
+  await button(page, 'Enzo').click()
+  await expect(page.getByText('No weights yet')).toBeVisible()
+  await expect(page.getByText(/^Last time/)).toHaveCount(0)
+
+  // It can't be told, so nothing is said.
+  await page.route('**/api/weights?*', (route) => route.fulfill({ status: 500, json: {} }))
+  await page.goto(`/add?type=weight&dog=${enzo.id}`)
+  await expect(field(page, 'Weight in pounds')).toBeVisible()
+  await expect(page.getByText(/^Last time|^No weights yet/)).toHaveCount(0)
+
+  await page.goto(`/weights/${older.id}`)
+  await expect(field(page, 'Weight in pounds')).toHaveValue('17')
+  await expect(page.getByText(/^Last time|^No weights yet/)).toHaveCount(0)
 })

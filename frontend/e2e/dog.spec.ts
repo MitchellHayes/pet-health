@@ -354,7 +354,7 @@ test('visits and weights can be changed and deleted', async ({ page, request }) 
   await page.getByText('All weights').click()
   await section(page, 'Weight').getByRole('link').click()
   await expect(heading(page)).toHaveText('Edit weight for Takumi')
-  await field(page, 'Weight (lb)').fill('18.6')
+  await field(page, 'Weight in pounds').fill('18.6')
   await button(page, 'Save').click()
   await expect(page).toHaveURL(`/dogs/${dog.id}`)
   expect(await list(request, '/weights')).toEqual([{ ...weight, weight_lb: 18.6 }])
@@ -649,7 +649,7 @@ test('with no weights there is a way to add one for this dog', async ({ page, re
   await section(page, 'Weight').getByRole('link', { name: 'Add weight' }).click()
   await expect(page).toHaveURL(`/add?type=weight&dog=${enzo.id}`)
   await expect(button(page, 'Enzo')).toHaveAttribute('aria-pressed', 'true')
-  await expect(field(page, 'Weight (lb)')).toBeVisible()
+  await expect(field(page, 'Weight in pounds')).toBeVisible()
 })
 
 /** A monthly med that Takumi and Enzo share, due in 4 days. */
@@ -920,7 +920,7 @@ test('saving a visit or weight keeps what the other person changed', async ({ pa
 
   const weight = await add<Weight>(request, '/weights', { dog_id: dog.id, weighed_on: day, weight_lb: 18 })
   await page.goto(`/weights/${weight.id}`)
-  await field(page, 'Weight (lb)').fill('18.6')
+  await field(page, 'Weight in pounds').fill('18.6')
   await replace(request, `/weights/${weight.id}`, { weighed_on: shift(day, -1), weight_lb: 18 })
   await button(page, 'Save').click()
   await expect(message(page)).toHaveText('Weight saved for Takumi')
@@ -996,7 +996,7 @@ for (const where of ['Add', 'Edit']) {
   test(`${where}: a save that fails while Dogs is opening is still told`, async ({ page, request }) => {
     const { dog, late } = await seedTwice(request)
     await page.goto(where === 'Add' ? `/add?type=weight&dog=${dog.id}` : `/events/${late.id}`)
-    await field(page, where === 'Add' ? 'Weight (lb)' : 'Clinic').fill('20')
+    await field(page, where === 'Add' ? 'Weight in pounds' : 'Clinic').fill('20')
     let fail!: () => void
     const failed = new Promise<void>((resolve) => (fail = resolve))
     await page.route(/\/api\/(weights|care-events\/\d+)$/, async (route) => {

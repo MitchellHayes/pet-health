@@ -112,6 +112,8 @@ export function useRecordForm<T extends { id: number }, Values extends object>({
     },
     day,
     setDay: (next: string) => setDay(next === savedDay ? null : next),
+    /** Every record for the same item or dog, once loaded. Undefined for a saved record. */
+    records: data,
     /** The records already logged for the day. */
     sameDay,
     /**

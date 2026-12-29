@@ -1,9 +1,16 @@
-import { daysBetween, longDay, shortDay } from './dates'
+import { daysBetween, longDay, nearDay, shortDay } from './dates'
 import type { Weight } from './types'
 
 /** Oldest first, and in the order they were added when two are from one day. */
 function inOrder(weights: Weight[]): Weight[] {
   return [...weights].sort((a, b) => daysBetween(b.weighed_on, a.weighed_on) || a.id - b.id)
+}
+
+/** The latest weight, for under the field for a new one: `Last time: 18.4 lb on Dec 19`. */
+export function lastTime(weights: Weight[], today: string): string {
+  const latest = inOrder(weights).at(-1)
+  if (!latest) return 'No weights yet'
+  return `Last time: ${latest.weight_lb} lb on ${nearDay(latest.weighed_on, today)}`
 }
 
 /**

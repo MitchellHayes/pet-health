@@ -57,7 +57,7 @@ const SCREENS: [name: string, path: (long: Long) => string, ready: (page: Page) 
   ['a new vaccine', ({ rabies }) => `/add?item=${rabies.id}`, openDetails],
   ['a new dose', ({ drops }) => `/add?item=${drops.id}`, openDetails],
   ['a new visit', () => '/add?type=visit', hasFiles],
-  ['a new weight', () => '/add?type=weight', (page) => expect(page.getByLabel('Weight (lb)')).toBeVisible()],
+  ['a new weight', () => '/add?type=weight', (page) => expect(page.getByLabel('Weight in pounds')).toBeVisible()],
   ['a dog with records', ({ dog }) => `/dogs/${dog.id}`, (page) => page.getByText('All weights').click()],
   [
     'Dogs, opened from the tab bar',

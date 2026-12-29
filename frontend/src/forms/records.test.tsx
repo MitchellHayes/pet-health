@@ -207,8 +207,8 @@ test('changing a visit replaces the whole record', async () => {
 
 test('changing a weight replaces the whole record', async () => {
   await show(<WeightForm dogId={1} weight={weight} today="2027-02-01" onSaved={() => {}} />)
-  expect(control('Weight (lb)').value).toBe('18.4')
-  await type('Weight (lb)', '18.6')
+  expect(control('Weight in pounds').value).toBe('18.4')
+  await type('Weight in pounds', '18.6')
   await save()
   expect(requests).toEqual([
     { method: 'GET', url: '/api/weights/5', body: undefined },
@@ -220,12 +220,12 @@ test('a change with no clear answer does not say it failed', async () => {
   const onSaved = vi.fn()
   respond = () => new Response('', { status: 502 })
   await show(<WeightForm dogId={1} weight={weight} today="2027-02-01" onSaved={onSaved} />)
-  await type('Weight (lb)', '18.6')
+  await type('Weight in pounds', '18.6')
   await save()
   expect(document.querySelector('[data-problem]')!.textContent).toBe(
     "Couldn't confirm it saved. Save again to make sure.",
   )
-  expect(control('Weight (lb)').value).toBe('18.6')
+  expect(control('Weight in pounds').value).toBe('18.6')
   expect(onSaved).not.toHaveBeenCalled()
 
   respond = () => Response.json(weight)

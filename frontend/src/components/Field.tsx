@@ -21,6 +21,7 @@ export function Field({
   hint,
   describedBy,
   today,
+  large = false,
   children,
 }: {
   label: string
@@ -31,6 +32,8 @@ export function Field({
   describedBy?: string
   /** For a date, so that today's can say so. */
   today?: string
+  /** For the one number a form is about: in large type, under its label. */
+  large?: boolean
   children: ReactElement<ControlProps>
 }) {
   const id = useId()
@@ -41,15 +44,15 @@ export function Field({
   const control = cloneElement(children, {
     id,
     name,
-    ...((isTyped || children.type === 'textarea') && { placeholder: 'Add' }),
+    ...((isTyped || children.type === 'textarea') && { placeholder: large ? '0.0' : 'Add' }),
     'aria-describedby': described || undefined,
     'aria-invalid': error ? true : undefined,
   })
 
   return (
-    <div className="field">
+    <div className={large ? 'field large' : 'field'}>
       <label htmlFor={id}>{label}</label>
-      {type === 'checkbox' || children.type === 'textarea' ? (
+      {type === 'checkbox' || children.type === 'textarea' || large ? (
         control
       ) : (
         <div className="value" data-date={isDate ? inWords(String(value ?? ''), today) : undefined}>

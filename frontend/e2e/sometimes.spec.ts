@@ -317,7 +317,7 @@ function brokenWords(): string[] {
 test('the message after saving a record', async ({ page, request }) => {
   const { second } = await seedLong(request)
   await page.goto(`/add?type=weight&dog=${second.id}`)
-  await field(page, 'Weight (lb)').fill('18.6')
+  await field(page, 'Weight in pounds').fill('18.6')
   await button(page, 'Save weight').click()
   await expect(message(page)).toHaveText(`Weight saved for ${wordy('Enzo')}`)
   await expect(page.getByText('All weights')).toBeVisible()
