@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { lastClinic } from '../storage'
 import { render } from '../testing'
-import type { CareEvent, CareItem, Visit, Weight } from '../types'
+import type { CareEvent, CareItem, DocumentInfo, Visit, Weight } from '../types'
 import { EventForm } from './EventForm'
 import { VisitForm } from './VisitForm'
 import { WeightForm } from './WeightForm'
@@ -24,6 +24,19 @@ const item: CareItem = {
   status: 'current',
   latest_events: [],
 }
+const document7: DocumentInfo = {
+  id: 7,
+  dog_id: 1,
+  original_name: 'rabies.pdf',
+  mime_type: 'application/pdf',
+  size: 10,
+  sha256: '',
+  pages: 1,
+  images: 1,
+  kept: false,
+  uses: 1,
+  created_at: '2027-01-31T12:00:00Z',
+}
 const event: CareEvent = {
   id: 9,
   care_item_id: 3,
@@ -36,7 +49,7 @@ const event: CareEvent = {
   clinic: 'Elm Street',
   notes: 'With food',
   document_id: 7,
-  document: null,
+  document: document7,
   created_by: 'a@example.com',
   created_at: '2027-01-31T12:00:00Z',
 }
@@ -48,7 +61,7 @@ const visit: Visit = {
   reason: 'Checkup',
   notes: null,
   document_id: 8,
-  document: null,
+  document: { ...document7, id: 8 },
 }
 const weight: Weight = { id: 5, dog_id: 1, weighed_on: '2027-01-02', weight_lb: 18.4 }
 
@@ -63,6 +76,8 @@ beforeEach(() => {
   requests = []
   respond = () => Response.json({ id: 1 })
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    // What the attached file looks like is no business of these tests.
+    if (url.startsWith('/api/documents')) return new Promise(() => {})
     requests.push({
       method: init?.method ?? 'GET',
       url,
@@ -133,7 +148,7 @@ test('changing a dose replaces the whole record, and keeps what the form does no
       },
     },
   ])
-  expect(onSaved).toHaveBeenCalledWith({ id: 1 })
+  expect(onSaved).toHaveBeenCalledWith({ id: 1 }, false)
   expect(lastClinic.get()).toBeNull()
 })
 

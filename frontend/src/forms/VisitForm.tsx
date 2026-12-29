@@ -1,5 +1,6 @@
-import type { FormEvent } from 'react'
+import { type FormEvent, useState } from 'react'
 
+import { Attach, fileOf, type FileValues } from '../components/Attach'
 import { Field } from '../components/Field'
 import { lastClinic } from '../storage'
 import type { Visit } from '../types'
@@ -20,17 +21,19 @@ export function VisitForm({
   dogId: number
   visit?: Visit
   today: string
-  onSaved(visit: Visit): void
+  /** `uploaded` says whether its file was uploaded by this form. */
+  onSaved(visit: Visit, uploaded: boolean): void
   dogName?: string
   onSaving?(saving: boolean): void
 }) {
-  const form = useRecordForm<Visit, { clinic: string; reason: string; notes: string }>({
+  const form = useRecordForm<Visit, { clinic: string; reason: string; notes: string } & FileValues>({
     draftKey: visit ? `visit:${visit.id}` : 'new:visit',
     record: visit,
     valuesOf: (from) => ({
       clinic: from ? (from.clinic ?? '') : (lastClinic.get() ?? ''),
       reason: from?.reason ?? '',
       notes: from?.notes ?? '',
+      ...fileOf(from),
     }),
     path: '/visits',
     today,
@@ -41,17 +44,22 @@ export function VisitForm({
   })
   const { submit, values, change, day } = form
   const { errors } = submit
+  const [uploading, setUploading] = useState(false)
 
   function save(event: FormEvent) {
     event.preventDefault()
+    if (uploading) return
     if (!submit.validate(missingDay('visited_on', day))) return
     form.save(
-      (values, day, now) => ({
+      ({ clinic, reason, notes, document }, day, now) => ({
         visited_on: day,
-        ...values,
-        ...(now ? { document_id: now.document_id } : { dog_id: dogId }),
+        clinic,
+        reason,
+        notes,
+        document_id: document?.id ?? null,
+        ...(now ? {} : { dog_id: dogId }),
       }),
-      onSaved,
+      (saved) => onSaved(saved, values.uploaded),
     )
   }
 
@@ -82,10 +90,11 @@ export function VisitForm({
           onChange={(e) => change({ reason: e.target.value })}
         />
       </Field>
+      <Attach dogId={dogId} value={values} onChange={change} onBusy={setUploading} />
       <Field label="Notes" name="notes" error={errors.notes}>
         <textarea rows={3} value={values.notes} onChange={(e) => change({ notes: e.target.value })} />
       </Field>
-      <button type="submit" className="button large" disabled={submit.saving}>
+      <button type="submit" className="button large" disabled={submit.saving || uploading}>
         {visit ? 'Save' : 'Save visit'}
       </button>
     </form>

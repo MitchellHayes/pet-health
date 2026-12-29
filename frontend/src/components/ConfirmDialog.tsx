@@ -1,54 +1,37 @@
-import { useId, useLayoutEffect, useRef } from 'react'
+import { Modal } from './Modal'
 
-/**
- * Asks before something that can't be undone. It is open for as long as it is rendered, and
- * closing it either way puts focus back where it was. Escape cancels.
- */
+/** Asks before something that can't be undone. `other` is a second way to go ahead. */
 export function ConfirmDialog({
   title,
   text,
   confirmLabel,
   onConfirm,
+  other,
   onCancel,
 }: {
   title: string
   text: string
   confirmLabel: string
   onConfirm(): void
+  other?: { label: string; run(): void }
   onCancel(): void
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const id = useId()
-
-  // A layout effect, so that it closes while still in the page. That is what returns focus.
-  useLayoutEffect(() => {
-    const element = dialog.current!
-    element.showModal()
-    return () => element.close()
-  }, [])
-
   return (
-    <dialog
-      ref={dialog}
-      className="card"
-      aria-labelledby={`${id}-title`}
-      aria-describedby={`${id}-text`}
-      onCancel={(event) => {
-        event.preventDefault()
-        onCancel()
-      }}
-    >
-      <h2 id={`${id}-title`}>{title}</h2>
-      <p id={`${id}-text`}>{text}</p>
+    <Modal title={title} text={text} onCancel={onCancel}>
       <div className="actions">
         {/* First, so that it is what has focus when the dialog opens. */}
         <button type="button" className="button secondary" onClick={onCancel}>
           Cancel
         </button>
+        {other && (
+          <button type="button" className="button secondary" onClick={other.run}>
+            {other.label}
+          </button>
+        )}
         <button type="button" className="button danger" onClick={onConfirm}>
           {confirmLabel}
         </button>
       </div>
-    </dialog>
+    </Modal>
   )
 }

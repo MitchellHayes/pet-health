@@ -1,15 +1,28 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 
+import { ApiError, mayHaveHappened, send } from '../api'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { DogFace } from '../components/DogFace'
-import { Heading } from '../components/Heading'
+import { focusHeading, Heading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
+import { useMessage } from '../components/Message'
+import { Thumbnail } from '../components/Pages'
 import { StatusMark } from '../components/StatusMark'
 import { WeightChart } from '../components/WeightChart'
-import { age, longDay } from '../dates'
+import { age, longDate, longDay } from '../dates'
 import { dueDateLink } from '../forms/dueDate'
-import type { CareEvent, CareItem, Dog as DogRecord, Today, Visit, Weight } from '../types'
-import { useLoad } from '../useLoad'
+import { useSession } from '../session'
+import type {
+  CareEvent,
+  CareItem,
+  DocumentInfo,
+  Dog as DogRecord,
+  Today,
+  Visit,
+  Weight,
+} from '../types'
+import { reloadShown, useLoad } from '../useLoad'
 import { repeatText, statusText, who } from '../words'
 import { change } from '../weights'
 import { SeeDogs } from './Missing'
@@ -38,7 +51,8 @@ export function Dog() {
   const events = useLoad<CareEvent[]>(ofDog('/care-events'))
   const visits = useLoad<Visit[]>(ofDog('/visits'))
   const weights = useLoad<Weight[]>(ofDog('/weights'))
-  const all = [dogs, today, items, events, visits, weights]
+  const documents = useLoad<DocumentInfo[]>(ofDog('/documents'))
+  const all = [dogs, today, items, events, visits, weights, documents]
   const error = all.find((each) => each.error)?.error
 
   async function reload() {
@@ -58,7 +72,7 @@ export function Dog() {
 
   const born = dog && today.data && age(dog.birth_date, dog.birth_date_is_estimate, today.data.today)
   // All or nothing, because a list with something missing would look complete.
-  const isLoaded = today.data && items.data && events.data && visits.data && weights.data
+  const isLoaded = all.every((each) => each.data)
 
   return (
     <>
@@ -110,6 +124,7 @@ export function Dog() {
             <Items title="Vaccines" kind="shot" items={items.data!} today={today.data!.today} />
             <Items title="Meds" kind="med" items={items.data!} today={today.data!.today} />
             <History items={items.data!} events={events.data!} visits={visits.data!} />
+            <OtherPaperwork documents={documents.data!.filter((each) => each.uses === 0)} />
           </>
         )}
       </div>
@@ -232,14 +247,24 @@ function History({
             {events
               .filter((event) => event.given_on === day)
               .map((event) => (
-                <Row key={`event-${event.id}`} to={`/events/${event.id}`} title={nameOf(event)}>
+                <Row
+                  key={`event-${event.id}`}
+                  to={`/events/${event.id}`}
+                  title={nameOf(event)}
+                  paperwork={event.document_id}
+                >
                   Added by {who(event.created_by)}
                 </Row>
               ))}
             {visits
               .filter((visit) => visit.visited_on === day)
               .map((visit) => (
-                <Row key={`visit-${visit.id}`} to={`/visits/${visit.id}`} title="Visit">
+                <Row
+                  key={`visit-${visit.id}`}
+                  to={`/visits/${visit.id}`}
+                  title="Visit"
+                  paperwork={visit.document_id}
+                >
                   {[visit.reason, visit.clinic].filter(Boolean).join(', ')}
                 </Row>
               ))}
@@ -250,14 +275,104 @@ function History({
   )
 }
 
-/** A row that opens the record's own screen. */
-function Row({ to, title, children }: { to: string; title: string; children: ReactNode }) {
+/** Files that were kept when their records were deleted. Nothing else leads to them. */
+function OtherPaperwork({ documents }: { documents: DocumentInfo[] }) {
+  const message = useMessage()
+  const { check } = useSession()
+  const [asking, setAsking] = useState<DocumentInfo | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  async function remove({ id, original_name: name }: DocumentInfo) {
+    setAsking(null)
+    setDeleting(true)
+    let problem: unknown
+    try {
+      await send('DELETE', `/documents/${id}`)
+    } catch (error) {
+      // Already gone is what was wanted.
+      if (!(error instanceof ApiError && error.status === 404)) problem = error
+    }
+    await reloadShown()
+    setDeleting(false)
+    if (document.activeElement === document.body) focusHeading()
+    message.show(
+      problem === undefined
+        ? `Deleted ${name}`
+        : mayHaveHappened(problem)
+          ? `Couldn't confirm ${name} was deleted`
+          : `${name} wasn't deleted`,
+    )
+    // Last, so that the notice takes focus.
+    check(problem)
+  }
+
+  if (documents.length === 0) return null
   return (
-    <li>
+    <section className="card" aria-labelledby="paperwork">
+      <h2 id="paperwork">Other paperwork</h2>
+      <ul className="rows">
+        {documents.map((each) => (
+          <li key={each.id} className="with-button">
+            <Thumbnail id={each.id} />
+            <div className="row-link">
+              <span className="file-name">{each.original_name}</span>
+              <span className="muted">Added {longDate(each.created_at)}</span>
+            </div>
+            <Link
+              to={`/documents/${each.id}`}
+              className="button secondary"
+              aria-label={`View ${each.original_name}`}
+            >
+              View
+            </Link>
+            <button
+              type="button"
+              className="button quiet"
+              aria-label={`Delete ${each.original_name}`}
+              disabled={deleting}
+              onClick={() => setAsking(each)}
+            >
+              Delete
+            </button>
+          </li>
+        ))}
+      </ul>
+      {asking && (
+        <ConfirmDialog
+          title="Delete this file?"
+          text={`${asking.original_name} can't be brought back.`}
+          confirmLabel="Delete"
+          onConfirm={() => void remove(asking)}
+          onCancel={() => setAsking(null)}
+        />
+      )}
+    </section>
+  )
+}
+
+/** A row that opens the record's own screen, and its file if it has one. */
+function Row({
+  to,
+  title,
+  paperwork,
+  children,
+}: {
+  to: string
+  title: string
+  paperwork?: number | null
+  children: ReactNode
+}) {
+  return (
+    <li className={paperwork ? 'with-button' : undefined}>
       <Link to={to} className="row-link">
         <strong>{title}</strong>
         {children && <span className="muted">{children}</span>}
       </Link>
+      {paperwork && (
+        <Link to={`/documents/${paperwork}`} className="button secondary">
+          Paperwork<span className="visually-hidden"> for {title}</span>
+        </Link>
+      )}
     </li>
   )
 }

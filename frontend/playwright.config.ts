@@ -1,7 +1,10 @@
+import { availableParallelism } from 'node:os'
+
 import { defineConfig, devices } from '@playwright/test'
 
 // Each worker has a server to itself, so tests running at once never share records.
-const WORKERS = 2
+// Half the cores, because each test also keeps a browser and its server busy.
+const WORKERS = Math.min(6, Math.max(2, Math.floor(availableParallelism() / 2)))
 const FIRST_PORT = 8020
 
 /** Which of the servers this process uses. Playwright sets it in workers, from 0. */

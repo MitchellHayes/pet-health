@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { type APIRequestContext, test as base, expect, type Page } from '@playwright/test'
 
 import { origin } from '../playwright.config.ts'
-import type { CareEvent, CareItem, Dog, Today, Visit, Weight } from '../src/types.ts'
+import type { CareEvent, CareItem, DocumentInfo, Dog, Today, Visit, Weight } from '../src/types.ts'
 
 export { expect, origin }
 
@@ -41,7 +41,7 @@ async function call<T>(
 
 /** Deletes every record. What others depend on goes last, or the API refuses. */
 export async function reset(request: APIRequestContext): Promise<void> {
-  for (const path of ['/care-events', '/care-items', '/visits', '/weights', '/dogs']) {
+  for (const path of ['/care-events', '/care-items', '/visits', '/weights', '/documents', '/dogs']) {
     for (const { id } of await call<{ id: number }[]>(request, 'GET', path)) {
       await call(request, 'DELETE', `${path}/${id}`)
     }
@@ -70,16 +70,61 @@ type EventFields = Omit<CareEvent, 'id' | 'document_id' | 'document' | 'created_
 
 export function addEvent(
   request: APIRequestContext,
-  fields: Pick<EventFields, 'care_item_id' | 'given_on'> & Partial<EventFields>,
+  fields: Pick<EventFields, 'care_item_id' | 'given_on'> & Partial<EventFields & { document_id: number }>,
 ): Promise<CareEvent> {
   return call(request, 'POST', '/care-events', fields)
 }
 
 export function addVisit(
   request: APIRequestContext,
-  fields: Pick<Visit, 'dog_id' | 'visited_on'> & Partial<Omit<Visit, 'id' | 'document_id' | 'document'>>,
+  fields: Pick<Visit, 'dog_id' | 'visited_on'> & Partial<Omit<Visit, 'id' | 'document'>>,
 ): Promise<Visit> {
   return call(request, 'POST', '/visits', fields)
+}
+
+/** A PDF whose pages each show a line of text. */
+export function pdf(pages = 1, text = 'Rabies certificate'): Buffer {
+  const kids = Array.from({ length: pages }, (_, index) => `${4 + 2 * index} 0 R`)
+  const objects = [
+    '<</Type /Catalog /Pages 2 0 R>>',
+    `<</Type /Pages /Kids [${kids.join(' ')}] /Count ${pages}>>`,
+    '<</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>',
+    ...kids.flatMap((_, index) => {
+      const content = `BT /F 28 Tf 60 700 Td (${text}, page ${index + 1}) Tj ET`
+      return [
+        `<</Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${5 + 2 * index} 0 R` +
+          ' /Resources <</Font <</F 3 0 R>>>>>>',
+        `<</Length ${content.length}>>\nstream\n${content}\nendstream`,
+      ]
+    }),
+  ]
+  let file = '%PDF-1.7\n'
+  const offsets = objects.map((each, index) => {
+    const offset = file.length
+    file += `${index + 1} 0 obj\n${each}\nendobj\n`
+    return offset
+  })
+  const start = file.length
+  file += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`
+  file += offsets.map((each) => `${String(each).padStart(10, '0')} 00000 n \n`).join('')
+  file += `trailer\n<</Size ${objects.length + 1} /Root 1 0 R>>\nstartxref\n${start}\n%%EOF\n`
+  return Buffer.from(file)
+}
+
+/** Uploads a file, as the form does when one is picked. */
+export async function addDocument(
+  request: APIRequestContext,
+  dog_id: number,
+  name = 'rabies.pdf',
+  content = pdf(),
+): Promise<DocumentInfo> {
+  const response = await request.post('/api/documents', {
+    params: { dog_id, name },
+    data: content,
+    headers: { Origin: origin, 'Content-Type': 'application/pdf' },
+  })
+  if (!response.ok()) throw new Error(`Upload answered ${response.status()}: ${await response.text()}`)
+  return (await response.json()) as DocumentInfo
 }
 
 export function addWeight(request: APIRequestContext, fields: Omit<Weight, 'id'>): Promise<Weight> {

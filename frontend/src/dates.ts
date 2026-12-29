@@ -19,6 +19,15 @@ export function longDay(day: string): string {
   return format(day, { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
+/** The day of a moment written with its time, where the phone is: `Jan 1, 2027` */
+export function longDate(moment: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(new Date(moment))
+}
+
 /** `Friday, January 1` */
 export function fullDay(day: string): string {
   return format(day, { weekday: 'long', month: 'long', day: 'numeric' })

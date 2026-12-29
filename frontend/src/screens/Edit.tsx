@@ -11,7 +11,7 @@ import { EventForm } from '../forms/EventForm'
 import { FormProblem, useSubmit } from '../forms/useSubmit'
 import { VisitForm } from '../forms/VisitForm'
 import { WeightForm } from '../forms/WeightForm'
-import type { CareEvent, CareItem, Today, Visit, Weight } from '../types'
+import type { CareEvent, CareItem, DocumentInfo, Today, Visit, Weight } from '../types'
 import { useLoad } from '../useLoad'
 import { who } from '../words'
 import { SeeDogs } from './Missing'
@@ -27,6 +27,7 @@ export function EditEvent() {
       other={item}
       name={item.data?.name ?? ''}
       dogId={item.data?.dog_id}
+      paperwork={event.data?.document}
       about={(data) => `given ${longDay(data.given_on)}, added by ${who(data.created_by)}`}
       warning="The due date will be worked out again from the records that are left."
     >
@@ -44,6 +45,7 @@ export function EditVisit() {
       record={visit}
       name="Visit"
       dogId={visit.data?.dog_id}
+      paperwork={visit.data?.document}
       about={(data) => longDay(data.visited_on)}
     >
       {(data, form) => <VisitForm dogId={data.dog_id} visit={data} {...form} />}
@@ -84,6 +86,7 @@ function EditScreen<T extends { id: number }>({
   other,
   name,
   dogId,
+  paperwork,
   about,
   warning,
   children,
@@ -96,6 +99,8 @@ function EditScreen<T extends { id: number }>({
   /** What was given, or `Visit` or `Weight`. */
   name: string
   dogId?: number
+  /** The file it has, if it has one. */
+  paperwork?: DocumentInfo | null
   /** Tells the record apart from others by the same name, before deleting it. */
   about(record: T): string
   warning?: string
@@ -155,6 +160,7 @@ function EditScreen<T extends { id: number }>({
             path={`${path}/${data.id}`}
             what={`${noun} for ${dog.name}`}
             text={[`${name} for ${dog.name}, ${about(data)}.`, warning].filter(Boolean).join(' ')}
+            paperwork={paperwork ?? null}
             disabled={saving}
             onDeleting={setDeleting}
             onDeleted={leave}
@@ -169,6 +175,7 @@ function DeleteRecord({
   path,
   what,
   text,
+  paperwork,
   disabled,
   onDeleting,
   onDeleted,
@@ -176,6 +183,7 @@ function DeleteRecord({
   path: string
   what: string
   text: string
+  paperwork: DocumentInfo | null
   disabled: boolean
   onDeleting(deleting: boolean): void
   onDeleted(text: string): void
@@ -187,9 +195,18 @@ function DeleteRecord({
   const unsure = useRef(false)
   const deleted = `Deleted ${what}`
 
-  async function remove() {
+  // A file that other records have too stays with them, so there is nothing to choose.
+  const others = paperwork ? paperwork.uses - 1 : 0
+  const canChoose = paperwork !== null && others === 0
+
+  function choose(files: 'keep' | 'delete') {
+    setAsking(false)
+    void submit.run(() => remove(files), () => onDeleted(deleted), { gone })
+  }
+
+  async function remove(files: 'keep' | 'delete') {
     try {
-      await send('DELETE', path)
+      await send('DELETE', files === 'delete' ? `${path}?paperwork=delete` : path)
       return
     } catch (error) {
       // Already gone, which is what was wanted.
@@ -226,15 +243,26 @@ function DeleteRecord({
       >
         Delete
       </button>
-      {asking && (
+      {asking && canChoose && (
+        <ConfirmDialog
+          title="Delete its paperwork too?"
+          text={`${text} It has a file, ${paperwork.original_name}.`}
+          confirmLabel="Delete both"
+          onConfirm={() => choose('delete')}
+          other={{ label: 'Keep the paperwork', run: () => choose('keep') }}
+          onCancel={() => setAsking(false)}
+        />
+      )}
+      {asking && !canChoose && (
         <ConfirmDialog
           title="Delete this record?"
-          text={text}
+          text={
+            others > 0
+              ? `${text} Its paperwork stays on ${others} other ${others === 1 ? 'record' : 'records'}.`
+              : text
+          }
           confirmLabel="Delete"
-          onConfirm={() => {
-            setAsking(false)
-            void submit.run(remove, () => onDeleted(deleted), { gone })
-          }}
+          onConfirm={() => choose('keep')}
           onCancel={() => setAsking(false)}
         />
       )}

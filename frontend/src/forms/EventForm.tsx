@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react'
 
+import { Attach, fileOf, type FileValues } from '../components/Attach'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Field } from '../components/Field'
 import { lastClinic } from '../storage'
@@ -45,7 +46,8 @@ export function EventForm({
   item: CareItem | null
   event?: CareEvent
   today: string
-  onSaved(event: CareEvent): void
+  /** `uploaded` says whether its file was uploaded by this form. */
+  onSaved(event: CareEvent, uploaded: boolean): void
   kind?: Kind
   picker?(error: string | undefined): ReactNode
   /** The dog picked on the Add screen, which can change while the form is open. */
@@ -54,6 +56,7 @@ export function EventForm({
   onSaving?(saving: boolean): void
 }) {
   const kind = item?.kind ?? pickedKind
+  const fileDog = dogId ?? item?.dog_id
   const form = useRecordForm<CareEvent, Values>({
     draftKey: event ? `event:${event.id}` : `new:${kind}`,
     record: event,
@@ -68,6 +71,7 @@ export function EventForm({
       notes: from?.notes ?? '',
       for_dog: null,
       due_for: null,
+      ...fileOf(from),
     }),
     path: '/care-events',
     today,
@@ -105,6 +109,7 @@ export function EventForm({
 
   const dueField = useDueDateFocus()
   const [asking, setAsking] = useState(false)
+  const [uploading, setUploading] = useState(false)
   // The item that going without a date was agreed to for.
   const askedFor = useRef<number | null>(null)
   const hintId = useId()
@@ -145,6 +150,7 @@ export function EventForm({
 
   function save(submitted: FormEvent) {
     submitted.preventDefault()
+    if (uploading) return
     const valid = submit.validate({
       ...(item
         ? {}
@@ -174,15 +180,16 @@ export function EventForm({
         duration_label: text('duration_label', kind === 'shot'),
         clinic: text('clinic', kind === 'shot'),
         notes: values.notes,
+        document_id: values.document?.id ?? null,
         ...(now
-          ? { document_id: now.document_id }
+          ? {}
           : {
               care_item_id: item!.id,
               // The server refuses if the day has others, which the person hasn't been told of.
               seen_ids: form.sameDay.map(({ id }) => id),
             }),
       }
-    }, onSaved)
+    }, (saved) => onSaved(saved, values.uploaded))
   }
 
   const input = (name: TextField) => (
@@ -241,6 +248,9 @@ export function EventForm({
           {input('clinic')}
         </Field>
       )}
+      {fileDog !== undefined && (
+        <Attach dogId={fileDog} value={values} onChange={change} onBusy={setUploading} />
+      )}
       <details open={showDetails} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>More details</summary>
         <div className="form">
@@ -262,7 +272,7 @@ export function EventForm({
           </Field>
         </div>
       </details>
-      <button type="submit" className="button large" disabled={submit.saving}>
+      <button type="submit" className="button large" disabled={submit.saving || uploading}>
         {event ? 'Save' : kind === 'shot' ? 'Save vaccine' : 'Save dose'}
       </button>
       {asking && (
@@ -282,7 +292,7 @@ export function EventForm({
   )
 }
 
-type Values = Record<TextField, string> & {
+type Values = Record<TextField, string> & FileValues & {
   /** Null until it is edited. */
   next_due: string | null
   /** The dog that the form was filled in for. */

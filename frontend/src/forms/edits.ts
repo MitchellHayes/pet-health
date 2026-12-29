@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { ApiError, apiFetch, send, SessionExpiredError } from '../api'
 import { reloadShown } from '../useLoad'
@@ -38,13 +38,17 @@ export function useEdits<Values extends object>(
   pairs: (keyof Values)[][] = [],
 ) {
   const [edits, setEdits, draft] = useDraft<Partial<Values>>(key, {})
+  // Two changes can come before the next render, and the second has to build on the first.
+  const latest = useRef(edits)
+  latest.current = edits
   /** These values, with what the person changed in place of theirs. */
   const over = (values: Values): Values => ({ ...values, ...edits })
   return {
     values: over(saved),
     over,
     change(part: Partial<Values>) {
-      setEdits(withEdit(edits, part, saved, pairs))
+      latest.current = withEdit(latest.current, part, saved, pairs)
+      setEdits(latest.current)
     },
     draft,
   }

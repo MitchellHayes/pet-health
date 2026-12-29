@@ -41,7 +41,8 @@ export function isConflict(error: unknown): boolean {
   return error instanceof ApiError && error.status === 409
 }
 
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+/** The API's answer, if it is a good one. */
+async function request(path: string, init?: RequestInit): Promise<Response> {
   // An expired session redirects to a login page on another domain. Following
   // that would fail with an error that looks like a network problem.
   const response = await fetch(`/api${path}`, { ...init, redirect: 'manual' }).catch(
@@ -56,6 +57,19 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   if (!response.ok) {
     throw await apiError(response)
   }
+  return response
+}
+
+/** A file from the API. */
+export async function apiBlob(path: string): Promise<Blob> {
+  const response = await request(path)
+  return response.blob().catch((error: unknown) => {
+    throw new UnreachableError(error)
+  })
+}
+
+export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await request(path, init)
   if (response.status === 204) {
     return undefined as T
   }
@@ -85,7 +99,7 @@ export function send<T>(
 type FieldError = { loc: (string | number)[]; msg: string }
 
 /** From the server's `detail`: a message, or a list of field errors. A proxy's error page has none. */
-async function apiError(response: Response): Promise<ApiError> {
+export async function apiError(response: Response): Promise<ApiError> {
   const { status } = response
   const body = (await response.json().catch(() => null)) as {
     detail?: string | FieldError[]

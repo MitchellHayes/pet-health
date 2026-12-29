@@ -128,8 +128,9 @@ function Record({
     setParams(next.item ? { ...search, item: next.item } : search, { replace: true })
   }
 
-  /** `path` is where the new record is in the API. */
-  function saved(name: string, path: string) {
+  /** `record` is where the new record is in the API. A file it uploaded goes with it on Undo. */
+  function saved(name: string, record: string, uploaded = false) {
+    const path = uploaded ? `${record}?paperwork=delete` : record
     message.show(`${name} saved for ${dog.name}`, { label: 'Undo', run: () => void undo(name, path) })
     navigate(`/dogs/${dog.id}`)
   }
@@ -230,7 +231,7 @@ function Record({
           dogName={dog.name}
           onSaving={setSavingRecord}
           picker={picker(tab)}
-          onSaved={({ id }) => saved(item!.name, `/care-events/${id}`)}
+          onSaved={({ id }, uploaded) => saved(item!.name, `/care-events/${id}`, uploaded)}
         />
       )}
       {tab === 'visit' && (
@@ -239,7 +240,7 @@ function Record({
           today={today}
           dogName={dog.name}
           onSaving={setSavingRecord}
-          onSaved={({ id }) => saved('Visit', `/visits/${id}`)}
+          onSaved={({ id }, uploaded) => saved('Visit', `/visits/${id}`, uploaded)}
         />
       )}
       {tab === 'weight' && (

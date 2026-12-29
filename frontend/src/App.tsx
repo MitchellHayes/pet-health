@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router'
 import { Layout } from './components/Layout'
 import { MessageProvider } from './components/Message'
 import { Add } from './screens/Add'
+import { Document } from './screens/Document'
 import { Dog as DogProfile, FirstDog } from './screens/Dog'
 import { EditEvent, EditVisit, EditWeight } from './screens/Edit'
 import { NotFound } from './screens/Missing'
@@ -28,6 +29,7 @@ export default function App() {
                 <Route path="dogs/:id" element={<DogProfile />} />
                 <Route path="events/:id" element={<EditEvent />} />
                 <Route path="visits/:id" element={<EditVisit />} />
+                <Route path="documents/:id" element={<Document />} />
                 <Route path="weights/:id" element={<EditWeight />} />
                 <Route path="settings" element={<Settings />} />
                 <Route path="settings/dogs/:id" element={<EditDog />} />

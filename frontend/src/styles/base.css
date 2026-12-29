@@ -1212,3 +1212,149 @@ details[open] summary {
 .plain {
   display: contents;
 }
+
+/* Paperwork */
+.attach,
+.uploading,
+.pages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.attach-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 76px;
+  padding: 8px 16px;
+  border: 2px dashed var(--attach-line);
+  border-radius: 20px;
+  background: var(--attach);
+  color: var(--on-attach);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.attach-button svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}
+
+.attached {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1.5px var(--input-border);
+}
+
+.attached > div {
+  display: flex;
+  flex: 1 1 min(9rem, 100%);
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.attached-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.thumbnail {
+  display: block;
+  flex: none;
+  width: 56px;
+  height: 72px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--divider);
+}
+
+.thumbnail img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.uploading p {
+  overflow-wrap: anywhere;
+}
+
+progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--accent);
+}
+
+.file-choices button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.file-choices button > span:last-child {
+  display: flex;
+  flex: 1 1 min(9rem, 100%);
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.file-name {
+  font-weight: 600;
+}
+
+/* A page is white whatever the theme, so it needs an edge. */
+.pages img {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--input-border);
+}
+
+.page-waiting {
+  display: grid;
+  place-items: center;
+  min-height: 50dvh;
+}
+
+dialog.pages-dialog {
+  width: min(100% - 16px, 480px);
+  max-height: calc(100dvh - 16px);
+}
+
+.pages-dialog h2 {
+  overflow-wrap: anywhere;
+}
+
+/* Always in reach, however long the file is. */
+.pages-dialog > .button {
+  position: sticky;
+  top: 0;
+  background: var(--card);
+}
+
+.pages-dialog .pages {
+  align-self: stretch;
+}

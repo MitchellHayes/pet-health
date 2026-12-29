@@ -939,7 +939,6 @@ test('each tab is accessible, also with errors', async ({ page, request }) => {
   await field(page, 'Vaccine').selectOption('Bordetella')
   await expect(page.getByText(/^Already logged/)).toBeVisible()
   await expect(button(page, 'Lab')).toHaveCount(0)
-  await expect(page.getByText(/attach/i)).toHaveCount(0)
   await page.getByText('More details').click()
   await expectAccessible(page)
 
