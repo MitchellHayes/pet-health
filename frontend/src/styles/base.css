@@ -2551,61 +2551,81 @@ main:has(.proof-header[data-dog]) {
   margin-bottom: -14px;
 }
 
-.rabies-card {
-  overflow: hidden;
-  border-radius: 28px;
+.rabies-section {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
 }
 
 .rabies {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  padding: 16px 20px 18px;
-  color: var(--card);
+  flex-direction: column;
+  gap: 18px;
 }
 
-.rabies + .rabies {
-  border-top: 1px solid var(--card);
+.rabies-lead,
+.rabies-only {
+  display: flex;
+  gap: 8px;
 }
 
-.rabies.good {
-  background: var(--accent);
+.rabies-lead {
+  margin-bottom: 4px;
+  font-size: 1.0625rem;
+  font-weight: 600;
 }
 
-.rabies.late {
-  background: var(--overdue-accent);
+.rabies-lead .status-mark {
+  margin-top: 0.1em;
 }
 
-.rabies.gap {
-  background: var(--text);
+.rabies-only .status-mark {
+  margin-top: 0.5rem;
 }
 
-.rabies > div {
-  flex: 1 1 min(9rem, 100%);
-  min-width: 0;
-}
-
-.rabies .status-mark {
-  --mark-cut: var(--text);
-  color: inherit;
-}
-
+/* A date stays on one line, on the smallest phone and with large text. */
 .rabies-main {
   display: block;
-  font-size: 1.75rem;
+  min-width: 0;
+  font-size: min(2.75rem, 17cqi);
   font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
 }
 
-.rabies.good .rabies-main,
-.rabies.late .rabies-main {
-  font-size: 2.125rem;
+.rabies.given:not(.gap) .rabies-main {
+  font-size: min(3.375rem, 17cqi);
+  line-height: 1.05;
+  letter-spacing: -0.045em;
 }
 
-.rabies-given {
-  margin-top: 6px;
-  font-size: 0.9375rem;
+.rabies.good .rabies-lead,
+.rabies.good .status-mark {
+  color: var(--accent);
+}
+
+.rabies.late :is(.rabies-lead, .rabies-main, .status-mark) {
+  color: var(--overdue-accent);
+}
+
+.rabies dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 36px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rabies dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.rabies dd {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
 }
 
 .no-certificate {
@@ -2614,7 +2634,6 @@ main:has(.proof-header[data-dog]) {
   align-items: center;
   justify-content: space-between;
   gap: 4px 12px;
-  padding-left: 18px;
 }
 
 .no-certificate p {

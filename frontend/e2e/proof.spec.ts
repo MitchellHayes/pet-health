@@ -23,6 +23,8 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const heading = (page: Page) => page.getByRole('heading', { level: 1 })
 const rabies = (page: Page) => page.getByRole('region', { name: 'Rabies' })
 const isFor = (page: Page, dog: string) => expect(heading(page)).toHaveText(`${dog}, vaccine proof`)
+/** When it was given and its tag number, for each record. */
+const record = (page: Page) => rabies(page).locator('dl')
 const others = (page: Page) => page.getByRole('navigation', { name: 'Choose a dog' })
 const header = (page: Page) => page.locator('.proof-header')
 const row = (page: Page, name: string) =>
@@ -31,6 +33,14 @@ const row = (page: Page, name: string) =>
 /** `Oct 14, 2029` */
 const said = (day: string) =>
   new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(day))
+
+/** The names of the filled buttons, of which a screen has one at most. */
+const filled = (page: Page) =>
+  page.locator('main :is(a, button)').evaluateAll((all) =>
+    all
+      .filter((each) => getComputedStyle(each).backgroundColor === 'rgb(20, 32, 30)')
+      .map((each) => each.textContent),
+  )
 
 type State = { given?: number; due?: number }
 
@@ -49,18 +59,18 @@ async function vaccine(request: APIRequestContext, dog: Dog, name: string, { giv
   return item
 }
 
-const STATES: [name: string, state: State, mark: string, words: (due: string) => string, row: (due: string) => string][] = [
+const STATES: [name: string, state: State, mark: string, words: (due: string) => string, row: (due: string) => string, isRed?: boolean][] = [
   ['current', { given: -5, due: 200 }, 'current', (due) => `Rabies is current until ${due}`, (due) => `Until ${due}`],
   ['due soon', { given: -5, due: 9 }, 'due_soon', (due) => `Rabies is current until ${due}`, (due) => `Until ${due}`],
   ['due today', { given: -5, due: 0 }, 'due_soon', () => 'Rabies is due today', () => 'Due today'],
-  ['past due', { given: -90, due: -1 }, 'overdue', (due) => `Rabies expired on ${due}`, (due) => `Expired ${due}`],
+  ['past due', { given: -90, due: -1 }, 'overdue', (due) => `Rabies expired on ${due}`, (due) => `Expired ${due}`, true],
   ['given, with no date', { given: -5 }, 'date_needed', () => 'Rabies has no due date', () => 'Date needed'],
   ['never given', { due: 60 }, 'not_given', (due) => `No rabies vaccine yet Due ${due}`, () => 'No record'],
-  ['never given, past due', { due: -4 }, 'not_given', (due) => `No rabies vaccine yet Was due ${due}`, () => 'No record'],
+  ['never given, past due', { due: -4 }, 'not_given', (due) => `No rabies vaccine yet Was due ${due}`, () => 'No record', true],
   ['never given, with no date', {}, 'not_given', () => 'No rabies vaccine yet', () => 'No record'],
 ]
 
-for (const [name, state, mark, words, other] of STATES) {
+for (const [name, state, mark, words, other, isRed = false] of STATES) {
   test(`${name}, in words and with a mark`, async ({ page, request }) => {
     const dog = await addDog(request)
     await vaccine(request, dog, 'Rabies', state)
@@ -70,6 +80,9 @@ for (const [name, state, mark, words, other] of STATES) {
 
     await expect(rabies(page).locator('.rabies p').first()).toHaveText(words(due))
     await expect(rabies(page).locator(`.status-mark.${mark}`)).toBeVisible()
+    const large = rabies(page).locator('.rabies-main')
+    await expect(large).toHaveCSS('color', isRed ? 'rgb(163, 32, 15)' : 'rgb(20, 32, 30)')
+    await expect(large).toHaveCSS('font-size', state.due === undefined || state.given === undefined ? '44px' : '54px')
     await expect(row(page, 'Lyme').locator('.status-words')).toHaveText(other(due))
     await expect(row(page, 'Lyme').locator(`.status-mark.${mark}`)).toBeVisible()
     await expectAccessible(page)
@@ -103,9 +116,11 @@ test('two rabies events on one day show both tags and certificates', async ({ pa
   // The earliest is the one to act on.
   await expect(rabies(page)).toContainText(said(shift(day, 700)))
   for (const tag of ['T-1', 'T-2', 'T-3']) {
-    await expect(rabies(page).getByText(`Given ${said(day)}. Tag: ${tag}`)).toBeVisible()
+    await expect(record(page).filter({ hasText: tag })).toHaveText(`Given${said(day)}Tag number${tag}`)
   }
   await expect(page.getByText('No certificate attached for tag T-3')).toBeVisible()
+  // They matter as much as each other.
+  expect(await filled(page)).toEqual([])
   await button(page, 'Show rabies certificate for tag T-2').click()
   const viewer = page.getByRole('dialog', { name: 'second.pdf' })
   await expect(viewer.getByRole('img')).toHaveCount(2)
@@ -113,6 +128,43 @@ test('two rabies events on one day show both tags and certificates', async ({ pa
   await expectAccessible(page)
   await viewer.getByRole('button', { name: 'Close' }).click()
   await expect(button(page, 'Show rabies certificate for tag T-1')).toBeVisible()
+})
+
+test('one certificate has the filled button, and a missing tag number is said', async ({ page, request }) => {
+  const day = await today(request)
+  const dog = await addDog(request)
+  const { id: care_item_id } = await addItem(request, { dog_id: dog.id, name: 'Rabies', is_rabies: true })
+  const old = await addDocument(request, dog.id, 'old.pdf', pdf(1, 'Old'))
+  await addEvent(request, { care_item_id, given_on: shift(day, -400), tag_number: 'T-OLD', document_id: old.id })
+  const file = await addDocument(request, dog.id)
+  await addEvent(request, { care_item_id, given_on: day, document_id: file.id })
+  await page.goto(`/proof/${dog.id}`)
+  await expect(page.getByText(/^Saved offline/)).toBeVisible()
+  // The one before it is history.
+  await expect(record(page)).toHaveText([`Given${said(day)}Tag numberNone`])
+  expect(await filled(page)).toEqual(['Show rabies certificate'])
+})
+
+test('the rabies date stays on one line, however large the text', async ({ page, request }) => {
+  const day = await today(request)
+  const dog = await addDog(request)
+  const { id: care_item_id } = await addItem(request, { dog_id: dog.id, name: 'Rabies', is_rabies: true })
+  for (const [index, due] of ['11-28', '09-30'].map((end) => `${Number(day.slice(0, 4)) + 3}-${end}`).entries()) {
+    await addEvent(request, { care_item_id, given_on: shift(day, index - 5), next_due_as_printed: due })
+    await page.goto(`/proof/${dog.id}`)
+    const date = rabies(page).locator('.rabies-main')
+    await expect(date).toHaveText(said(due))
+    for (const [width, text] of [[390, 100], [320, 100], [390, 200], [320, 200]]) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.evaluate((size) => (document.documentElement.style.fontSize = `${size}%`), text)
+      const [box, size] = await date.evaluate((element) => [
+        element.getBoundingClientRect().height,
+        parseFloat(getComputedStyle(element).fontSize),
+      ])
+      expect(box, `${due} at ${width}px and ${text}%`).toBeLessThan(size * 1.5)
+      expect(size, `${due} at ${width}px and ${text}%`).toBeGreaterThan(44)
+    }
+  }
 })
 
 test('a missing certificate can be added from here', async ({ page, request }) => {

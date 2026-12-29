@@ -15,7 +15,7 @@ import { originalPath, summaryPath } from '../paths'
 import { filesOf, reasonFor, savedFile, sync, useSavedProof } from '../proofStore'
 import { statusOn, todayIn } from '../status'
 import { lastProof } from '../storage'
-import type { DocumentInfo, Dog, Proof, ProofVaccine } from '../types'
+import type { DocumentInfo, Dog, Proof, ProofVaccine, Status } from '../types'
 import { useLoad } from '../useLoad'
 import { proofText, rabiesText } from '../words'
 import { SeeDogs } from './Missing'
@@ -227,23 +227,20 @@ function Vaccines({ proof, fresh, saved }: { proof: Proof; fresh?: Proof; saved?
   }))
   const rabies = vaccines.filter((each) => each.is_rabies)
   const others = vaccines.filter((each) => !each.is_rabies)
+  const certificates = filesOf({ ...proof, vaccines: rabies })
 
   return (
     <>
-      <section className="rabies-card" aria-label="Rabies">
+      <section className="rabies-section" aria-label="Rabies">
         {rabies.length === 0 && (
           <div className="rabies gap">
-            <StatusMark status="not_given" />
-            <p className="rabies-main">Rabies isn't tracked</p>
+            <RabiesWords status="not_given" lead="Rabies isn't tracked" />
           </div>
         )}
         {rabies.map((each) => (
-          <Rabies key={each.item_id} vaccine={each} today={today} />
+          <Rabies key={each.item_id} vaccine={each} today={today} hasOneFile={certificates.length === 1} />
         ))}
       </section>
-      {rabies.map((each) => (
-        <Certificates key={each.item_id} vaccine={each} />
-      ))}
       <section className="card" aria-labelledby="other-vaccines">
         <h2 id="other-vaccines">Other vaccines</h2>
         {others.length === 0 && <p className="muted">None are tracked</p>}
@@ -276,35 +273,64 @@ function Vaccines({ proof, fresh, saved }: { proof: Proof; fresh?: Proof; saved?
   )
 }
 
-function Rabies({ vaccine, today }: { vaccine: ProofVaccine; today: string }) {
-  const { lead, main } = rabiesText(vaccine, today)
-  const isGood = vaccine.events.length > 0 && ['current', 'due_soon'].includes(vaccine.status)
+function Rabies({
+  vaccine,
+  today,
+  hasOneFile,
+}: {
+  vaccine: ProofVaccine
+  today: string
+  hasOneFile: boolean
+}) {
+  const wasGiven = vaccine.events.length > 0
+  const isGood = wasGiven && ['current', 'due_soon'].includes(vaccine.status)
   const look = isGood ? 'good' : vaccine.status === 'overdue' ? 'late' : 'gap'
   return (
-    <div className={`rabies ${look}`}>
-      <StatusMark status={vaccine.events.length > 0 ? vaccine.status : 'not_given'} />
-      <div>
-        <p>
-          {main ? (
-            <>
-              {lead} <strong className="rabies-main">{main}</strong>
-            </>
-          ) : (
-            <strong className="rabies-main">{lead}</strong>
-          )}
-        </p>
-        {vaccine.events.map((event) => (
-          <p key={event.id} className="rabies-given">
-            Given {longDay(event.given_on)}. {event.tag_number ? `Tag: ${event.tag_number}` : 'No tag number'}
-          </p>
-        ))}
-      </div>
+    <div className={`rabies ${look} ${wasGiven ? 'given' : ''}`}>
+      <RabiesWords status={wasGiven ? vaccine.status : 'not_given'} {...rabiesText(vaccine, today)} />
+      {vaccine.events.map((event) => (
+        <dl key={event.id}>
+          <div>
+            <dt>Given</dt>
+            <dd>{longDay(event.given_on)}</dd>
+          </div>
+          <div>
+            <dt>Tag number</dt>
+            <dd>{event.tag_number || 'None'}</dd>
+          </div>
+        </dl>
+      ))}
+      <Certificates vaccine={vaccine} hasOneFile={hasOneFile} />
     </div>
   )
 }
 
-/** A way to each certificate there is, and to adding each that is missing. */
-function Certificates({ vaccine }: { vaccine: ProofVaccine }) {
+/** The date in the largest type there is, under what it means. Without a date, the words are large. */
+function RabiesWords({ status, lead, main }: { status: Status; lead: string; main?: string }) {
+  if (!main) {
+    return (
+      <p className="rabies-only">
+        <StatusMark status={status} />
+        <strong className="rabies-main">{lead}</strong>
+      </p>
+    )
+  }
+  return (
+    <p>
+      <span className="rabies-lead">
+        <StatusMark status={status} size={20} />
+        <span>{lead}</span>
+      </span>{' '}
+      <strong className="rabies-main">{main}</strong>
+    </p>
+  )
+}
+
+/**
+ * A way to each certificate there is, and to adding each that is missing. Only one that stands
+ * alone is the main button: several matter as much as each other.
+ */
+function Certificates({ vaccine, hasOneFile }: { vaccine: ProofVaccine; hasOneFile: boolean }) {
   const [shown, setShown] = useState<DocumentInfo | null>(null)
   const files = vaccine.events.flatMap((each) => each.document ?? [])
   // Two records can share one file.
@@ -317,7 +343,12 @@ function Certificates({ vaccine }: { vaccine: ProofVaccine }) {
   return (
     <>
       {different.map((file) => (
-        <button key={file.id} type="button" className="button" onClick={() => setShown(file)}>
+        <button
+          key={file.id}
+          type="button"
+          className={hasOneFile ? 'button' : 'button secondary'}
+          onClick={() => setShown(file)}
+        >
           <span>
             Show rabies certificate
             {different.length > 1 && ` for ${tagsOf(file) ? `tag ${tagsOf(file)}` : file.original_name}`}
