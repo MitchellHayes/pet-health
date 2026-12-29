@@ -96,7 +96,7 @@ Weight 700 is not used for headings. Size and space do that job.
 - Notes have their label above. A checkbox is on the right.
 - A form for something new, inside another form, splits the card in two and sits between.
 
-**Segments.** Used for the record type and the theme. The track is `--card`, or `--background` inside a card. The chosen part is `--raised` with the same ring as the tab bar.
+**Segments.** Used for the record type and the theme. The track is `--card`. The chosen part is `--raised` with the same ring as the tab bar.
 
 **Choosing a dog.** On forms: large faces, 80px on a 104px disc, with the name below. The chosen one's disc is colored, with the same ring as the segments, because the color alone is too close to the page's. A dog other than Takumi and Enzo gets `--raised`. On the profile and Proof: the names side by side in 40px, with the other one in `--faint`. The names wrap if they don't fit. With one dog, show no choice.
 
@@ -193,7 +193,16 @@ On the profile, a current vaccine's bar is its mark, so it needs no icon.
 - One certificate has the main button. Two records on the same latest day can each have one, and then both are second-style buttons. Older records are not shown.
 - The other vaccines are rows on the page, with `Paperwork` beside the date it was given.
 
-**Settings.** One card for each dog, then theme. Calendar and Backups are drawn for step 5.
+**Settings.** For each dog a 44px face, the name in 20px and `Edit`, above one card. Then `Add a dog`, `Not tracked` if there is anything in it, and the theme. Calendar and Backups are drawn for step 5.
+- A row of the card is 52px and all of it is the link: the name, then `Vaccine`, `Every month` or `Med`, and a chevron. `Add a vaccine or med` is the last row.
+- That row and `Add a dog` open their form in place. A dog's form comes under its card, never in it. Both can be open, because closing one would lose what was typed. This is the only screen that can have two filled buttons.
+- The parts of the theme are as wide as their words need, so that `Same as phone` stays on one line.
+- The edit screens look like `Edit a record`. A vaccine or med says `For Takumi` under its title, because both dogs can have one by that name.
+- Under `Save` is `Delete` in red text, or `Stop tracking` in teal text, which deletes nothing.
+
+**Setup.** A form like the others, with no tab bar.
+- `Add a dog` has a close button only if there is a dog already. Without one there is nowhere to go.
+- `Vaccines and meds for Takumi` has the dog's face beside it. Below are the card `Added so far`, the form, and `Add another dog` and `Done` in the second style.
 
 ## Words
 
