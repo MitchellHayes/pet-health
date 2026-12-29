@@ -5,7 +5,7 @@ It must do three things well: never miss a vaccine or med, add a record in under
 
 `docs/design/STYLE_GUIDE.md` says how every screen looks and behaves, and `mockups/redesign/` holds the approved screens as HTML. Match their layout and look. All health data in them is fake: never seed it.
 Read them as source for markup, sizes and colors. They use a template syntax and will not render on their own in a browser. `Dark` in a file name means the OLED version. This spec wins on data, rules, security and wording, and the style guide wins on look.
-The older files in `mockups/` are out of date, except the Labs ones, which show what a labs screen must contain but not how it should look.
+The Labs files in `mockups/` are older. They show what a labs screen must contain but not how it should look.
 
 ## Scope
 

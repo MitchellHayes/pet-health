@@ -4,7 +4,7 @@ How every screen looks and behaves. It applies to new screens and to changes in 
 
 The drawings are in `mockups/redesign/`. Read them as source for markup, sizes and colors. They use a template syntax, so they don't render on their own. `Dark` in a file name means the OLED version.
 
-**If sources disagree:** `SPEC.md` wins on data, rules, security and wording. This guide wins on look. The older files in `mockups/` are out of date, except the Labs ones, which show what a labs screen must contain but not how it should look.
+**If sources disagree:** `SPEC.md` wins on data, rules, security and wording. This guide wins on look. The Labs files in `mockups/` are older. They show what a labs screen must contain but not how it should look.
 
 ## Principles
 
