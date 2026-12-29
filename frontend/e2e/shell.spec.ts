@@ -22,8 +22,13 @@ test('the tab bar opens each screen and marks the current one', async ({ page })
   await expect(third).toHaveAccessibleName('Proof')
   await expect(fourth).toHaveAccessibleName('Add a record')
 
+  await fourth.click()
+  await expect(page).toHaveURL('/add')
+  // A form has a way out of its own instead.
+  await expect(tabs(page)).toHaveCount(0)
+  await page.getByRole('link', { name: 'Close' }).click()
+
   const screens = [
-    [fourth, '/add'],
     [second, /\/dogs\/\d+$/],
     [third, /\/proof\/\d+$/],
     [first, '/'],

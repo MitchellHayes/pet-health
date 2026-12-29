@@ -27,6 +27,19 @@ html:has(.message button) .dock * {
   scroll-margin-bottom: -60dvh;
 }
 
+/* A form has nothing at the bottom but the offline note, and a message is at its top. */
+html:has(.on-form) {
+  scroll-padding-bottom: 6rem;
+}
+
+html:has(.on-form .message button) {
+  scroll-padding-block: 50dvh 6rem;
+}
+
+html:has(.dock.on-form) .dock * {
+  scroll-margin-bottom: 0;
+}
+
 body {
   margin: 0;
   background: var(--background);
@@ -209,6 +222,31 @@ main {
   stroke: currentColor;
   stroke-width: 2.5;
   stroke-linecap: round;
+}
+
+/* On a form a message comes first, and stays at the top while the page scrolls. So it takes room
+   of its own there and never lies over the way out or the save button. */
+.dock.on-form {
+  display: contents;
+}
+
+.on-form > :has(.offline-note) {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  padding: 0 20px max(16px, env(safe-area-inset-bottom));
+  background: var(--background);
+}
+
+.on-form .message {
+  position: sticky;
+  z-index: 2;
+  top: max(8px, env(safe-area-inset-top));
+  order: -1;
+}
+
+.on-form .message:has(button) {
+  margin: 8px 20px 0;
 }
 
 .tab-bar {
@@ -1123,8 +1161,8 @@ main:has(> .today-header) {
   cursor: default;
 }
 
-/* Add a record */
-main:has(> .screen-title) {
+/* Forms */
+main:has(> :is(.screen-title, .form-header)) {
   gap: 20px;
   padding-block: 22px 28px;
 }
@@ -1143,6 +1181,28 @@ main:has(> .screen-title) {
 
 .screen-title .back {
   align-self: center;
+  margin: 0;
+}
+
+.form-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.form-header > :not(.back) {
+  flex: 1;
+  min-width: 0;
+}
+
+.form-header:not(.new) h1 {
+  font-size: 1.5rem;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.form-header .back {
+  align-self: flex-start;
   margin: 0;
 }
 

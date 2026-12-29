@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 
 import { ApiError, mayHaveHappened, send } from '../api'
 import { DogPicker } from '../components/DogPicker'
 import { Field } from '../components/Field'
-import { focusHeading, Heading } from '../components/Heading'
+import { NewHeader } from '../components/FormHeader'
+import { focusHeading } from '../components/Heading'
 import { LoadError } from '../components/LoadError'
 import { useMessage } from '../components/Message'
 import { EventForm } from '../forms/EventForm'
 import { ItemForm } from '../forms/ItemForm'
+import { closeTo } from '../forms/openedFrom'
 import { useSetPending } from '../forms/pending'
 import { useOpening } from '../forms/useDraft'
 import { VisitForm } from '../forms/VisitForm'
@@ -25,6 +27,13 @@ const TABS = [
 ] as const
 type Tab = (typeof TABS)[number][0]
 
+const TITLES: Record<Tab, string> = {
+  shot: 'Log a vaccine',
+  med: 'Log a med',
+  visit: 'Log a visit',
+  weight: 'Log a weight',
+}
+
 /** What the list of items holds when a new one is being added. */
 const NEW = 'new'
 
@@ -39,6 +48,8 @@ export function Add() {
   const error = today.error ?? items.error
   const opening = useOpening()
   const shownOpening = useRef(opening)
+  const [params] = useSearchParams()
+  const { state } = useLocation()
 
   // Opened again from itself: the path is the same, so the heading has to be focused from here.
   // What was loaded can be from yesterday.
@@ -53,14 +64,10 @@ export function Add() {
 
   return (
     <>
-      <div className="screen-title">
-        <Link to="/" className="back" aria-label="Back to Today">
-          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M15 5 L8 12 L15 19" />
-          </svg>
-        </Link>
-        <Heading title="Add a record" />
-      </div>
+      <NewHeader
+        title={TITLES[asked(params, today.data?.dogs ?? [], (items.data ?? []).filter((item) => item.active)).tab]}
+        closeTo={closeTo(state)}
+      />
       {error && <LoadError error={error} reload={today.error ? today.reload : items.reload} />}
       {today.data && today.data.dogs.length > 0 && items.data && (
         <Record
@@ -74,6 +81,21 @@ export function Add() {
   )
 }
 
+/** What the address names, as far as it is there and fits together. */
+function asked<D extends { id: number }>(params: URLSearchParams, dogs: D[], active: CareItem[]) {
+  const find = <T extends { id: number }>(all: T[], name: string) =>
+    all.find(({ id }) => String(id) === params.get(name))
+  const dog = find(dogs, 'dog')
+  const type = TABS.find(([value]) => value === params.get('type'))?.[0]
+  const found = find(active, 'item')
+  const item =
+    found && found.dog_id === (dog?.id ?? found.dog_id) && found.kind === (type ?? found.kind)
+      ? found
+      : null
+  const tab: Tab = type ?? item?.kind ?? 'shot'
+  return { tab, item, dog: dog ?? dogs.find(({ id }) => id === item?.dog_id) }
+}
+
 function Record({
   today: { today, dogs },
   items,
@@ -84,6 +106,7 @@ function Record({
   reloadItems(): Promise<CareItem[] | undefined>
 }) {
   const [params, setParams] = useSearchParams()
+  const { state } = useLocation()
   const navigate = useNavigate()
   const message = useMessage()
   const { check } = useSession()
@@ -107,25 +130,13 @@ function Record({
   const active = [...items, ...added.filter(({ id }) => !items.some((item) => item.id === id))].filter(
     (item) => item.active,
   )
-  const find = <T extends { id: number }>(all: T[], name: string) =>
-    all.find(({ id }) => String(id) === params.get(name))
-
-  const askedDog = find(dogs, 'dog')
-  const askedTab = TABS.find(([value]) => value === params.get('type'))?.[0]
-  const askedItem = find(active, 'item')
-  const item =
-    askedItem &&
-    askedItem.dog_id === (askedDog?.id ?? askedItem.dog_id) &&
-    askedItem.kind === (askedTab ?? askedItem.kind)
-      ? askedItem
-      : null
-  const tab: Tab = askedTab ?? item?.kind ?? 'shot'
-  const dog = askedDog ?? dogs.find(({ id }) => id === item?.dog_id) ?? dogs[0]
+  const { tab, item, dog: askedDog } = asked(params, dogs, active)
+  const dog = askedDog ?? dogs[0]
   const isAdding = params.get('item') === NEW
 
   function pick(next: { tab?: Tab; dogId?: number; item?: string }) {
     const search = { type: next.tab ?? tab, dog: String(next.dogId ?? dog.id) }
-    setParams(next.item ? { ...search, item: next.item } : search, { replace: true })
+    setParams(next.item ? { ...search, item: next.item } : search, { replace: true, state })
   }
 
   /** `record` is where the new record is in the API. A file it uploaded goes with it on Undo. */

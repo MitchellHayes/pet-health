@@ -108,7 +108,10 @@ test('the header says who the dog is, and switches between dogs', async ({ page,
   await expect(heading(page)).toHaveText('Enzo')
   await page.getByRole('link', { name: 'Add a record' }).click()
   await expect(button(page, 'Enzo')).toHaveAttribute('aria-pressed', 'true')
-  // From there it opens a fresh form, for the first dog as before.
+  // Closing it comes back here. From anywhere else it is for the first dog, as before.
+  await page.getByRole('link', { name: 'Close' }).click()
+  await expect(page).toHaveURL(`/dogs/${enzo.id}`)
+  await page.getByRole('link', { name: 'Today' }).click()
   await page.getByRole('link', { name: 'Add a record' }).click()
   await expect(page).toHaveURL('/add')
 })
@@ -1010,6 +1013,7 @@ for (const where of ['Add', 'Edit']) {
       await listed
       await route.continue()
     })
+    await page.getByRole('link', { name: where === 'Add' ? 'Close' : 'Back to Takumi' }).click()
     await page.getByRole('link', { name: 'Dogs', exact: true }).click()
     await expect(page).toHaveURL('/dogs')
     const text = `${where === 'Add' ? 'Weight' : 'Rabies'} for Takumi wasn't saved`

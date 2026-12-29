@@ -22,6 +22,8 @@ const button = (page: Page | Locator, name: string) => page.getByRole('button', 
 const field = (page: Page | Locator, label: string) => page.getByLabel(label, { exact: true })
 const message = (page: Page) => page.getByRole('status')
 const chosen = (page: Page, label: string) => field(page, label).locator('option:checked')
+/** The way out of a form for something new. */
+const close = (page: Page) => page.getByRole('link', { name: 'Close', exact: true })
 const problem = (page: Page) => page.locator('[data-problem]').first()
 
 const ADD_NEW = 'Add a new one…'
@@ -75,7 +77,7 @@ test('a shot from Today to saved, in at most 6 taps', async ({ page, request }) 
 
   await page.goto('/')
   await tap(page.getByRole('link', { name: 'Add a record' }))
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Add a record')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Log a vaccine')
   await expect(button(page, 'Vaccine')).toHaveAttribute('aria-pressed', 'true')
   await expect(button(page, 'Takumi')).toHaveAttribute('aria-pressed', 'true')
   // One tap opens the phone's list and one picks from it.
@@ -523,7 +525,7 @@ test('what was typed is not put into a form opened another way', async ({ page, 
   const { shot, enzoShot } = await seed(request)
   await open(page, shot)
   await field(page, 'Clinic').fill('Elm Street')
-  await page.getByRole('link', { name: 'Today' }).last().click()
+  await close(page).click()
   await page.getByRole('link', { name: `Log it ${enzoShot.name} for Enzo` }).click()
   await expect(field(page, 'Clinic')).toHaveValue('')
 
@@ -636,8 +638,8 @@ test('leaving during a save still says how it went', async ({ page, request }) =
   let sent = page.waitForRequest((each) => each.method() === 'POST')
   await button(page, 'Save vaccine').click()
   await sent
-  await page.getByRole('link', { name: 'Dogs' }).click()
-  await expect(page).toHaveURL(/\/dogs\/\d+$/)
+  await close(page).click()
+  await expect(page).toHaveURL('/')
   release(true)
   await expect(message(page)).toHaveText("Bordetella for Takumi wasn't saved")
 
@@ -647,7 +649,7 @@ test('leaving during a save still says how it went', async ({ page, request }) =
   sent = page.waitForRequest((each) => each.method() === 'POST')
   await button(page, 'Save vaccine').click()
   await sent
-  await page.getByRole('link', { name: 'Today' }).last().click()
+  await close(page).click()
   await expect(page.getByRole('region', { name: 'Needs a due date' })).toContainText('Bordetella')
   await expect(page.getByText('Given today')).toHaveCount(0)
   release(false)
@@ -703,8 +705,8 @@ test('a save that ends late leaves the next form alone', async ({ page, request 
   const sent = nextPost(page)
   await button(page, 'Save vaccine').click()
   await sent
-  await page.getByRole('link', { name: 'Dogs' }).click()
-  await expect(page).toHaveURL(/\/dogs\/\d+$/)
+  await close(page).click()
+  await expect(page).toHaveURL('/')
   await page.getByRole('link', { name: 'Add a record' }).click()
   await page.getByText('More details').click()
   await expect(field(page, 'Lot number')).toHaveValue('')
@@ -750,8 +752,8 @@ test('leaving after a lost answer never says it was not saved', async ({ page, r
   const asked = page.waitForRequest(/care-events\?/)
   await button(page, 'Save vaccine').click()
   await asked
-  await page.getByRole('link', { name: 'Dogs' }).click()
-  await expect(page).toHaveURL(/\/dogs\/\d+$/)
+  await close(page).click()
+  await expect(page).toHaveURL('/')
   release()
   await expect(message(page)).toHaveText("Couldn't confirm Bordetella for Takumi was saved")
   expect(await events(request)).toHaveLength(1)
@@ -841,8 +843,8 @@ test('leaving while a vaccine is being added says how it went, and lists it', as
   const sent = nextPost(page)
   await button(page, 'Add vaccine').click()
   await sent
-  await page.getByRole('link', { name: 'Dogs' }).click()
-  await expect(page).toHaveURL(/\/dogs\/\d+$/)
+  await close(page).click()
+  await expect(page).toHaveURL('/')
   await page.getByRole('link', { name: 'Add a record' }).click()
   await expect(field(page, 'Vaccine').locator('option')).toHaveText(['Choose one', ADD_NEW])
   release()
@@ -994,7 +996,7 @@ async function control(page: Page, path: string) {
   return state
 }
 
-test('the + does nothing during a save, and the saved date stays behind', async ({ page, request }) => {
+test('there is no + during a save, and the saved date stays behind', async ({ page, request }) => {
   const { day } = await seed(request)
   const server = await control(page, 'weights')
   await page.goto('/add?type=weight')
@@ -1003,12 +1005,8 @@ test('the + does nothing during a save, and the saved date stays behind', async 
   await page.waitForLoadState('networkidle')
   server.mode = 'hold'
   await button(page, 'Save weight').click()
-  await expect(plus(page)).toHaveAttribute('aria-disabled', 'true')
-  // Playwright would wait for it to be enabled.
-  await plus(page).click({ force: true })
-  await plus(page).focus()
-  await expect(plus(page)).toBeFocused()
-  await page.keyboard.press('Enter')
+  await expect(button(page, 'Save weight')).toBeDisabled()
+  await expect(plus(page)).toHaveCount(0)
   await expect(field(page, 'Weight (lb)')).toHaveValue('20')
   server.release()
   await expect(message(page)).toHaveText('Weight saved for Takumi')
@@ -1018,12 +1016,13 @@ test('the + does nothing during a save, and the saved date stays behind', async 
   await expect(field(page, 'Date given')).toHaveValue(day)
 })
 
-test('the + opens a fresh form, also from the form itself', async ({ page, request }) => {
+test('a form that is closed opens fresh', async ({ page, request }) => {
   const { day, enzo } = await seed(request)
   for (const address of ['/add', `/add?type=shot&dog=${enzo.id}`]) {
     await page.goto(address)
     await field(page, 'Clinic').fill('Elm Street')
     await field(page, 'Date given').fill(shift(day, -40))
+    await close(page).click()
     await plus(page).click()
     await expect(field(page, 'Clinic')).toHaveValue('')
     await expect(field(page, 'Date given')).toHaveValue(day)
@@ -1038,6 +1037,7 @@ test('going back during a save leaves nothing of it in the form gone back to', a
   const { day } = await seed(request)
   await page.goto('/add?type=weight')
   await expect(field(page, 'Date')).toHaveValue(day)
+  await close(page).click()
   await plus(page).click()
   await field(page, 'Vaccine').selectOption('Bordetella')
   await field(page, 'Date given').fill(shift(day, -40))
@@ -1045,6 +1045,8 @@ test('going back during a save leaves nothing of it in the form gone back to', a
   const sent = nextPost(page)
   await button(page, 'Save vaccine').click()
   await sent
+  await page.goBack()
+  await expect(page).toHaveURL('/')
   await page.goBack()
   await expect(field(page, 'Date')).toHaveValue(day)
   await field(page, 'Weight (lb)').fill('20')
@@ -1087,8 +1089,8 @@ for (const route of ['another tab', 'signing in again']) {
     }
     await button(page, 'Save vaccine').click()
     await expect(button(page, 'Save vaccine')).toBeDisabled()
-    await page.getByRole('link', { name: 'Dogs' }).click()
-    await expect(page).toHaveURL(/\/dogs\/\d+$/)
+    await close(page).click()
+    await expect(page).toHaveURL('/')
     server.release()
     await expect(message(page)).toHaveText("Couldn't confirm Bordetella for Takumi was saved")
     expect(await events(request)).toHaveLength(1)
@@ -1114,8 +1116,8 @@ test('a refused shot after a lost one of another vaccine is simply not saved', a
   const sent = nextPost(page)
   await button(page, 'Save vaccine').click()
   await sent
-  await page.getByRole('link', { name: 'Dogs' }).click()
-  await expect(page).toHaveURL(/\/dogs\/\d+$/)
+  await close(page).click()
+  await expect(page).toHaveURL('/')
   release()
   await expect(message(page)).toHaveText("Rabies for Takumi wasn't saved")
 })
@@ -1199,6 +1201,7 @@ test('a lost new vaccine is not added again after the +', async ({ page, request
   await add()
   await expect(problem(page)).toBeVisible()
   server.mode = 'on'
+  await close(page).click()
   await plus(page).click()
   await expect(problem(page)).toHaveCount(0)
 
@@ -1250,6 +1253,7 @@ test('the + starts on the right day in an app left open past midnight', async ({
   })
   await addItem(request, { dog_id: takumi.id, name: 'Lyme' })
 
+  await close(page).click()
   await plus(page).click()
 
   await expect(field(page, 'Date given')).toHaveValue(shift(day, 1))
@@ -1428,4 +1432,52 @@ test('a date in words has room at every size', async ({ page, request }) => {
     }, size)
     expect(needs, `at ${width}px, ${size}%`).toBeLessThanOrEqual(has)
   }
+})
+
+test('the title says what is logged, and Close leads back to where the form was opened', async ({ page, request }) => {
+  const { day, enzo, med } = await seed(request)
+  await addItem(request, { dog_id: enzo.id, name: 'Lepto', initial_next_due: shift(day, 90) })
+  const title = page.getByRole('heading', { level: 1 })
+  await page.goto(`/add?item=${med.id}`)
+  await expect(title).toHaveText('Log a med')
+  await expect(page).toHaveTitle('Log a med · Pet health')
+  for (const [tab, text] of [
+    ['Vaccine', 'Log a vaccine'],
+    ['Visit', 'Log a visit'],
+    ['Weight', 'Log a weight'],
+  ]) {
+    await button(page, tab).click()
+    await expect(title).toHaveText(text)
+  }
+  await close(page).click()
+  await expect(page).toHaveURL('/')
+
+  // From a dog's page, also after picking something else and loading the page again.
+  for (const way of ['Add a record', 'Add weight', /^Lepto/]) {
+    await page.goto(`/dogs/${enzo.id}`)
+    await page.getByRole('link', { name: way }).click()
+    await expect(page).toHaveURL(/\/add\?/)
+    await button(page, 'Takumi').click()
+    await button(page, 'Visit').click()
+    await page.reload()
+    await expect(title).toHaveText('Log a visit')
+    await expect(button(page, 'Takumi')).toHaveAttribute('aria-pressed', 'true')
+    await close(page).click()
+    await expect(page).toHaveURL(`/dogs/${enzo.id}`)
+  }
+})
+
+test('a message on a form covers neither the way out nor the save button', async ({ page, request }) => {
+  await seed(request)
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/add?item=new')
+  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
+  await field(page, 'Name').fill('Lepto')
+  await button(page, 'Add vaccine').click()
+  await expect(message(page)).toHaveText('Added Lepto')
+  // Trial clicks fail if something else is on top.
+  await button(page, 'Save vaccine').click({ trial: true })
+  await expect(message(page)).toBeInViewport()
+  await close(page).click({ trial: true })
+  await expect(message(page)).toBeInViewport()
 })

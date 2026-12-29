@@ -1,9 +1,9 @@
 import { type ReactNode, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 
 import { ApiError, apiFetch, mayHaveHappened, send, SessionExpiredError } from '../api'
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { Heading } from '../components/Heading'
+import { EditHeader } from '../components/FormHeader'
 import { LoadError } from '../components/LoadError'
 import { useMessage } from '../components/Message'
 import { longDay } from '../dates'
@@ -29,6 +29,7 @@ export function EditEvent() {
       dogId={item.data?.dog_id}
       paperwork={event.data?.document}
       about={(data) => `given ${longDay(data.given_on)}, added by ${who(data.created_by)}`}
+      note={event.data && `Added by ${who(event.data.created_by)}`}
       warning="The due date will be worked out again from the records that are left."
     >
       {(data, form) => <EventForm item={item.data!} event={data} {...form} />}
@@ -88,6 +89,7 @@ function EditScreen<T extends { id: number }>({
   dogId,
   paperwork,
   about,
+  note,
   warning,
   children,
 }: {
@@ -103,6 +105,8 @@ function EditScreen<T extends { id: number }>({
   paperwork?: DocumentInfo | null
   /** Tells the record apart from others by the same name, before deleting it. */
   about(record: T): string
+  /** A line under the title. */
+  note?: string
   warning?: string
   children(record: T, form: FormProps): ReactNode
 }) {
@@ -132,16 +136,12 @@ function EditScreen<T extends { id: number }>({
 
   return (
     <>
-      <Link
-        to={dog ? `/dogs/${dog.id}` : '/dogs'}
-        className="back"
-        aria-label={`Back to ${dog?.name ?? 'the dogs'}`}
-      >
-        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M15 5 L8 12 L15 19" />
-        </svg>
-      </Link>
-      <Heading title={title} />
+      <EditHeader
+        title={title}
+        note={isGone || !dog ? undefined : note}
+        backTo={dog ? `/dogs/${dog.id}` : '/dogs'}
+        backLabel={`Back to ${dog?.name ?? 'the dogs'}`}
+      />
       {isGone && <SeeDogs />}
       {!isGone && failed && <LoadError error={failed.error!} reload={failed.reload} />}
       {!isGone && data && dog && (

@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 
 import { StatusMark } from '../../components/StatusMark'
 import { dueDateLink } from '../../forms/dueDate'
+import { openedFrom } from '../../forms/openedFrom'
 import type { CareItem } from '../../types'
 import { vaccineText, yearLeft } from '../../words'
 
@@ -66,7 +67,10 @@ function Vaccine({ item, today }: { item: CareItem; today: string }) {
   const { words, until } = vaccineText(item, today)
   const target = needsDate
     ? dueDateLink(item.id, item.latest_events.at(-1)?.id ?? null)
-    : { to: `/add?type=shot&dog=${item.dog_id}&item=${item.id}` }
+    : {
+        to: `/add?type=shot&dog=${item.dog_id}&item=${item.id}`,
+        state: openedFrom(item.dog_id),
+      }
   // With no record it isn't current or soon to expire, whenever it is due.
   const hasRecord = item.latest_events.length > 0
   const status = hasRecord || needsDate || item.status === 'overdue' ? item.status : 'not_given'

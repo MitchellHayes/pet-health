@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 
 import { WeightChart } from '../../components/WeightChart'
 import { longDay, nearDay } from '../../dates'
+import { openedFrom } from '../../forms/openedFrom'
 import type { Weight } from '../../types'
 import { change } from '../../weights'
 
@@ -33,7 +34,11 @@ export function WeightSection({
       {!latest && (
         <div className="no-weights">
           <p className="muted">No weights yet</p>
-          <Link to={`/add?type=weight&dog=${dogId}`} className="button secondary">
+          <Link
+            to={`/add?type=weight&dog=${dogId}`}
+            state={openedFrom(dogId)}
+            className="button secondary"
+          >
             Add weight
           </Link>
         </div>

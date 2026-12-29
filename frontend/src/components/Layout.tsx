@@ -1,22 +1,29 @@
 import { NavLink, Outlet, useLocation } from 'react-router'
 
+import { openedFrom } from '../forms/openedFrom'
 import { usePending } from '../forms/pending'
 import { useForgetDrafts } from '../forms/useDraft'
 import { useOnline } from '../online'
 import { MessageRegion } from './Message'
 
+/** The forms for one record. They have a way out of their own, and no tab bar. */
+const RECORD_FORMS = [/^\/add\/?$/, /^\/(events|visits|weights)\/[^/]+\/?$/]
+
 /** What is around every screen. */
 export function Layout() {
   useForgetDrafts()
+  const { pathname } = useLocation()
+  const isForm = RECORD_FORMS.some((path) => path.test(pathname))
   return (
     <div className="app">
       <main>
         <Outlet />
       </main>
-      <div className="dock">
+      {/* The same elements everywhere, so that a message shown while leaving a form is announced. */}
+      <div className={isForm ? 'dock on-form' : 'dock'}>
         <OfflineNote />
         <MessageRegion />
-        <TabBar />
+        {!isForm && <TabBar />}
       </div>
     </div>
   )
@@ -69,6 +76,7 @@ function TabBar() {
       {/* Never replaced, even on the same address: that is what opens a fresh form. */}
       <NavLink
         to={dog ? `/add?dog=${dog}` : '/add'}
+        state={dog ? openedFrom(dog) : undefined}
         replace={false}
         aria-label="Add a record"
         className="add"
