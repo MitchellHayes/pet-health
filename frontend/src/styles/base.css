@@ -2553,11 +2553,6 @@ main:has(.proof-header[data-dog]) {
   color: var(--other-name);
 }
 
-/* It hangs over the edge. */
-.proof-header .dog-face {
-  margin-bottom: -14px;
-}
-
 .rabies-section {
   container-type: inline-size;
   display: flex;

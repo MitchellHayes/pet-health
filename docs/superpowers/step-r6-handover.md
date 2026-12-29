@@ -31,6 +31,7 @@ How proof is saved, shared and worked out, and the server, were not changed.
 - `Couldn't load the summary` is above the share buttons, not between them.
 - The rabies date stops growing at 16% of its width, not 17%. At 17% `May 28` broke onto two lines on
   some phones with larger text.
+- The face stays inside the header. In the drawings it hangs over the edge, but the owner chose this.
 - On a card in light, a second-style button is white, or it would not show.
 
 ## Tests that changed

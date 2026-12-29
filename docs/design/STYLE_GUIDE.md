@@ -186,7 +186,7 @@ On the profile, a current vaccine's bar is its mark, so it needs no icon.
 - Messages stay at the bottom here, because the page is at the top.
 
 **Proof.** The saved line comes first, then the dog, then rabies in the largest type in the app. An expired rabies date is red, and so is its line above. Nothing hides a gap.
-- The header reaches the edges of the column, and the face hangs over its lower edge.
+- The header reaches the edges of the column, and the whole face stays inside it.
 - `Try again` in the saved line is a small filled button beside the main one.
 - The large text is 54px for a date it counts or counted until. It is 44px for `Due Jan 18, 2027`, and for words where there is no date, such as `Rabies has no due date`, with the mark beside them. It stops growing at 16% of its width, so that a date stays on one line.
 - `Given` and `Tag number` are a pair for each record. Without a tag it says `None`.

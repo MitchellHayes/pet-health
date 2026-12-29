@@ -280,7 +280,11 @@ test("the header is in the dog's color, up to the edges", async ({ page, request
     await isFor(page, name)
     await expect(header(page)).toHaveCSS('background-color', color)
     await expect(header(page)).toContainText('Mixed, male')
-    expect(await header(page).boundingBox()).toMatchObject({ x: 0, y: 0, width: 390 })
+    const box = (await header(page).boundingBox())!
+    expect(box).toMatchObject({ x: 0, y: 0, width: 390 })
+    // The face stays inside it.
+    const face = (await header(page).locator('.dog-face').boundingBox())!
+    expect(face.y + face.height).toBeLessThanOrEqual(box.y + box.height)
     await expectAccessible(page)
   }
 })
