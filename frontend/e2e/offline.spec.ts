@@ -383,3 +383,16 @@ test('a record left half filled can be discarded', async ({ page, request }) => 
   await page.goto(`/add?type=visit&dog=${takumi.dog.id}`)
   await expect(page.getByLabel('Reason')).toHaveValue('')
 })
+
+test('a certificate opens offline with its dog', async ({ page, request }) => {
+  const { takumi } = await seed(request)
+  await page.goto('/proof')
+  await isSaved(page)
+  await page.route('**/api/**', (route) => route.abort())
+  await page.goto(`/documents/${takumi.file.id}`)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Takumi.pdf')
+  await expect(page.getByText('Takumi, 2 pages', { exact: true })).toBeVisible()
+  await expect(page.getByRole('img')).toHaveCount(2)
+  await expect(page.getByText(NOTE)).toBeVisible()
+  await expectWellBuilt(page)
+})

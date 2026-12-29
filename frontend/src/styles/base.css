@@ -249,6 +249,37 @@ main {
   margin: 8px 20px 0;
 }
 
+/* Paperwork has no tab bar, and what is left at the bottom takes room only while it shows. */
+.dock.no-tabs:not(:has(.message button, .offline-note)) {
+  position: static;
+  padding-top: 0;
+}
+
+.dock.no-tabs:not(:has(.message button, .offline-note))::before {
+  content: none;
+}
+
+html:has(.dock.no-tabs) {
+  --under: 2rem;
+  scroll-padding-bottom: var(--under);
+}
+
+html:has(.no-tabs .offline-note) {
+  --under: 8rem;
+}
+
+html:has(.no-tabs .message button) {
+  --under: calc(25dvh + 9rem);
+}
+
+html:has(.no-tabs .offline-note):has(.message button) {
+  --under: calc(25dvh + 15rem);
+}
+
+html:has(.dock.no-tabs) .dock * {
+  scroll-margin-bottom: calc(-1 * var(--under));
+}
+
 .tab-bar {
   display: flex;
   align-items: center;
@@ -2182,12 +2213,24 @@ progress {
   overflow-wrap: anywhere;
 }
 
+.pages {
+  gap: 18px;
+}
+
 /* A page is white whatever the theme, so it needs an edge. */
 .pages img {
   display: block;
   width: 100%;
-  border-radius: 8px;
-  box-shadow: 0 0 0 1px var(--input-border);
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px var(--divider);
+}
+
+/* At the bottom of the screen when the pages are short. */
+.file-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: auto;
 }
 
 .page-waiting {
@@ -2214,59 +2257,245 @@ dialog.pages-dialog {
   flex: none;
 }
 
+/* A page is as wide as the sheet, so that small print is as large as it can be before a pinch. */
 .pages-dialog .pages {
   align-self: stretch;
+  margin-inline: -20px;
+}
+
+.pages-dialog .pages > :not(img) {
+  margin-inline: 20px;
+}
+
+.pages-dialog .pages img {
+  border-radius: 0;
 }
 
 /* Logging several vaccines from one page */
+/* The page is a third of the screen high, and stays above the form unless a small screen or large
+   text needs the room. Then "top" is far above the screen, which is as good as not sticking. A
+   media query can't tell, because in one a rem is never the size that is set on the page. `svh`,
+   so that it doesn't change while Safari's toolbars come and go. */
+html:has(.page-strip) {
+  --strip: calc(100svh / 3);
+  --room: calc((100svh - 40rem) * 1000);
+  /* With room for a field's label. A date scrolls to its day, which is lower than its edge. */
+  --over: clamp(0px, var(--room), var(--strip) + 40px);
+  scroll-padding-top: var(--over);
+}
+
 .page-strip {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  position: sticky;
+  z-index: 2;
+  top: min(0px, var(--room));
+  height: var(--strip);
+  margin: 0 -20px;
+  padding: 8px 20px;
+  background: var(--background);
+}
+
+/* It is in view already, so focus in it doesn't scroll the page. */
+.page-strip * {
+  scroll-margin-top: calc(-1 * var(--over));
 }
 
 .page-scroll {
-  height: 30dvh;
+  height: 100%;
   overflow-y: auto;
-  border-radius: 12px;
-  box-shadow: 0 0 0 1px var(--input-border);
+  overscroll-behavior: contain;
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px var(--divider);
 }
 
-/* It stays above the form, unless large text or a small screen needs the room. */
-@media (min-height: 50rem) {
-  .page-strip {
-    position: sticky;
-    z-index: 1;
-    top: 0;
-    margin: 0 -20px;
-    padding: 8px 20px 12px;
-    background: var(--background);
-  }
+.page-scroll .pages img {
+  border-radius: 0;
+  box-shadow: none;
+}
 
-  html:has(.page-strip) {
-    scroll-padding-top: calc(30dvh + 6rem);
-  }
+/* Clear of the button in the corner. */
+.page-scroll .pages > :not(img) {
+  margin: 12px 68px 12px 14px;
+}
+
+.page-frame {
+  position: relative;
+  height: 100%;
+}
+
+/* On the page, which is white whatever the theme. */
+.enlarge {
+  color-scheme: light;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  border-radius: 22px;
+  background: var(--card);
+}
+
+.enlarge button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--primary);
+  cursor: pointer;
+}
+
+.enlarge svg {
+  fill: none;
+  stroke: var(--on-primary);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 fieldset.line {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 0;
+  gap: 8px;
   min-width: 0;
   margin: 0;
+  padding: 6px 12px 12px;
   border: 0;
+  border-radius: 22px;
+  background: var(--card);
 }
 
-.line legend {
-  float: left;
-  width: 100%;
+.line-head {
+  display: flex;
+  align-items: flex-start;
+}
+
+.line-head .field {
+  flex: 1;
+  min-height: 44px;
+  margin-left: -6px;
+  padding: 0 4px 0 0;
+}
+
+.line-head .value,
+.line-head select {
+  min-height: 44px;
+}
+
+/* Room for the outline beside the name. */
+.line-head select {
+  padding-left: 10px;
+  font-size: min(1.0625rem, 8.5vw);
+  text-align: left;
+  text-align-last: left;
+}
+
+.line-head .remove {
+  align-self: flex-start;
+}
+
+.remove:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* A field of its own color, with its label on top. The control is as large as the field, except
+   for the space at its sides, and lies under the label. */
+.line .field:has(> .value):not(.line-head > *) {
+  display: grid;
+  gap: 0;
+  min-height: 54px;
   padding: 0;
-  font-weight: 600;
+  border: 0;
+  border-radius: 14px;
+  background: var(--raised);
+}
+
+.pair > .field {
+  flex: 1 1 8.5rem;
+}
+
+/* An error has the whole width of the card. */
+.pair > .field:has(.error) {
+  flex-basis: 100%;
+}
+
+.line .field:has(> .value):not(.line-head > *) > label {
+  z-index: 1;
+  grid-area: 1 / 1;
+  place-self: start;
+  margin: 6px 12px 0;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+.line .field:not(.line-head > *) > .value {
+  grid-area: 1 / 1;
+  margin-inline: 12px;
+}
+
+.line .field:not(.line-head > *) > .value > input {
+  min-height: calc(12px + 2.4rem);
+  padding: calc(6px + 1.05rem) 0 6px;
+  border-radius: 6px;
+  line-height: 1.3;
+  text-align: left;
+  text-align-last: left;
+}
+
+.line .field:not(.line-head > *) > .value[data-date]::before {
+  padding: calc(6px + 1.05rem) 0 6px;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.line .field:not(.line-head > *) > .value > input::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+.line .field:not(.line-head > *) > .value > input::-webkit-datetime-edit {
+  margin-left: 0;
+}
+
+.line .field:not(.line-head > *) .chevron {
+  display: none;
+}
+
+.line .field > .error {
+  padding: 0 12px 10px;
+}
+
+.line-head .field > .error {
+  padding: 0 0 6px 10px;
+}
+
+.line .new-item {
+  padding-block: 4px 8px;
+}
+
+.line .form-rows {
+  gap: 8px;
+}
+
+.line .form-rows > .field:has([type='checkbox']) {
+  padding-inline: 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--raised);
 }
 
 .line .already:empty {
-  margin-top: -14px;
+  margin-top: -8px;
+}
+
+.undated {
+  display: flex;
+  gap: 8px;
 }
 
 /* Vaccine proof. All of it is light, with the tab bar, whatever the theme is. */
