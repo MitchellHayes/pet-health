@@ -2485,6 +2485,8 @@ fieldset.line {
   background: light-dark(var(--raised), var(--card));
 }
 
+/* On such a card, a second button would not show. */
+:root:has(.proof) .card:not(dialog) .button.secondary,
 :root:has(.proof) .tabs a[aria-current] {
   background: light-dark(var(--card), var(--raised));
 }
@@ -2576,8 +2578,9 @@ main:has(.proof-header[data-dog]) {
   font-weight: 600;
 }
 
+/* In the middle of the first line. */
 .rabies-lead .status-mark {
-  margin-top: 0.1em;
+  margin-top: calc((1lh - 20px) / 2);
 }
 
 .rabies-only .status-mark {
@@ -2605,7 +2608,7 @@ main:has(.proof-header[data-dog]) {
   color: var(--accent);
 }
 
-.rabies.late :is(.rabies-lead, .rabies-main, .status-mark) {
+.rabies.past :is(.rabies-lead, .rabies-main, .status-mark) {
   color: var(--overdue-accent);
 }
 
@@ -2636,8 +2639,30 @@ main:has(.proof-header[data-dog]) {
   gap: 4px 12px;
 }
 
+.no-certificate .button {
+  padding-inline: 0;
+}
+
 .no-certificate p {
   font-weight: 600;
+}
+
+.proof-others .rows {
+  margin-top: 4px;
+}
+
+.proof-others .rows li {
+  gap: 4px 12px;
+  min-height: 62px;
+}
+
+.proof-others .name-and-status strong {
+  font-size: 1.0625rem;
+  line-height: 1.25;
+}
+
+.proof-others .muted {
+  font-size: 0.875rem;
 }
 
 .proof .rows .proof-event {
@@ -2686,7 +2711,7 @@ main:has(.proof-header[data-dog]) {
 
 .saved-line .status-mark {
   --mark-cut: var(--header);
-  margin-top: 1px;
+  margin-top: calc((1lh - 16px) / 2);
   color: inherit;
 }
 
@@ -2697,6 +2722,7 @@ main:has(.proof-header[data-dog]) {
 .keep-copy {
   display: flex;
   flex-direction: column;
+  gap: 6px;
   align-items: center;
   text-align: center;
 }

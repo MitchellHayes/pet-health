@@ -241,7 +241,7 @@ function Vaccines({ proof, fresh, saved }: { proof: Proof; fresh?: Proof; saved?
           <Rabies key={each.item_id} vaccine={each} today={today} hasOneFile={certificates.length === 1} />
         ))}
       </section>
-      <section className="card" aria-labelledby="other-vaccines">
+      <section className="proof-others" aria-labelledby="other-vaccines">
         <h2 id="other-vaccines">Other vaccines</h2>
         {others.length === 0 && <p className="muted">None are tracked</p>}
         {others.length > 0 && (
@@ -252,20 +252,16 @@ function Vaccines({ proof, fresh, saved }: { proof: Proof; fresh?: Proof; saved?
           </ul>
         )}
       </section>
-      <ShareButton
-        files={summary && [summary]}
-        label="Share vaccine summary"
-        className="button secondary"
-      />
       {error && !(error instanceof SessionExpiredError) && (
         <div className="card">
           <p role="alert">Couldn't load the summary. {error.message}</p>
-          <button type="button" className="button" onClick={reload}>
+          <button type="button" className="button secondary" onClick={reload}>
             Try again
           </button>
         </div>
       )}
       <div className="keep-copy">
+        <ShareButton files={summary && [summary]} label="Share vaccine summary" />
         <ShareButton files={toKeep} label="Save a copy to Files" className="button quiet" />
         <p className="hint">An iPhone can clear what an app has saved. A copy in Files stays.</p>
       </div>
@@ -284,7 +280,7 @@ function Rabies({
 }) {
   const wasGiven = vaccine.events.length > 0
   const isGood = wasGiven && ['current', 'due_soon'].includes(vaccine.status)
-  const look = isGood ? 'good' : vaccine.status === 'overdue' ? 'late' : 'gap'
+  const look = isGood ? 'good' : vaccine.status === 'overdue' ? 'past' : 'gap'
   return (
     <div className={`rabies ${look} ${wasGiven ? 'given' : ''}`}>
       <RabiesWords status={wasGiven ? vaccine.status : 'not_given'} {...rabiesText(vaccine, today)} />
@@ -379,7 +375,7 @@ function Row({ vaccine, today }: { vaccine: ProofVaccine; today: string }) {
   const wasGiven = events.length > 0
   return (
     <li className="status-row">
-      <StatusMark status={wasGiven ? status : 'not_given'} size={22} />
+      <StatusMark status={wasGiven ? status : 'not_given'} size={20} />
       <div className="proof-row">
         <div className="name-and-status">
           <div>

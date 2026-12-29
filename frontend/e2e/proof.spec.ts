@@ -83,6 +83,11 @@ for (const [name, state, mark, words, other, isRed = false] of STATES) {
     const large = rabies(page).locator('.rabies-main')
     await expect(large).toHaveCSS('color', isRed ? 'rgb(163, 32, 15)' : 'rgb(20, 32, 30)')
     await expect(large).toHaveCSS('font-size', state.due === undefined || state.given === undefined ? '44px' : '54px')
+    // Only what has expired is red.
+    if (state.given !== undefined) {
+      await expect(record(page).locator('dd').first()).toHaveCSS('color', 'rgb(20, 32, 30)')
+      await expect(page.getByText('No certificate attached')).toHaveCSS('color', 'rgb(20, 32, 30)')
+    }
     await expect(row(page, 'Lyme').locator('.status-words')).toHaveText(other(due))
     await expect(row(page, 'Lyme').locator(`.status-mark.${mark}`)).toBeVisible()
     await expectAccessible(page)
@@ -165,6 +170,31 @@ test('the rabies date stays on one line, however large the text', async ({ page,
       expect(size, `${due} at ${width}px and ${text}%`).toBeGreaterThan(44)
     }
   }
+})
+
+test('the other vaccines are rows on the page itself, with their paperwork', async ({ page, request }) => {
+  const dog = await addDog(request)
+  const { id: care_item_id } = await vaccine(request, dog, 'Lyme', { given: -90, due: 200 })
+  await vaccine(request, dog, 'DHPP', { given: -5, due: 300 })
+  const file = await addDocument(request, dog.id, 'lyme.pdf')
+  await addEvent(request, { care_item_id, given_on: await today(request), document_id: file.id })
+  await page.goto(`/proof/${dog.id}`)
+  for (const name of ['Lyme', 'DHPP']) {
+    expect((await row(page, name).boundingBox())!.height).toBeGreaterThanOrEqual(62)
+  }
+  await expect(page.getByRole('region', { name: 'Other vaccines' })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await button(page, 'Paperwork for Lyme').click()
+  await expect(page.getByRole('dialog', { name: 'lyme.pdf' })).toBeVisible()
+})
+
+test('a summary that did not load can be tried again, without a filled button', async ({ page, request }) => {
+  const dog = await addDog(request)
+  await page.route('**/vaccine-summary.pdf', (route) => route.abort())
+  await page.goto(`/proof/${dog.id}`)
+  const problem = page.locator('.card', { has: page.getByRole('alert') })
+  await expect(problem).toContainText("Couldn't load the summary.")
+  await expect(problem.getByRole('button', { name: 'Try again' })).toHaveClass(/secondary/)
+  await expectAccessible(page)
 })
 
 test('a missing certificate can be added from here', async ({ page, request }) => {
