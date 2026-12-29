@@ -111,7 +111,7 @@ export function DogForm({
           onChange={(e) => change({ birth_date_is_estimate: e.target.checked })}
         />
       </Field>
-      <button type="submit" className="button large" disabled={submit.blocked}>
+      <button type="submit" className="button" disabled={submit.blocked}>
         {dog ? 'Save' : 'Add dog'}
       </button>
       {onCancel && <CancelButton submit={submit} onCancel={cancel} />}

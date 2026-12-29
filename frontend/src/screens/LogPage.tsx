@@ -404,7 +404,7 @@ function LogForm({
               : `${undated.size} vaccines have no due date and will say "Date needed".`}
           </p>
         )}
-        <button type="submit" className="button large" disabled={saving || submit.blocked}>
+        <button type="submit" className="button" disabled={saving || submit.blocked}>
           Save {count(lines.length, 'record')}
         </button>
       </form>

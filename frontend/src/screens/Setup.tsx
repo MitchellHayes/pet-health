@@ -114,7 +114,7 @@ function ShotsAndMeds({ dogId, onAnotherDog }: { dogId: number; onAnotherDog(): 
         </button>
         <button
           type="button"
-          className="button"
+          className="button secondary"
           disabled={saving}
           onClick={() => leave(() => navigate('/'))}
         >

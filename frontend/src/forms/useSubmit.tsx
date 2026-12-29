@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 
 import { ApiError, mayHaveHappened } from '../api'
+import { StatusMark } from '../components/StatusMark'
 import { useOnline } from '../online'
 import { useSession } from '../session'
 import { reloadShown } from '../useLoad'
@@ -148,9 +149,12 @@ export function FormProblem({ submit, fields = [] }: { submit: Submit; fields?: 
 
   return (
     <div className="problem" role="alert" tabIndex={-1} data-problem>
-      {messages.map((message, index) => (
-        <p key={index}>{message}</p>
-      ))}
+      <StatusMark status="overdue" size={18} />
+      <div>
+        {messages.map((message, index) => (
+          <p key={index}>{message}</p>
+        ))}
+      </div>
     </div>
   )
 }

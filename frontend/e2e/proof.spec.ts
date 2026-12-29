@@ -135,7 +135,7 @@ test('the screen is light when the phone and the app are dark', async ({ page, r
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)')
   await page.getByRole('link', { name: 'Proof' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Vaccine proof')
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(241, 243, 241)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(244, 246, 244)')
   await expect(page.locator('.tabs')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
   await page.getByRole('link', { name: 'Today' }).click()
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)')

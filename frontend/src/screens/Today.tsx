@@ -214,7 +214,7 @@ function Unfinished() {
       <div className="unfinished-actions">
         <button
           type="button"
-          className="button"
+          className="button secondary"
           onClick={() => {
             continueUnfinished(found)
             navigate(found.address)
@@ -224,7 +224,7 @@ function Unfinished() {
         </button>
         <button
           type="button"
-          className="button secondary"
+          className="button quiet"
           onClick={() => {
             unfinished.clear()
             setFound(null)
@@ -261,7 +261,7 @@ function EntryRow({
   const forWhom = whom(entry, dogs)
   const needsDate = due === null
   // Logging it again is not what a missing date asks for, so there it is the quieter choice.
-  const look = overdue ? 'button danger' : needsDate ? 'button quiet' : 'button secondary'
+  const look = needsDate ? 'button quiet' : 'button secondary'
   const several = entry.items.length > 1
   // With no next date and no repeat, it may just be over. Until it is stopped it stays here.
   const finished =

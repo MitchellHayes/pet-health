@@ -298,7 +298,7 @@ export function ItemForm({
       )}
       <button
         type={short ? 'button' : 'submit'}
-        className="button large"
+        className={short ? 'button secondary' : 'button'}
         disabled={submit.blocked}
         onClick={short ? save : undefined}
       >

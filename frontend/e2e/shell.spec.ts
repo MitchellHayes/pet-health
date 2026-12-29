@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 
 import { addDog, addEvent, addItem, expect, expectAccessible, reset, shift, test, today } from './helpers.ts'
 
-const LIGHT = 'rgb(241, 243, 241)'
+const LIGHT = 'rgb(244, 246, 244)'
 const DARK = 'rgb(0, 0, 0)'
 
 // With no dogs, every screen leads to setup.

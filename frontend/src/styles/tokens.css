@@ -3,18 +3,22 @@
 :root {
   color-scheme: light dark;
 
-  --background: light-dark(#f1f3f1, #000000);
-  --card: light-dark(#ffffff, #0b1110);
-  --card-outline: light-dark(transparent, #2b3835);
-  --text: light-dark(#14201e, #e4ebe9);
-  --muted: light-dark(#4e5b58, #a9b8b4);
+  --background: light-dark(#f4f6f4, #000000);
+  --card: light-dark(#ffffff, #111716);
+  --raised: light-dark(#e3e9e6, #232d2b);
+  --text: light-dark(#14201e, #f0f4f2);
+  --muted: light-dark(#55625f, #9daba7);
   --accent: light-dark(#0b5b57, #5cc9bd);
-  --on-accent: light-dark(#ffffff, #06201e);
-  --divider: light-dark(#e3e8e5, #22302d);
+  /* The one main button, and what is on it. */
+  --primary: light-dark(#14201e, #f0f4f2);
+  --on-primary: light-dark(#ffffff, #0b1311);
+  --divider: light-dark(#dde4e1, #1f2826);
   --overdue-card: light-dark(#ffe3dd, #2a0e0a);
   --overdue-accent: light-dark(#a3200f, #ff8a75);
   --on-overdue-accent: light-dark(#ffffff, #2b0a05);
   --overdue-text: light-dark(#8a1a0b, #ffb4a5);
+  /* Over the page, behind a dialog. */
+  --backdrop: light-dark(rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.72));
   /* What is cut out of a filled mark. */
   --mark-cut: light-dark(#ffffff, #000000);
   --segment-track: light-dark(#dde4e1, #131c1a);

@@ -9,6 +9,7 @@ import type { DocumentInfo } from '../types'
 import { useLoad } from '../useLoad'
 import { useMessage } from './Message'
 import { PagesDialog, Thumbnail } from './Pages'
+import { StatusMark } from './StatusMark'
 
 /** The part of a form's values that is about its file. */
 export type FileValues = {
@@ -196,6 +197,7 @@ export function Attach({
         <>
           {current?.error && (
             <div className="problem" role="alert">
+              <StatusMark status="overdue" size={18} />
               <p>
                 {current.file.name} wasn't attached.{' '}
                 {current.error instanceof SessionExpiredError

@@ -262,7 +262,7 @@ function Vaccines({ proof, fresh, saved }: { proof: Proof; fresh?: Proof; saved?
       <ShareButton
         files={summary && [summary]}
         label="Share vaccine summary"
-        className="button secondary ink large"
+        className="button secondary"
       />
       {error && !(error instanceof SessionExpiredError) && (
         <div className="card">
@@ -321,7 +321,7 @@ function Certificates({ vaccine }: { vaccine: ProofVaccine }) {
   return (
     <>
       {different.map((file) => (
-        <button key={file.id} type="button" className="button ink large" onClick={() => setShown(file)}>
+        <button key={file.id} type="button" className="button" onClick={() => setShown(file)}>
           <span>
             Show rabies certificate
             {different.length > 1 && ` for ${tagsOf(file) ? `tag ${tagsOf(file)}` : file.original_name}`}

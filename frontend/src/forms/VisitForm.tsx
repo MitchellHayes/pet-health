@@ -94,7 +94,7 @@ export function VisitForm({
       <Field label="Notes" name="notes" error={errors.notes}>
         <textarea rows={3} value={values.notes} onChange={(e) => change({ notes: e.target.value })} />
       </Field>
-      <button type="submit" className="button large" disabled={submit.blocked || uploading}>
+      <button type="submit" className="button" disabled={submit.blocked || uploading}>
         {visit ? 'Save' : 'Save visit'}
       </button>
     </form>
