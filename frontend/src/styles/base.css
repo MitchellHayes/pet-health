@@ -1973,9 +1973,13 @@ details[open] summary {
   background: var(--card);
 }
 
-.attach > * + *:not(.visually-hidden),
-.attach > .problem + * {
+.attach > * + *:not(.visually-hidden) {
   border-top: 1px solid var(--divider);
+}
+
+/* The first one that shows. */
+.attach > .visually-hidden + * {
+  border-top: 0;
 }
 
 .attach :focus-visible {
