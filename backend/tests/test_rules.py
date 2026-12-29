@@ -1,25 +1,20 @@
+import json
 from datetime import date
 
 import pytest
 
+from pet_health.config import REPO_ROOT
 from pet_health.rules import next_due_from, status_of, suggest_next_due
 
-TODAY = date(2027, 3, 10)
+# The phone works out statuses too, so its tests run these same cases.
+CASES = json.loads((REPO_ROOT / "shared" / "status-cases.json").read_text())
 
 
-@pytest.mark.parametrize("next_due, ever_given, expected", [
-    (date(2027, 3, 9), True, "overdue"),
-    (date(2027, 3, 10), True, "due_soon"),
-    (date(2027, 4, 9), True, "due_soon"),    # day 30
-    (date(2027, 4, 10), True, "current"),    # day 31
-    (None, True, "date_needed"),
-    (date(2027, 3, 9), False, "overdue"),
-    (date(2027, 4, 9), False, "due_soon"),
-    (date(2027, 4, 10), False, "not_given"),
-    (None, False, "date_needed"),
-])
-def test_status(next_due, ever_given, expected):
-    assert status_of(next_due, ever_given=ever_given, today=TODAY) == expected
+@pytest.mark.parametrize("case", CASES, ids=[case["name"] for case in CASES])
+def test_status(case):
+    next_due = case["next_due"] and date.fromisoformat(case["next_due"])
+    today = date.fromisoformat(case["today"])
+    assert status_of(next_due, ever_given=case["ever_given"], today=today) == case["status"]
 
 
 @pytest.mark.parametrize("given, every, unit, expected", [
