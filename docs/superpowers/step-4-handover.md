@@ -17,8 +17,9 @@ Where this file and the plan differ, this file is newer. The notes in
 - **Backups must include `uploads/`, not only the database.** Each document is a folder in there with
   the original and a picture of up to 10 pages. A restored database without it has records whose
   paperwork is missing.
-- Copy the database first, then `uploads/`. A file is written before its row and deleted after it, so
-  a file uploaded in between is only a leftover.
+- Copying one after the other isn't safe in either order: a file added or deleted in between leaves a
+  row without its file. Hold the database's write lock while copying both, or check afterwards that
+  every row in the copy has its folder, and start over if one is missing.
 - Run `pet-health migrate` for this version: it adds columns to `documents`.
 - The server needs about 600 MB for one very large photo. One file is processed at a time.
 - A Content-Security-Policy must allow `blob:` images and the service worker, besides the theme script.
